@@ -1,0 +1,68 @@
+import type { Metadata } from 'next';
+import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { ThemeProvider } from '@/components/providers/theme-provider';
+import { QueryProvider } from '@/components/providers/query-provider';
+import { Toaster } from '@/components/ui/toaster';
+import './globals.css';
+
+const fontBody = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-body',
+  display: 'swap',
+});
+
+const fontMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: 'VIZIQO - Multi-Channel Marketing Automation',
+    template: '%s | VIZIQO',
+  },
+  description:
+    'Email, SMS & WhatsApp campaigns made simple for Indian businesses. The most affordable marketing automation platform.',
+  keywords: [
+    'email marketing',
+    'SMS marketing',
+    'WhatsApp marketing',
+    'marketing automation',
+    'India',
+    'DLT',
+    'campaigns',
+  ],
+  authors: [{ name: 'VIZIQO' }],
+  creator: 'VIZIQO',
+  icons: {
+    icon: '/favicon.ico',
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body
+        className={`${fontBody.variable} ${fontMono.variable} font-sans min-h-screen bg-background antialiased`}
+      >
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem={false}
+          disableTransitionOnChange
+        >
+          <QueryProvider>
+            {children}
+            <Toaster />
+          </QueryProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+

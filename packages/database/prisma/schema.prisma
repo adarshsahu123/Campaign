@@ -1,0 +1,1094 @@
+// ===========================================
+// VIZIQO Database Schema
+// Multi-tenant marketing automation platform
+// ===========================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===========================================
+// TENANT & WORKSPACE
+// ===========================================
+
+model Tenant {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  plan            PlanTier  @default(TRIAL)
+  
+  // Trial tracking
+  trialStartAt    DateTime?
+  trialEndAt      DateTime?
+  trialConverted  Boolean   @default(false)
+  
+  // Subscription
+  subscriptionId  String?
+  subscriptionStatus SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  
+  // Branding (white-label)
+  logo            String?
+  favicon         String?
+  primaryColor    String?
+  customDomain    String?
+  
+  // Feature overrides (JSON)
+  featureOverrides Json?
+  
+  // Limits overrides
+  limitOverrides  Json?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  workspaces      Workspace[]
+  users           User[]
+  invoices        Invoice[]
+  walletTransactions WalletTransaction[]
+  
+  @@index([slug])
+  @@index([plan])
+}
+
+model Workspace {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  name            String
+  slug            String
+  
+  // Settings (JSON for flexibility)
+  settings        Json?     @default("{}")
+  
+  // Channel configurations
+  emailConfig     Json?
+  smsConfig       Json?
+  whatsappConfig  Json?
+  
+  // Timezone & locale
+  timezone        String    @default("Asia/Kolkata")
+  locale          String    @default("en")
+  
+  isDefault       Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  contacts        Contact[]
+  segments        Segment[]
+  campaigns       Campaign[]
+  templates       Template[]
+  automations     Automation[]
+  forms           Form[]
+  domains         Domain[]
+  dltProfiles     DLTProfile[]
+  waTemplates     WATemplate[]
+  apiKeys         ApiKey[]
+  webhooks        Webhook[]
+  events          Event[]
+  conversations   Conversation[]
+  
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+}
+
+// ===========================================
+// USERS & AUTH
+// ===========================================
+
+model User {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  email           String
+  passwordHash    String
+  
+  firstName       String?
+  lastName        String?
+  phone           String?
+  avatar          String?
+  
+  role            UserRole  @default(MEMBER)
+  
+  // 2FA
+  twoFactorEnabled Boolean  @default(false)
+  twoFactorSecret String?
+  
+  // Security
+  lastLoginAt     DateTime?
+  lastLoginIp     String?
+  failedAttempts  Int       @default(0)
+  lockedUntil     DateTime?
+  
+  // Email verification
+  emailVerified   Boolean   @default(false)
+  emailVerifyToken String?
+  
+  // Password reset
+  resetToken      String?
+  resetTokenExpiry DateTime?
+  
+  isActive        Boolean   @default(true)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]
+  
+  @@unique([tenantId, email])
+  @@index([email])
+  @@index([tenantId])
+}
+
+model RefreshToken {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  token           String    @unique
+  expiresAt       DateTime
+  
+  userAgent       String?
+  ipAddress       String?
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([token])
+}
+
+// ===========================================
+// CONTACTS & SEGMENTS
+// ===========================================
+
+model Contact {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  email           String?
+  phone           String?
+  
+  firstName       String?
+  lastName        String?
+  
+  // Consent flags
+  consentEmail    Boolean   @default(false)
+  consentSMS      Boolean   @default(false)
+  consentWA       Boolean   @default(false)
+  
+  // Additional data
+  company         String?
+  city            String?
+  state           String?
+  country         String?
+  
+  // Flexible custom fields
+  customFields    Json?     @default("{}")
+  
+  // Tags for segmentation
+  tags            String[]  @default([])
+  
+  // Source tracking
+  source          String?
+  sourceDetails   Json?
+  
+  // Engagement scores
+  emailScore      Float?
+  smsScore        Float?
+  waScore         Float?
+  overallScore    Float?
+  
+  // Status
+  status          ContactStatus @default(ACTIVE)
+  unsubscribedAt  DateTime?
+  bouncedAt       DateTime?
+  
+  // Unique key for deduplication
+  uniqueKey       String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  messages        Message[]
+  events          Event[]
+  automationRuns  AutomationRun[]
+  formSubmissions FormSubmission[]
+  conversations   Conversation[]
+  
+  @@unique([workspaceId, email])
+  @@unique([workspaceId, phone])
+  @@index([workspaceId])
+  @@index([email])
+  @@index([phone])
+  @@index([tags])
+  @@index([status])
+}
+
+model Segment {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  
+  // Segment rules (JSON)
+  rules           Json
+  
+  // Type
+  isDynamic       Boolean   @default(true)
+  
+  // Cached count
+  cachedCount     Int?
+  lastCountedAt   DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  campaigns       Campaign[]
+  
+  @@index([workspaceId])
+}
+
+// ===========================================
+// CAMPAIGNS & MESSAGES
+// ===========================================
+
+model Campaign {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  channel         Channel
+  
+  // Content
+  subject         String?   // For email
+  content         Json      // Template content
+  templateId      String?   // Reference to template
+  
+  // Targeting
+  segmentId       String?
+  segment         Segment?  @relation(fields: [segmentId], references: [id])
+  targetRules     Json?     // Additional targeting rules
+  
+  // Scheduling
+  scheduleAt      DateTime?
+  timezone        String?
+  
+  // Smart send
+  useSmartSend    Boolean   @default(false)
+  
+  // A/B Testing
+  isAbTest        Boolean   @default(false)
+  abVariants      Json?
+  
+  // DLT (for SMS)
+  dltTemplateId   String?
+  
+  // Status
+  status          CampaignStatus @default(DRAFT)
+  
+  // Stats (denormalized for performance)
+  totalRecipients Int       @default(0)
+  delivered       Int       @default(0)
+  opened          Int       @default(0)
+  clicked         Int       @default(0)
+  bounced         Int       @default(0)
+  complained      Int       @default(0)
+  
+  // Timestamps
+  sentAt          DateTime?
+  completedAt     DateTime?
+  
+  createdBy       String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  messages        Message[]
+  
+  @@index([workspaceId])
+  @@index([status])
+  @@index([channel])
+}
+
+model Message {
+  id              String    @id @default(cuid())
+  campaignId      String?
+  campaign        Campaign? @relation(fields: [campaignId], references: [id])
+  
+  contactId       String
+  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  channel         Channel
+  
+  // Provider tracking
+  provider        String?
+  providerMsgId   String?
+  
+  // Status tracking
+  status          MessageStatus @default(QUEUED)
+  errorCode       String?
+  errorMessage    String?
+  
+  // Timestamps
+  queuedAt        DateTime  @default(now())
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  bouncedAt       DateTime?
+  failedAt        DateTime?
+  
+  // Metadata
+  metadata        Json?
+  
+  @@index([campaignId])
+  @@index([contactId])
+  @@index([status])
+  @@index([providerMsgId])
+}
+
+// ===========================================
+// TEMPLATES
+// ===========================================
+
+model Template {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  channel         Channel
+  
+  // Content
+  content         Json
+  previewImage    String?
+  
+  // Variables
+  variables       Json?     @default("[]")
+  
+  // Categorization
+  category        String?
+  industry        String?
+  tags            String[]  @default([])
+  
+  // Status
+  isSystem        Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  
+  createdBy       String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([workspaceId])
+  @@index([channel])
+}
+
+// ===========================================
+// DLT & WHATSAPP TEMPLATES
+// ===========================================
+
+model DLTProfile {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  peid            String    // Principal Entity ID
+  headers         String[]  // Sender IDs
+  
+  isVerified      Boolean   @default(false)
+  verifiedAt      DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  dltTemplates    DLTTemplate[]
+  
+  @@unique([workspaceId, peid])
+  @@index([workspaceId])
+}
+
+model DLTTemplate {
+  id              String    @id @default(cuid())
+  dltProfileId    String
+  dltProfile      DLTProfile @relation(fields: [dltProfileId], references: [id], onDelete: Cascade)
+  
+  templateId      String    // DLT Template ID
+  name            String
+  content         String
+  contentHash     String
+  
+  // Variables
+  variables       Json?     @default("[]")
+  
+  // Type
+  messageType     DLTMessageType @default(PROMOTIONAL)
+  
+  status          DLTTemplateStatus @default(PENDING)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([dltProfileId, templateId])
+  @@index([dltProfileId])
+}
+
+model WATemplate {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  bspTemplateId   String    // BSP's template ID
+  name            String
+  language        String    @default("en")
+  
+  category        WATemplateCategory
+  
+  // Content
+  headerType      String?   // TEXT, IMAGE, VIDEO, DOCUMENT
+  headerContent   String?
+  bodyText        String
+  footerText      String?
+  
+  // Buttons
+  buttons         Json?
+  
+  // Variables
+  variables       Json?     @default("[]")
+  
+  // Status
+  status          WATemplateStatus @default(PENDING)
+  rejectionReason String?
+  
+  // Quality
+  qualityScore    String?
+  
+  // Synced from BSP
+  lastSyncedAt    DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([workspaceId, bspTemplateId])
+  @@index([workspaceId])
+  @@index([status])
+}
+
+// ===========================================
+// AUTOMATION
+// ===========================================
+
+model Automation {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  
+  // Flow definition (nodes + edges)
+  graph           Json
+  
+  // Trigger configuration
+  triggerType     AutomationTrigger
+  triggerConfig   Json?
+  
+  // Status
+  status          AutomationStatus @default(DRAFT)
+  
+  // Versioning
+  version         Int       @default(1)
+  
+  // Stats
+  totalRuns       Int       @default(0)
+  activeRuns      Int       @default(0)
+  completedRuns   Int       @default(0)
+  
+  createdBy       String?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  publishedAt     DateTime?
+  
+  runs            AutomationRun[]
+  
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model AutomationRun {
+  id              String    @id @default(cuid())
+  automationId    String
+  automation      Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  
+  contactId       String
+  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  // Current state
+  currentNodeId   String?
+  status          AutomationRunStatus @default(RUNNING)
+  
+  // Context data
+  context         Json?     @default("{}")
+  
+  // Error tracking
+  errorMessage    String?
+  errorNodeId     String?
+  
+  // Timestamps
+  startedAt       DateTime  @default(now())
+  completedAt     DateTime?
+  pausedUntil     DateTime?
+  
+  @@index([automationId])
+  @@index([contactId])
+  @@index([status])
+}
+
+// ===========================================
+// FORMS
+// ===========================================
+
+model Form {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  
+  // Form definition
+  fields          Json
+  
+  // Styling
+  styles          Json?
+  
+  // Success configuration
+  successMessage  String?
+  redirectUrl     String?
+  
+  // Auto-tagging
+  autoTags        String[]  @default([])
+  
+  // Trigger automation
+  automationId    String?
+  
+  // Published URL
+  slug            String
+  isPublished     Boolean   @default(false)
+  
+  // Stats
+  views           Int       @default(0)
+  submissions     Int       @default(0)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  formSubmissions FormSubmission[]
+  
+  @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model FormSubmission {
+  id              String    @id @default(cuid())
+  formId          String
+  form            Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
+  
+  contactId       String?
+  contact         Contact?  @relation(fields: [contactId], references: [id])
+  
+  // Submitted data
+  data            Json
+  
+  // Source info
+  ipAddress       String?
+  userAgent       String?
+  referrer        String?
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([formId])
+  @@index([contactId])
+}
+
+// ===========================================
+// DOMAINS & EMAIL CONFIG
+// ===========================================
+
+model Domain {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  domain          String
+  
+  // Verification
+  verificationToken String?
+  isVerified      Boolean   @default(false)
+  verifiedAt      DateTime?
+  
+  // DNS Records
+  dkimRecords     Json?
+  spfRecord       String?
+  dmarcRecord     String?
+  
+  // Status
+  dkimVerified    Boolean   @default(false)
+  spfVerified     Boolean   @default(false)
+  dmarcVerified   Boolean   @default(false)
+  
+  // Warmup status
+  warmupStatus    WarmupStatus @default(NOT_STARTED)
+  warmupDay       Int       @default(0)
+  dailySendLimit  Int       @default(50)
+  
+  isDefault       Boolean   @default(false)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([workspaceId, domain])
+  @@index([workspaceId])
+}
+
+// ===========================================
+// INBOX & CONVERSATIONS
+// ===========================================
+
+model Conversation {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  contactId       String
+  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  
+  channel         Channel
+  
+  // Assignment
+  assignedTo      String?
+  
+  // Status
+  status          ConversationStatus @default(OPEN)
+  
+  // Tags
+  tags            String[]  @default([])
+  
+  // Last message
+  lastMessageAt   DateTime?
+  lastMessagePreview String?
+  
+  // Unread count
+  unreadCount     Int       @default(0)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  inboxMessages   InboxMessage[]
+  
+  @@index([workspaceId])
+  @@index([contactId])
+  @@index([status])
+}
+
+model InboxMessage {
+  id              String    @id @default(cuid())
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  direction       MessageDirection
+  
+  // Content
+  messageType     String    @default("text")
+  content         String
+  mediaUrl        String?
+  
+  // Provider tracking
+  providerMsgId   String?
+  
+  // Status
+  status          InboxMessageStatus @default(SENT)
+  
+  // Sender info (for outbound)
+  sentBy          String?
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([conversationId])
+}
+
+// ===========================================
+// EVENTS & ANALYTICS
+// ===========================================
+
+model Event {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  type            String
+  
+  // References
+  contactId       String?
+  contact         Contact?  @relation(fields: [contactId], references: [id])
+  
+  messageId       String?
+  campaignId      String?
+  automationId    String?
+  
+  // Provider info
+  provider        String?
+  
+  // Event data
+  payload         Json?
+  
+  // Metadata
+  ipAddress       String?
+  userAgent       String?
+  
+  timestamp       DateTime  @default(now())
+  
+  @@index([workspaceId])
+  @@index([type])
+  @@index([contactId])
+  @@index([timestamp])
+}
+
+// ===========================================
+// BILLING & WALLET
+// ===========================================
+
+model WalletTransaction {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  type            WalletTransactionType
+  
+  // Amounts
+  amount          Decimal   @db.Decimal(10, 2)
+  balance         Decimal   @db.Decimal(10, 2)
+  
+  // Credits
+  emailCredits    Int       @default(0)
+  smsCredits      Int       @default(0)
+  waCredits       Int       @default(0)
+  
+  // Payment info
+  gateway         String?
+  gatewayOrderId  String?
+  gatewayPaymentId String?
+  
+  // Reference
+  description     String?
+  referenceType   String?
+  referenceId     String?
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([tenantId])
+  @@index([type])
+}
+
+model Invoice {
+  id              String    @id @default(cuid())
+  tenantId        String
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  invoiceNumber   String    @unique
+  
+  // Amounts
+  subtotal        Decimal   @db.Decimal(10, 2)
+  taxAmount       Decimal   @db.Decimal(10, 2)
+  total           Decimal   @db.Decimal(10, 2)
+  
+  currency        String    @default("INR")
+  
+  // GST
+  gstNumber       String?
+  hsnCode         String?
+  
+  // Period
+  periodStart     DateTime
+  periodEnd       DateTime
+  
+  // Status
+  status          InvoiceStatus @default(PENDING)
+  paidAt          DateTime?
+  
+  // PDF
+  pdfUrl          String?
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([tenantId])
+  @@index([status])
+}
+
+// ===========================================
+// API & WEBHOOKS
+// ===========================================
+
+model ApiKey {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  keyHash         String    @unique
+  keyPrefix       String    // First 8 chars for display
+  
+  // Permissions
+  scopes          String[]  @default([])
+  
+  // Usage
+  lastUsedAt      DateTime?
+  usageCount      Int       @default(0)
+  
+  // Expiry
+  expiresAt       DateTime?
+  
+  isActive        Boolean   @default(true)
+  
+  createdAt       DateTime  @default(now())
+  
+  @@index([workspaceId])
+  @@index([keyHash])
+}
+
+model Webhook {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  name            String
+  url             String
+  
+  // Events to subscribe
+  events          String[]
+  
+  // Secret for signing
+  secret          String
+  
+  // Status
+  isActive        Boolean   @default(true)
+  
+  // Health
+  lastTriggeredAt DateTime?
+  lastStatus      Int?
+  failureCount    Int       @default(0)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([workspaceId])
+}
+
+// ===========================================
+// AUDIT LOGS
+// ===========================================
+
+model AuditLog {
+  id              String    @id @default(cuid())
+  
+  userId          String?
+  user            User?     @relation(fields: [userId], references: [id])
+  
+  action          String
+  resource        String
+  resourceId      String?
+  
+  // Changes
+  oldValues       Json?
+  newValues       Json?
+  
+  // Request info
+  ipAddress       String?
+  userAgent       String?
+  
+  timestamp       DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([timestamp])
+}
+
+// ===========================================
+// ENUMS
+// ===========================================
+
+enum PlanTier {
+  TRIAL
+  STARTER
+  PRO
+  AGENCY
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  PAUSED
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MANAGER
+  MEMBER
+  READONLY
+}
+
+enum Channel {
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum ContactStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BOUNCED
+  COMPLAINED
+  SUPPRESSED
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  PAUSED
+  CANCELLED
+  FAILED
+}
+
+enum MessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
+  REJECTED
+}
+
+enum DLTMessageType {
+  PROMOTIONAL
+  TRANSACTIONAL
+  SERVICE_IMPLICIT
+  SERVICE_EXPLICIT
+}
+
+enum DLTTemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum WATemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+enum WATemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISABLED
+}
+
+enum AutomationTrigger {
+  CONTACT_CREATED
+  CONTACT_UPDATED
+  TAG_ADDED
+  TAG_REMOVED
+  FORM_SUBMITTED
+  DATE_MATCH
+  CAMPAIGN_OPENED
+  CAMPAIGN_CLICKED
+  WA_REPLIED
+  WEBHOOK
+  MANUAL
+}
+
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum AutomationRunStatus {
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum WarmupStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum InboxMessageStatus {
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum WalletTransactionType {
+  CREDIT_PURCHASE
+  CREDIT_BONUS
+  CREDIT_DEDUCTION
+  SUBSCRIPTION_CHARGE
+  REFUND
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
