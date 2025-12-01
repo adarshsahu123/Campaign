@@ -1,5 +1,5 @@
 // ===========================================
-// Database Client Export
+// Database Client Export - MongoDB
 // ===========================================
 
 import { PrismaClient } from '@prisma/client';
@@ -16,6 +16,16 @@ export const prisma =
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;
+}
+
+// Helper to convert string to ObjectId format for MongoDB
+export function toObjectId(id: string): string {
+  return id;
+}
+
+// Helper to check if string is valid ObjectId
+export function isValidObjectId(id: string): boolean {
+  return /^[a-fA-F0-9]{24}$/.test(id);
 }
 
 export * from '@prisma/client';

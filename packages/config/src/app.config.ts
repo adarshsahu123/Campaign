@@ -8,6 +8,12 @@ export const appConfig = {
   description: 'Email, SMS & WhatsApp campaigns made simple for Indian businesses',
   version: '0.1.0',
   
+  // Database
+  database: {
+    type: 'mongodb' as const,
+    name: 'viziqo',
+  },
+
   urls: {
     app: process.env.APP_URL || 'http://localhost:3000',
     api: process.env.API_URL || 'http://localhost:4000',

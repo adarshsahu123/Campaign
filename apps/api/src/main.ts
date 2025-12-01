@@ -19,6 +19,8 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.APP_URL || 'http://localhost:3000',
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    exposedHeaders: ['Authorization'],
   });
 
   // Global validation pipe
@@ -56,6 +58,12 @@ async function bootstrap() {
 
   console.log(`🚀 VIZIQO API running on http://localhost:${port}`);
   console.log(`📚 API Docs available at http://localhost:${port}/docs`);
+  
+  // Debug: Check JWT_SECRET is loaded
+  if (process.env.NODE_ENV === 'development') {
+    const jwtSecret = process.env.JWT_SECRET;
+    console.log(`🔐 JWT_SECRET loaded: ${jwtSecret ? 'Yes' : 'No'} (${jwtSecret ? jwtSecret.substring(0, 10) + '...' : 'Missing'})`);
+  }
 }
 
 bootstrap();

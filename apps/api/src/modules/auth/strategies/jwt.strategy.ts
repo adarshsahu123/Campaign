@@ -17,35 +17,74 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly config: ConfigService,
     private readonly db: DatabaseService,
   ) {
+    const jwtSecret = config.get<string>('JWT_SECRET');
+    
+    if (!jwtSecret) {
+      console.error('[JWT Strategy] ❌ JWT_SECRET is not configured!');
+      throw new Error('JWT_SECRET is required');
+    }
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[JWT Strategy] ✅ JWT_SECRET loaded:', jwtSecret.substring(0, 10) + '...');
+    }
+
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: config.get<string>('JWT_SECRET'),
+      secretOrKey: jwtSecret,
     });
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.db.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        tenantId: true,
-        email: true,
-        role: true,
-        isActive: true,
-      },
-    });
-
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('User not found or inactive');
+    // Log for debugging (remove in production)
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[JWT Strategy] Validating payload:', {
+        sub: payload.sub,
+        email: payload.email,
+        tenantId: payload.tenantId,
+      });
     }
 
-    return {
-      userId: user.id,
-      tenantId: user.tenantId,
-      email: user.email,
-      role: user.role,
-    };
+    try {
+      const user = await this.db.user.findUnique({
+        where: { id: payload.sub },
+        select: {
+          id: true,
+          tenantId: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      if (!user) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('[JWT Strategy] User not found:', payload.sub);
+        }
+        throw new UnauthorizedException('User not found');
+      }
+
+      if (!user.isActive) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('[JWT Strategy] User is inactive:', payload.sub);
+        }
+        throw new UnauthorizedException('User account is inactive');
+      }
+
+      return {
+        userId: user.id,
+        tenantId: user.tenantId,
+        email: user.email,
+        role: user.role,
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      // Database error
+      console.error('[JWT Strategy] Database error:', error);
+      throw new UnauthorizedException('Authentication failed');
+    }
   }
 }
 

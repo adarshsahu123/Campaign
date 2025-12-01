@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Bell,
@@ -23,6 +24,7 @@ interface HeaderProps {
 }
 
 export function Header({ title, description }: HeaderProps) {
+  const router = useRouter();
   const [showQuickActions, setShowQuickActions] = React.useState(false);
 
   return (
@@ -60,38 +62,63 @@ export function Header({ title, description }: HeaderProps) {
               <ChevronDown className="w-3 h-3" />
             </Button>
 
-            {showQuickActions && (
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                className="absolute right-0 top-full mt-2 w-56 p-2 rounded-xl bg-card border border-border shadow-xl"
-              >
-                <div className="space-y-1">
-                  <QuickActionItem
-                    icon={Mail}
-                    label="Email Campaign"
-                    color="email"
+            <AnimatePresence>
+              {showQuickActions && (
+                <>
+                  {/* Backdrop to close on outside click */}
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowQuickActions(false)}
                   />
-                  <QuickActionItem
-                    icon={MessageSquare}
-                    label="SMS Campaign"
-                    color="sms"
-                  />
-                  <QuickActionItem
-                    icon={MessageCircle}
-                    label="WhatsApp Campaign"
-                    color="whatsapp"
-                  />
-                  <div className="my-2 border-t border-border" />
-                  <QuickActionItem
-                    icon={Workflow}
-                    label="Automation"
-                    color="primary"
-                  />
-                </div>
-              </motion.div>
-            )}
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    className="absolute right-0 top-full mt-2 w-56 p-2 rounded-xl bg-card border border-border shadow-xl z-50"
+                  >
+                    <div className="space-y-1">
+                      <QuickActionItem
+                        icon={Mail}
+                        label="Email Campaign"
+                        color="email"
+                        onClick={() => {
+                          router.push('/campaigns/new?channel=EMAIL');
+                          setShowQuickActions(false);
+                        }}
+                      />
+                      <QuickActionItem
+                        icon={MessageSquare}
+                        label="SMS Campaign"
+                        color="sms"
+                        onClick={() => {
+                          router.push('/campaigns/new?channel=SMS');
+                          setShowQuickActions(false);
+                        }}
+                      />
+                      <QuickActionItem
+                        icon={MessageCircle}
+                        label="WhatsApp Campaign"
+                        color="whatsapp"
+                        onClick={() => {
+                          router.push('/campaigns/new?channel=WHATSAPP');
+                          setShowQuickActions(false);
+                        }}
+                      />
+                      <div className="my-2 border-t border-border" />
+                      <QuickActionItem
+                        icon={Workflow}
+                        label="Automation"
+                        color="primary"
+                        onClick={() => {
+                          router.push('/automation/new');
+                          setShowQuickActions(false);
+                        }}
+                      />
+                    </div>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Notifications */}
@@ -119,17 +146,29 @@ function QuickActionItem({
   icon: Icon,
   label,
   color,
+  onClick,
 }: {
   icon: React.ElementType;
   label: string;
   color: string;
+  onClick?: () => void;
 }) {
+  const colorClasses: Record<string, { bg: string; text: string }> = {
+    email: { bg: 'bg-blue-500/10', text: 'text-blue-500' },
+    sms: { bg: 'bg-green-500/10', text: 'text-green-500' },
+    whatsapp: { bg: 'bg-emerald-500/10', text: 'text-emerald-500' },
+    primary: { bg: 'bg-primary/10', text: 'text-primary' },
+  };
+
+  const colors = colorClasses[color] || colorClasses.primary;
+
   return (
-    <button className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted transition-colors text-left">
-      <div
-        className={`w-8 h-8 rounded-lg flex items-center justify-center bg-${color}/10`}
-      >
-        <Icon className={`w-4 h-4 text-${color}`} />
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-muted transition-colors text-left"
+    >
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${colors.bg}`}>
+        <Icon className={`w-4 h-4 ${colors.text}`} />
       </div>
       <span className="text-sm">{label}</span>
     </button>

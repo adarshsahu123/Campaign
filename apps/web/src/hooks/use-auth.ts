@@ -1,0 +1,108 @@
+'use client';
+
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/stores/auth-store';
+import { api } from '@/lib/api-client';
+import { useToast } from '@/hooks/use-toast';
+
+interface LoginDto {
+  email: string;
+  password: string;
+}
+
+interface RegisterDto {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName?: string;
+  phone?: string;
+  companyName?: string;
+}
+
+export function useAuth() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { setAuth, logout: logoutStore } = useAuthStore();
+  const { toast } = useToast();
+
+  const loginMutation = useMutation({
+    mutationFn: async (data: LoginDto) => {
+      return api.post<{
+        user: any;
+        tenant: any;
+        workspace: any;
+        tokens: { accessToken: string; refreshToken: string };
+      }>('/auth/login', data);
+    },
+    onSuccess: (data) => {
+      setAuth({
+        user: data.user,
+        tenant: data.tenant,
+        workspace: data.workspace,
+        tokens: data.tokens,
+      });
+      toast({
+        title: 'Welcome back!',
+        description: `Logged in as ${data.user.email}`,
+      });
+      router.push('/dashboard');
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Login failed',
+        description: error.message || 'Invalid email or password',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: async (data: RegisterDto) => {
+      return api.post<{
+        user: any;
+        tenant: any;
+        workspace: any;
+        tokens: { accessToken: string; refreshToken: string };
+      }>('/auth/register', data);
+    },
+    onSuccess: (data) => {
+      setAuth({
+        user: data.user,
+        tenant: data.tenant,
+        workspace: data.workspace,
+        tokens: data.tokens,
+      });
+      toast({
+        title: 'Account created!',
+        description: 'Welcome to VIZIQO. Starting your 14-day free trial.',
+      });
+      router.push('/dashboard');
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Registration failed',
+        description: error.message || 'Could not create account',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const logout = () => {
+    logoutStore();
+    queryClient.clear();
+    router.push('/login');
+    toast({
+      title: 'Logged out',
+      description: 'You have been logged out successfully',
+    });
+  };
+
+  return {
+    login: loginMutation.mutate,
+    register: registerMutation.mutate,
+    logout,
+    isLoading: loginMutation.isPending || registerMutation.isPending,
+  };
+}
+

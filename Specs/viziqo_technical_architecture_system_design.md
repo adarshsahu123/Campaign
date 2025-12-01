@@ -9,7 +9,7 @@ _Last updated: 28 Nov 2025_
 - **Backend:** NestJS monorepo (packages: api, workers, shared-lib, provider-adapters).
 - **APIs:** REST + Webhooks (signed); GraphQL optional for internal admin tools.
 - **Messaging Workers:** Queue-driven (BullMQ/Redis or SQS), separate workers per channel.
-- **Data:** PostgreSQL primary; Redis cache/queues; object storage (S3/GCS) for assets; optional ClickHouse for analytics.
+- **Data:** MongoDB primary; Redis cache/queues; object storage (S3/GCS) for assets; optional ClickHouse for analytics.
 - **Providers:** SES for email; MSG91/2Factor/Kaleyra for SMS; Gupshup/360dialog for WhatsApp.
 - **Infra:** Docker/Kubernetes (EKS), IaC via Terraform; GitHub Actions CI/CD.
 - **Observability:** OpenTelemetry, Prometheus/Grafana, Sentry.
@@ -59,38 +59,69 @@ _Last updated: 28 Nov 2025_
 
 ---
 
-## 3) Data Model (Abbreviated)
-```sql
-Tenant(id, name, plan, trialStartAt, trialEndAt, trialConverted bool, createdAt)
-Workspace(id, tenantId, name, settings jsonb)
-User(id, tenantId, email, hash, role, is2faEnabled)
+## 3) Data Model (MongoDB)
+```javascript
+// All IDs use MongoDB ObjectId
+// Collections mirror Prisma models
 
-Contact(id, workspaceId, email, phone, firstName, lastName,
-        geo jsonb, tags text[], custom jsonb, consentEmail bool,
-        consentSMS bool, consentWA bool, createdAt, updatedAt, uniqueKey)
+Tenant {
+  _id: ObjectId,
+  name, slug, plan,
+  trialStartAt, trialEndAt, trialConverted,
+  branding: { logo, favicon, primaryColor, customDomain },
+  featureOverrides: {},
+  limitOverrides: {}
+}
 
-Segment(id, workspaceId, name, definition jsonb, isDynamic bool)
+Workspace {
+  _id: ObjectId,
+  tenantId: ObjectId,
+  name, slug, settings: {},
+  emailConfig: {}, smsConfig: {}, whatsappConfig: {},
+  timezone, locale
+}
 
-Campaign(id, workspaceId, name, channel, target jsonb, content jsonb,
-         scheduleAt timestamptz, status, createdBy, review jsonb)
+User {
+  _id: ObjectId,
+  tenantId: ObjectId,
+  email, passwordHash, firstName, lastName, phone,
+  role, twoFactorEnabled, twoFactorSecret
+}
 
-Message(id, campaignId, contactId, channel, provider, providerMsgId,
-        status, errorCode, sendAt, deliverAt, openAt, clickAt, meta jsonb)
+Contact {
+  _id: ObjectId,
+  workspaceId: ObjectId,
+  email, phone, firstName, lastName,
+  customFields: {}, tags: [],
+  consentEmail, consentSMS, consentWA,
+  scores: { email, sms, wa, overall }
+}
 
-Flow(id, workspaceId, name, status, graph jsonb, version, createdBy)
-FlowRun(id, flowId, contactId, nodeId, status, startedAt, finishedAt, ctx jsonb)
+Campaign {
+  _id: ObjectId,
+  workspaceId: ObjectId,
+  name, channel, content: {},
+  segmentId: ObjectId,
+  stats: { sent, delivered, opened, clicked }
+}
 
-Wallet(workspaceId, smsCredits, waCredits, emailQuota)
-Invoice(id, workspaceId, amount, gst, status, periodStart, periodEnd)
+Automation {
+  _id: ObjectId,
+  workspaceId: ObjectId,
+  name, graph: { nodes: [], edges: [] },
+  triggerType, triggerConfig: {}
+}
 
-DLTProfile(id, workspaceId, peid, header, registered bool)
-DLTTemplate(id, workspaceId, templateId, contentHash, vars jsonb, status)
-WATemplate(id, workspaceId, bsp, name, category, lang, status, vars jsonb)
-
-Event(id, workspaceId, type, messageId, contactId, provider, payload jsonb, ts)
+// Events stored with timestamps for time-series queries
+Event {
+  _id: ObjectId,
+  workspaceId: ObjectId,
+  type, contactId, payload: {},
+  timestamp: ISODate
+}
 ```
 
-Indexes: composite on (workspaceId, email/phone), GIN for tags/custom, btree on timestamps; partial indexes on active contacts.
+Indexes: compound on (workspaceId + email/phone), array index on tags, TTL index on events.
 
 ---
 
@@ -138,9 +169,10 @@ Indexes: composite on (workspaceId, email/phone), GIN for tags/custom, btree on 
 ## 7) Performance & Scalability
 - Queue-based sending with shard keys (workspaceId) to preserve order if needed.
 - Batch size tuning per provider; dynamic throttle via provider health metrics.
-- Read replicas for PostgreSQL; partition large tables by month.
+- MongoDB replica sets for high availability; sharding for large collections.
 - Caching: Redis for segments/materialized member IDs; LRU on template lookups.
 - Horizontal autoscaling of workers (KEDA on queue depth).
+- Time-series collections for events/analytics data.
 
 ---
 
@@ -161,8 +193,9 @@ Indexes: composite on (workspaceId, email/phone), GIN for tags/custom, btree on 
 ---
 
 ## 10) Data Lifecycle & DR
-- Daily snapshots + PITR; retention 30–90 days.
-- Multi-AZ Postgres; S3 versioning for assets.
+- MongoDB Atlas continuous backups with point-in-time recovery.
+- Multi-region cluster for high availability.
+- S3 versioning for assets.
 - Runbook for region failover (optional warm standby).
 - GDPR-lite/DPDP deletion workflows per contact/tenant.
 

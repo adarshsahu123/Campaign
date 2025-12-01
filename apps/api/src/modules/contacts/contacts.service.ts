@@ -1,24 +1,94 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
+import { CreateContactDto } from './dto/create-contact.dto';
+import { UpdateContactDto } from './dto/update-contact.dto';
+import { Prisma } from '@viziqo/database';
 
 @Injectable()
 export class ContactsService {
   constructor(private readonly db: DatabaseService) {}
 
-  async findAll(workspaceId: string, options: { page?: number; limit?: number; search?: string }) {
-    const { page = 1, limit = 25, search } = options;
+  async create(workspaceId: string, dto: CreateContactDto): Promise<Prisma.ContactGetPayload<{}>> {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+
+    // Validate at least email or phone
+    if (!dto.email && !dto.phone) {
+      throw new BadRequestException('Either email or phone is required');
+    }
+
+    // Check for duplicates
+    const existing = await this.db.contact.findFirst({
+      where: {
+        workspaceId,
+        OR: [
+          ...(dto.email ? [{ email: dto.email }] : []),
+          ...(dto.phone ? [{ phone: dto.phone }] : []),
+        ],
+      },
+    });
+
+    if (existing) {
+      throw new BadRequestException('Contact with this email or phone already exists');
+    }
+
+    // Generate unique key for deduplication
+    const uniqueKey = dto.email || dto.phone;
+
+    return this.db.contact.create({
+      data: {
+        workspaceId,
+        email: dto.email,
+        phone: dto.phone,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        company: dto.company,
+        city: dto.city,
+        state: dto.state,
+        country: dto.country || 'India',
+        tags: dto.tags || [],
+        customFields: (dto.customFields || {}) as Prisma.InputJsonValue,
+        consentEmail: dto.consentEmail ?? false,
+        consentSMS: dto.consentSMS ?? false,
+        consentWA: dto.consentWA ?? false,
+        uniqueKey,
+      },
+    });
+  }
+
+  async findAll(workspaceId: string, options: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    tags?: string[];
+    status?: string;
+  }): Promise<{
+    data: any[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }> {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+
+    const { page = 1, limit = 25, search, tags, status } = options;
     const skip = (page - 1) * limit;
 
-    const where = {
+    const where: any = {
       workspaceId,
       ...(search && {
         OR: [
-          { email: { contains: search, mode: 'insensitive' as const } },
-          { firstName: { contains: search, mode: 'insensitive' as const } },
-          { lastName: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search } },
+          { firstName: { contains: search } },
+          { lastName: { contains: search } },
           { phone: { contains: search } },
+          { company: { contains: search } },
         ],
       }),
+      ...(tags && tags.length > 0 && {
+        tags: { hasSome: tags },
+      }),
+      ...(status && { status }),
     };
 
     const [contacts, total] = await Promise.all([
@@ -27,6 +97,23 @@ export class ContactsService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          phone: true,
+          firstName: true,
+          lastName: true,
+          company: true,
+          city: true,
+          state: true,
+          tags: true,
+          status: true,
+          consentEmail: true,
+          consentSMS: true,
+          consentWA: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
       this.db.contact.count({ where }),
     ]);
@@ -42,14 +129,249 @@ export class ContactsService {
     };
   }
 
-  async getStats(workspaceId: string) {
-    const [total, subscribed, unsubscribed] = await Promise.all([
+  async findOne(id: string, workspaceId: string): Promise<Prisma.ContactGetPayload<{
+    include: {
+      messages: true;
+      events: true;
+    };
+  }> | null> {
+    const contact = await this.db.contact.findFirst({
+      where: { id, workspaceId },
+      include: {
+        messages: {
+          take: 10,
+          orderBy: { sentAt: 'desc' },
+        },
+        events: {
+          take: 20,
+          orderBy: { timestamp: 'desc' },
+        },
+      },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return contact;
+  }
+
+  async update(id: string, workspaceId: string, dto: UpdateContactDto): Promise<Prisma.ContactGetPayload<{}>> {
+    const contact = await this.db.contact.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    const updateData: Prisma.ContactUpdateInput = {
+      ...(dto.email !== undefined && { email: dto.email }),
+      ...(dto.phone !== undefined && { phone: dto.phone }),
+      ...(dto.firstName !== undefined && { firstName: dto.firstName }),
+      ...(dto.lastName !== undefined && { lastName: dto.lastName }),
+      ...(dto.company !== undefined && { company: dto.company }),
+      ...(dto.city !== undefined && { city: dto.city }),
+      ...(dto.state !== undefined && { state: dto.state }),
+      ...(dto.country !== undefined && { country: dto.country }),
+      ...(dto.tags !== undefined && { tags: dto.tags }),
+      ...(dto.customFields !== undefined && { customFields: dto.customFields as Prisma.InputJsonValue }),
+      ...(dto.consentEmail !== undefined && { consentEmail: dto.consentEmail }),
+      ...(dto.consentSMS !== undefined && { consentSMS: dto.consentSMS }),
+      ...(dto.consentWA !== undefined && { consentWA: dto.consentWA }),
+    };
+
+    return this.db.contact.update({
+      where: { id },
+      data: updateData,
+    });
+  }
+
+  async delete(id: string, workspaceId: string) {
+    const contact = await this.db.contact.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    await this.db.contact.delete({
+      where: { id },
+    });
+
+    return { success: true };
+  }
+
+  async bulkDelete(ids: string[], workspaceId: string) {
+    await this.db.contact.deleteMany({
+      where: {
+        id: { in: ids },
+        workspaceId,
+      },
+    });
+
+    return { success: true, deleted: ids.length };
+  }
+
+  async addTags(id: string, workspaceId: string, tags: string[]): Promise<Prisma.ContactGetPayload<{}>> {
+    const contact = await this.db.contact.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    const existingTags = contact.tags || [];
+    const newTags = [...new Set([...existingTags, ...tags])];
+
+    return this.db.contact.update({
+      where: { id },
+      data: { tags: newTags },
+    });
+  }
+
+  async removeTags(id: string, workspaceId: string, tags: string[]): Promise<Prisma.ContactGetPayload<{}>> {
+    const contact = await this.db.contact.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    const existingTags = contact.tags || [];
+    const newTags = existingTags.filter((tag) => !tags.includes(tag));
+
+    return this.db.contact.update({
+      where: { id },
+      data: { tags: newTags },
+    });
+  }
+
+  async getStats(workspaceId: string): Promise<{
+    total: number;
+    subscribed: number;
+    unsubscribed: number;
+    withEmail: number;
+    withPhone: number;
+    withTags: number;
+  }> {
+    const [total, subscribed, unsubscribed, withEmail, withPhone, withTags] = await Promise.all([
       this.db.contact.count({ where: { workspaceId } }),
       this.db.contact.count({ where: { workspaceId, status: 'ACTIVE' } }),
       this.db.contact.count({ where: { workspaceId, status: 'UNSUBSCRIBED' } }),
+      this.db.contact.count({ where: { workspaceId, email: { not: null } } }),
+      this.db.contact.count({ where: { workspaceId, phone: { not: null } } }),
+      this.db.contact.count({
+        where: {
+          workspaceId,
+          NOT: { tags: { equals: [] } },
+        },
+      }),
     ]);
 
-    return { total, subscribed, unsubscribed };
+    return { total, subscribed, unsubscribed, withEmail, withPhone, withTags };
+  }
+
+  async getAllTags(workspaceId: string): Promise<string[]> {
+    const contacts = await this.db.contact.findMany({
+      where: { workspaceId },
+      select: { tags: true },
+    });
+
+    const allTags = new Set<string>();
+    contacts.forEach((contact) => {
+      contact.tags?.forEach((tag) => allTags.add(tag));
+    });
+
+    return Array.from(allTags).sort();
+  }
+
+  /**
+   * Export contacts to CSV/Excel format
+   */
+  async exportContacts(
+    workspaceId: string,
+    options: {
+      format?: 'csv' | 'xlsx';
+      search?: string;
+      tags?: string[];
+      status?: string;
+      fields?: string[];
+    }
+  ): Promise<{ data: any[]; headers: string[] }> {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+
+    const { format = 'csv', search, tags, status, fields } = options;
+
+    // Build where clause (same as findAll)
+    const where: any = {
+      workspaceId,
+      ...(search && {
+        OR: [
+          { email: { contains: search } },
+          { firstName: { contains: search } },
+          { lastName: { contains: search } },
+          { phone: { contains: search } },
+          { company: { contains: search } },
+        ],
+      }),
+      ...(tags && tags.length > 0 && {
+        tags: { hasSome: tags },
+      }),
+      ...(status && { status }),
+    };
+
+    // Get all contacts (no pagination for export)
+    const contacts = await this.db.contact.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // Default fields to export
+    const defaultFields = [
+      'email',
+      'phone',
+      'firstName',
+      'lastName',
+      'company',
+      'city',
+      'state',
+      'country',
+      'tags',
+      'consentEmail',
+      'consentSMS',
+      'consentWA',
+      'status',
+      'createdAt',
+    ];
+
+    const exportFields = fields && fields.length > 0 ? fields : defaultFields;
+
+    // Transform contacts to export format
+    const exportData = contacts.map((contact) => {
+      const row: any = {};
+      
+      exportFields.forEach((field) => {
+        if (field === 'tags') {
+          row[field] = (contact.tags || []).join('; ');
+        } else if (field === 'createdAt') {
+          row[field] = contact.createdAt ? new Date(contact.createdAt).toISOString() : '';
+        } else {
+          row[field] = (contact as any)[field] || '';
+        }
+      });
+
+      return row;
+    });
+
+    return {
+      data: exportData,
+      headers: exportFields,
+    };
   }
 }
-

@@ -1,4 +1,5 @@
 import { Sidebar } from '@/components/layout/sidebar';
+import { ProtectedRoute } from '@/components/auth/protected-route';
 
 export default function DashboardLayout({
   children,
@@ -6,10 +7,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background">
-      <Sidebar />
-      <main className="main-content">{children}</main>
-    </div>
+    <ProtectedRoute>
+      <div className="min-h-screen bg-background">
+        <Sidebar />
+        <main className="main-content">{children}</main>
+      </div>
+    </ProtectedRoute>
   );
 }
 

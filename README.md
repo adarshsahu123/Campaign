@@ -11,9 +11,9 @@
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 8+
-- PostgreSQL 15+
+- Node.js 22+
+- pnpm 9+
+- MongoDB 7+ (local or MongoDB Atlas)
 - Redis (optional, for queues)
 
 ### Installation
@@ -28,12 +28,28 @@ pnpm install
 
 # Set up environment variables
 cp .env.example .env.local
-# Edit .env.local with your database credentials
+# Edit .env.local with your MongoDB connection string
+```
 
+### MongoDB Setup
+
+**Option 1: MongoDB Atlas (Recommended)**
+```env
+DATABASE_URL="mongodb+srv://<username>:<password>@<cluster>.mongodb.net/viziqo"
+```
+
+**Option 2: Local MongoDB**
+```env
+DATABASE_URL="mongodb://localhost:27017/viziqo"
+```
+
+### Run the Project
+
+```bash
 # Generate Prisma client
 pnpm db:generate
 
-# Push database schema
+# Push database schema to MongoDB
 pnpm db:push
 
 # Start development servers
@@ -101,7 +117,7 @@ viziqo/
 
 ### Backend
 - **Framework**: NestJS 10
-- **Database**: PostgreSQL + Prisma
+- **Database**: MongoDB + Prisma
 - **Auth**: JWT + Passport
 - **Queue**: BullMQ (Redis)
 - **Docs**: Swagger/OpenAPI

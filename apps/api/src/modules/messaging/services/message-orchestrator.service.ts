@@ -1,0 +1,239 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+import { DatabaseService } from '@/common/database/database.service';
+import { Channel, MessageStatus } from '@viziqo/database';
+import { SESProvider } from '../providers/email/ses.provider';
+import { MSG91Provider } from '../providers/sms/msg91.provider';
+import { GupshupProvider } from '../providers/whatsapp/gupshup.provider';
+
+export interface SendMessageJob {
+  messageId: string;
+  workspaceId: string;
+  campaignId?: string;
+  contactId: string;
+  channel: Channel;
+  to: string;
+  from?: string;
+  subject?: string;
+  content: string | Record<string, any>;
+  metadata?: Record<string, any>;
+  variables?: Record<string, string>;
+  // SMS specific
+  dltTemplateId?: string;
+  dltHeader?: string;
+  // WhatsApp specific
+  templateId?: string;
+  templateName?: string;
+  mediaUrl?: string;
+}
+
+@Injectable()
+export class MessageOrchestratorService {
+  private readonly logger = new Logger(MessageOrchestratorService.name);
+
+  constructor(
+    @InjectQueue('email') private readonly emailQueue: Queue,
+    @InjectQueue('sms') private readonly smsQueue: Queue,
+    @InjectQueue('whatsapp') private readonly whatsappQueue: Queue,
+    private readonly db: DatabaseService,
+    private readonly sesProvider: SESProvider,
+    private readonly msg91Provider: MSG91Provider,
+    private readonly gupshupProvider: GupshupProvider,
+  ) {}
+
+  /**
+   * Queue a message for sending
+   */
+  async queueMessage(job: SendMessageJob): Promise<void> {
+    try {
+      // Update message status to QUEUED
+      await this.db.message.update({
+        where: { id: job.messageId },
+        data: {
+          status: MessageStatus.QUEUED,
+          queuedAt: new Date(),
+        },
+      });
+
+      // Route to appropriate queue based on channel
+      switch (job.channel) {
+        case Channel.EMAIL:
+          await this.emailQueue.add('send-email', job, {
+            attempts: 3,
+            backoff: {
+              type: 'exponential',
+              delay: 2000,
+            },
+            removeOnComplete: {
+              age: 86400, // Keep completed jobs for 24 hours
+            },
+            removeOnFail: {
+              age: 604800, // Keep failed jobs for 7 days
+            },
+          });
+          break;
+
+        case Channel.SMS:
+          await this.smsQueue.add('send-sms', job, {
+            attempts: 3,
+            backoff: {
+              type: 'exponential',
+              delay: 2000,
+            },
+            removeOnComplete: {
+              age: 86400,
+            },
+            removeOnFail: {
+              age: 604800,
+            },
+          });
+          break;
+
+        case Channel.WHATSAPP:
+          await this.whatsappQueue.add('send-whatsapp', job, {
+            attempts: 3,
+            backoff: {
+              type: 'exponential',
+              delay: 2000,
+            },
+            removeOnComplete: {
+              age: 86400,
+            },
+            removeOnFail: {
+              age: 604800,
+            },
+          });
+          break;
+
+        default:
+          throw new Error(`Unsupported channel: ${job.channel}`);
+      }
+
+      this.logger.log(`Message ${job.messageId} queued for ${job.channel}`);
+    } catch (error: any) {
+      this.logger.error(`Failed to queue message ${job.messageId}:`, error);
+      
+      // Update message status to FAILED
+      await this.db.message.update({
+        where: { id: job.messageId },
+        data: {
+          status: MessageStatus.FAILED,
+          failedAt: new Date(),
+          errorMessage: error.message,
+        },
+      });
+
+      throw error;
+    }
+  }
+
+  /**
+   * Queue multiple messages for a campaign
+   */
+  async queueCampaignMessages(
+    campaignId: string,
+    workspaceId: string,
+    contactIds: string[],
+  ): Promise<number> {
+    try {
+      // Get campaign details
+      const campaign = await this.db.campaign.findFirst({
+        where: { id: campaignId, workspaceId },
+      });
+
+      if (!campaign) {
+        throw new Error(`Campaign ${campaignId} not found`);
+      }
+
+      // Get contacts
+      const contacts = await this.db.contact.findMany({
+        where: {
+          id: { in: contactIds },
+          workspaceId,
+        },
+      });
+
+      let queuedCount = 0;
+
+      // Create messages and queue them
+      for (const contact of contacts) {
+        // Check consent based on channel
+        if (campaign.channel === Channel.EMAIL && !contact.consentEmail) {
+          this.logger.warn(`Contact ${contact.id} does not have email consent`);
+          continue;
+        }
+        if (campaign.channel === Channel.SMS && !contact.consentSMS) {
+          this.logger.warn(`Contact ${contact.id} does not have SMS consent`);
+          continue;
+        }
+        if (campaign.channel === Channel.WHATSAPP && !contact.consentWA) {
+          this.logger.warn(`Contact ${contact.id} does not have WhatsApp consent`);
+          continue;
+        }
+
+        // Get recipient address
+        const to = campaign.channel === Channel.EMAIL 
+          ? contact.email 
+          : contact.phone;
+
+        if (!to) {
+          this.logger.warn(`Contact ${contact.id} has no ${campaign.channel} address`);
+          continue;
+        }
+
+        // Create message record
+        const message = await this.db.message.create({
+          data: {
+            campaignId: campaign.id,
+            contactId: contact.id,
+            channel: campaign.channel,
+            status: MessageStatus.QUEUED,
+            metadata: {
+              campaignName: campaign.name,
+              contactName: contact.firstName || contact.email || contact.phone,
+            },
+          },
+        });
+
+        // Prepare job data
+        const job: SendMessageJob = {
+          messageId: message.id,
+          workspaceId,
+          campaignId: campaign.id,
+          contactId: contact.id,
+          channel: campaign.channel,
+          to,
+          subject: campaign.subject || undefined,
+          content: campaign.content as any,
+          metadata: {
+            campaignId: campaign.id,
+            campaignName: campaign.name,
+          },
+          ...(campaign.dltTemplateId && {
+            dltTemplateId: campaign.dltTemplateId,
+          }),
+        };
+
+        // Queue the message
+        await this.queueMessage(job);
+        queuedCount++;
+      }
+
+      // Update campaign status
+      await this.db.campaign.update({
+        where: { id: campaignId },
+        data: {
+          status: 'SENDING',
+        },
+      });
+
+      this.logger.log(`Queued ${queuedCount} messages for campaign ${campaignId}`);
+      return queuedCount;
+    } catch (error: any) {
+      this.logger.error(`Failed to queue campaign messages:`, error);
+      throw error;
+    }
+  }
+}
+

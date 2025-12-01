@@ -5,13 +5,16 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { ContactsModule } from './modules/contacts/contacts.module';
+import { SegmentsModule } from './modules/segments/segments.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
+import { MessagingModule } from './modules/messaging/messaging.module';
 import { TemplatesModule } from './modules/templates/templates.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { DatabaseModule } from './common/database/database.module';
 import { HealthController } from './health.controller';
+import { AuthDebugController } from './modules/auth/auth-debug.controller';
 
 @Module({
   imports: [
@@ -48,13 +51,15 @@ import { HealthController } from './health.controller';
     UsersModule,
     TenantsModule,
     ContactsModule,
+    SegmentsModule,
+    MessagingModule,
     CampaignsModule,
     TemplatesModule,
     AutomationModule,
     AnalyticsModule,
     BillingModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, AuthDebugController],
 })
 export class AppModule {}
 

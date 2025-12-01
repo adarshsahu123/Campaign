@@ -1,0 +1,96 @@
+import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import { Job } from 'bullmq';
+import { DatabaseService } from '@/common/database/database.service';
+import { MessageStatus } from '@viziqo/database';
+import { MSG91Provider } from '../providers/sms/msg91.provider';
+import { SendMessageJob } from '../services/message-orchestrator.service';
+
+@Processor('sms', {
+  concurrency: 20, // Process 20 SMS concurrently
+})
+export class SMSProcessor extends WorkerHost {
+  private readonly logger = new Logger(SMSProcessor.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly msg91Provider: MSG91Provider,
+  ) {
+    super();
+  }
+
+  async process(job: Job<SendMessageJob>): Promise<void> {
+    const { messageId, to, content, dltTemplateId, dltHeader, variables, metadata } = job.data;
+
+    this.logger.log(`Processing SMS job ${job.id} for message ${messageId}`);
+
+    try {
+      // Update status to SENDING
+      await this.db.message.update({
+        where: { id: messageId },
+        data: {
+          status: MessageStatus.SENDING,
+        },
+      });
+
+      // Send SMS via MSG91
+      const result = await this.msg91Provider.send({
+        to,
+        content,
+        dltTemplateId,
+        dltHeader,
+        variables,
+        metadata,
+      });
+
+      if (result.success && result.providerMessageId) {
+        // Update message with success
+        await this.db.message.update({
+          where: { id: messageId },
+          data: {
+            status: MessageStatus.SENT,
+            sentAt: new Date(),
+            provider: 'msg91',
+            providerMsgId: result.providerMessageId,
+            metadata: {
+              ...metadata,
+              ...result.metadata,
+              dltTemplateId,
+              dltHeader,
+            },
+          },
+        });
+
+        this.logger.log(`SMS sent successfully: ${messageId}, ProviderId: ${result.providerMessageId}`);
+      } else {
+        throw new Error(result.error || 'SMS send failed');
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to send SMS ${messageId}:`, error);
+
+      // Update message with failure
+      await this.db.message.update({
+        where: { id: messageId },
+        data: {
+          status: MessageStatus.FAILED,
+          failedAt: new Date(),
+          errorMessage: error.message,
+          errorCode: error.code,
+        },
+      });
+
+      throw error; // Re-throw to trigger retry
+    }
+  }
+
+  @OnWorkerEvent('completed')
+  onCompleted(job: Job) {
+    this.logger.log(`SMS job ${job.id} completed`);
+  }
+
+  @OnWorkerEvent('failed')
+  onFailed(job: Job, error: Error) {
+    this.logger.error(`SMS job ${job.id} failed:`, error);
+  }
+}
+

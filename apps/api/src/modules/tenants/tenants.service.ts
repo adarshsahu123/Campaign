@@ -5,7 +5,7 @@ import { DatabaseService } from '@/common/database/database.service';
 export class TenantsService {
   constructor(private readonly db: DatabaseService) {}
 
-  async findById(id: string) {
+  async findById(id: string): Promise<any> {
     return this.db.tenant.findUnique({
       where: { id },
       include: {
@@ -14,7 +14,12 @@ export class TenantsService {
     });
   }
 
-  async getTrialStatus(tenantId: string) {
+  async getTrialStatus(tenantId: string): Promise<{
+    isTrialActive: boolean;
+    daysRemaining: number;
+    trialEndAt: Date | null;
+    trialConverted: boolean;
+  } | null> {
     const tenant = await this.db.tenant.findUnique({
       where: { id: tenantId },
       select: {
@@ -34,11 +39,10 @@ export class TenantsService {
       : 0;
 
     return {
-      isTrialActive,
+      isTrialActive: !!isTrialActive,
       daysRemaining,
       trialEndAt: tenant.trialEndAt,
       trialConverted: tenant.trialConverted,
     };
   }
 }
-

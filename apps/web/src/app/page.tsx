@@ -1,15 +1,27 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/stores/auth-store';
 
 export default function Home() {
   const router = useRouter();
+  const { isAuthenticated, hasHydrated } = useAuthStore();
+  const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
-    // Redirect to dashboard or login
-    router.push('/dashboard');
-  }, [router]);
+    // Wait for Zustand to hydrate
+    if (hasHydrated) {
+      setIsChecking(false);
+      // Check both store and localStorage
+      const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
+      if (isAuthenticated || token) {
+        router.push('/dashboard');
+      } else {
+        router.push('/login');
+      }
+    }
+  }, [hasHydrated, isAuthenticated, router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">

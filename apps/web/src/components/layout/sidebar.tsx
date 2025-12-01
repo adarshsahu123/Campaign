@@ -1,5 +1,7 @@
 'use client';
 
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -26,6 +28,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { useAuthStore } from '@/stores/auth-store';
 
 const navigation = [
   {
@@ -52,12 +55,22 @@ const navigation = [
     href: '/automation',
     badge: 'AI',
   },
-  {
-    id: 'contacts',
-    label: 'Contacts',
-    icon: Users,
-    href: '/contacts',
-  },
+    {
+      id: 'contacts',
+      label: 'Contacts',
+      icon: Users,
+      href: '/contacts',
+      children: [
+        { id: 'contacts-all', label: 'All Contacts', href: '/contacts' },
+        { id: 'contacts-import', label: 'Import', href: '/contacts/import' },
+      ],
+    },
+    {
+      id: 'segments',
+      label: 'Segments',
+      icon: Users,
+      href: '/segments',
+    },
   {
     id: 'inbox',
     label: 'Inbox',
@@ -102,6 +115,7 @@ const bottomNav = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const { user, logout } = useAuthStore();
   const [expandedItems, setExpandedItems] = React.useState<string[]>(['campaigns']);
 
   const toggleExpanded = (id: string) => {
@@ -167,37 +181,47 @@ export function Sidebar() {
 
             return (
               <li key={item.id}>
-                <Link
-                  href={hasChildren ? '#' : item.href}
-                  onClick={hasChildren ? () => toggleExpanded(item.id) : undefined}
-                  className={cn(
-                    'nav-item group',
-                    active && 'active'
-                  )}
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="flex-1">{item.label}</span>
-                  {item.badge && (
-                    <Badge
-                      variant={item.badge === 'AI' ? 'default' : 'secondary'}
-                      className={cn(
-                        'text-[10px] px-1.5 py-0',
-                        item.badge === 'AI' &&
-                          'bg-gradient-to-r from-primary to-purple-500'
-                      )}
-                    >
-                      {item.badge}
-                    </Badge>
-                  )}
+                <div className="flex items-center">
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      'nav-item group flex-1',
+                      active && 'active'
+                    )}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span className="flex-1">{item.label}</span>
+                    {item.badge && (
+                      <Badge
+                        variant={item.badge === 'AI' ? 'default' : 'secondary'}
+                        className={cn(
+                          'text-[10px] px-1.5 py-0',
+                          item.badge === 'AI' &&
+                            'bg-gradient-to-r from-primary to-purple-500'
+                        )}
+                      >
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </Link>
                   {hasChildren && (
-                    <ChevronDown
-                      className={cn(
-                        'w-4 h-4 transition-transform duration-200',
-                        expanded && 'rotate-180'
-                      )}
-                    />
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        toggleExpanded(item.id);
+                      }}
+                      className="p-1 hover:bg-muted rounded transition-colors"
+                      aria-label={expanded ? 'Collapse' : 'Expand'}
+                    >
+                      <ChevronDown
+                        className={cn(
+                          'w-4 h-4 transition-transform duration-200',
+                          expanded && 'rotate-180'
+                        )}
+                      />
+                    </button>
                   )}
-                </Link>
+                </div>
 
                 {/* Children */}
                 {hasChildren && expanded && (
@@ -261,15 +285,31 @@ export function Sidebar() {
         <div className="flex items-center gap-3 p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer group">
           <Avatar className="w-9 h-9">
             <AvatarImage src="/avatars/user.jpg" />
-            <AvatarFallback>AP</AvatarFallback>
+            <AvatarFallback>
+              {user?.firstName?.[0] || user?.email?.[0]?.toUpperCase() || 'U'}
+            </AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">Ankit Patel</p>
+            <p className="text-sm font-medium truncate">
+              {user?.firstName && user?.lastName
+                ? `${user.firstName} ${user.lastName}`
+                : user?.firstName || user?.email || 'User'}
+            </p>
             <p className="text-xs text-muted-foreground truncate">
-              ankit@example.com
+              {user?.email || 'user@example.com'}
             </p>
           </div>
-          <LogOut className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+          <button
+            onClick={() => {
+              logout();
+              if (typeof window !== 'undefined') {
+                window.location.href = '/login';
+              }
+            }}
+            className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </aside>

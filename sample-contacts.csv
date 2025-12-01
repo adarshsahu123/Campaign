@@ -1,0 +1,12 @@
+email,firstName,lastName,phone,company,city,state,country,tags
+john.doe@example.com,John,Doe,+919876543210,Acme Inc,Mumbai,Maharashtra,India,customer,vip
+jane.smith@example.com,Jane,Smith,+919876543211,Tech Solutions,Delhi,Delhi,India,customer,newsletter
+raj.patel@example.com,Raj,Patel,+919876543212,Patel Industries,Ahmedabad,Gujarat,India,lead,prospect
+priya.sharma@example.com,Priya,Sharma,+919876543213,Sharma & Co,Bangalore,Karnataka,India,customer,newsletter
+amit.kumar@example.com,Amit,Kumar,+919876543214,Kumar Enterprises,Pune,Maharashtra,India,lead
+sneha.reddy@example.com,Sneha,Reddy,+919876543215,Reddy Group,Hyderabad,Telangana,India,customer,vip,newsletter
+vikram.singh@example.com,Vikram,Singh,+919876543216,Singh Corp,Chennai,Tamil Nadu,India,lead
+ananya.verma@example.com,Ananya,Verma,+919876543217,Verma Solutions,Kolkata,West Bengal,India,customer
+rohan.malhotra@example.com,Rohan,Malhotra,+919876543218,Malhotra Ltd,Jaipur,Rajasthan,India,lead,prospect
+kavya.nair@example.com,Kavya,Nair,+919876543219,Nair Industries,Coimbatore,Tamil Nadu,India,customer
+
