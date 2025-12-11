@@ -70,3 +70,4 @@ apps/api/logs/
 logs/
 *.log
 apps/api/logs/
+apps/api/.env
