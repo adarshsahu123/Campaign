@@ -1,0 +1,117 @@
+{
+  "$schema": "./schemas/rate-limits-schema.json",
+  "version": "1.0.0",
+  "lastUpdated": "2025-12-10",
+  "description": "Default rate limiting configurations for VIZIQO API endpoints",
+  "rateLimits": [
+    {
+      "id": "rlc_test_email",
+      "key": "TEST_EMAIL",
+      "limit": 5,
+      "ttl": 60000,
+      "description": "Test email sending - costs money (SES charges)",
+      "category": "CRITICAL",
+      "isActive": true
+    },
+    {
+      "id": "rlc_send_campaign",
+      "key": "SEND_CAMPAIGN",
+      "limit": 5,
+      "ttl": 60000,
+      "description": "Campaign sending - triggers bulk sending",
+      "category": "CRITICAL",
+      "isActive": true
+    },
+    {
+      "id": "rlc_auth_login",
+      "key": "AUTH_LOGIN",
+      "limit": 5,
+      "ttl": 60000,
+      "description": "Login attempts - brute force protection",
+      "category": "SECURITY",
+      "isActive": true
+    },
+    {
+      "id": "rlc_auth_register",
+      "key": "AUTH_REGISTER",
+      "limit": 3,
+      "ttl": 60000,
+      "description": "Registration - spam account prevention",
+      "category": "SECURITY",
+      "isActive": true
+    },
+    {
+      "id": "rlc_auth_refresh",
+      "key": "AUTH_REFRESH",
+      "limit": 10,
+      "ttl": 60000,
+      "description": "Token refresh - prevent refresh abuse",
+      "category": "SECURITY",
+      "isActive": true
+    },
+    {
+      "id": "rlc_bulk_import",
+      "key": "BULK_IMPORT",
+      "limit": 10,
+      "ttl": 60000,
+      "description": "CSV import - CPU intensive operation",
+      "category": "RESOURCE",
+      "isActive": true
+    },
+    {
+      "id": "rlc_create_resource",
+      "key": "CREATE_RESOURCE",
+      "limit": 20,
+      "ttl": 60000,
+      "description": "Resource creation - normal POST operations",
+      "category": "STANDARD",
+      "isActive": true
+    },
+    {
+      "id": "rlc_update_resource",
+      "key": "UPDATE_RESOURCE",
+      "limit": 30,
+      "ttl": 60000,
+      "description": "Resource updates - normal PUT/PATCH operations",
+      "category": "STANDARD",
+      "isActive": true
+    },
+    {
+      "id": "rlc_duplicate_resource",
+      "key": "DUPLICATE_RESOURCE",
+      "limit": 10,
+      "ttl": 60000,
+      "description": "Duplicate operations - campaign cloning",
+      "category": "STANDARD",
+      "isActive": true
+    },
+    {
+      "id": "rlc_read_resource",
+      "key": "READ_RESOURCE",
+      "limit": 100,
+      "ttl": 60000,
+      "description": "Read operations - GET endpoints",
+      "category": "STANDARD",
+      "isActive": true
+    },
+    {
+      "id": "rlc_webhook",
+      "key": "WEBHOOK",
+      "limit": 1000,
+      "ttl": 60000,
+      "description": "External webhooks - high volume",
+      "category": "WEBHOOK",
+      "isActive": true
+    },
+    {
+      "id": "rlc_public_endpoint",
+      "key": "PUBLIC_ENDPOINT",
+      "limit": 30,
+      "ttl": 60000,
+      "description": "Public endpoints - unsubscribe, etc.",
+      "category": "PUBLIC",
+      "isActive": true
+    }
+  ]
+}
+

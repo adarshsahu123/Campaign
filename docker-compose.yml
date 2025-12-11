@@ -1,0 +1,121 @@
+# ===========================================
+# VIZIQO Development Environment
+# PostgreSQL + TimescaleDB + Redis
+# ===========================================
+
+services:
+  # PostgreSQL with TimescaleDB Extension
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: viziqo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: viziqo
+      POSTGRES_USER: viziqo
+      POSTGRES_PASSWORD: viziqo_dev_password
+      TIMESCALEDB_TELEMETRY: 'off'
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=timescaledb
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - default_statistics_target=100
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - work_mem=5MB
+      - -c
+      - min_wal_size=1GB
+      - -c
+      - max_wal_size=4GB
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U viziqo']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - viziqo-network
+
+  # Redis for BullMQ
+  redis:
+    image: redis:7-alpine
+    container_name: viziqo-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - viziqo-network
+
+  # pgAdmin (Optional - Database UI)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: viziqo-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@viziqo.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_LISTEN_PORT: 80
+    ports:
+      - '5050:80'
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    networks:
+      - viziqo-network
+
+  # RedisInsight (Optional - Redis UI)
+  redisinsight:
+    image: redislabs/redisinsight:latest
+    container_name: viziqo-redisinsight
+    restart: unless-stopped
+    ports:
+      - '8001:8001'
+    volumes:
+      - redisinsight_data:/db
+    depends_on:
+      - redis
+    networks:
+      - viziqo-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+  redisinsight_data:
+    driver: local
+
+networks:
+  viziqo-network:
+    driver: bridge
+

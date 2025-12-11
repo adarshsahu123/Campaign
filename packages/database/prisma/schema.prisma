@@ -1,15 +1,17 @@
 // ===========================================
-// VIZIQO Database Schema - MongoDB
+// VIZIQO Database Schema - PostgreSQL + TimescaleDB
 // Multi-tenant marketing automation platform
 // ===========================================
 
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "mongodb"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+  extensions = [timescaledb]
 }
 
 // ===========================================
@@ -17,7 +19,7 @@ datasource db {
 // ===========================================
 
 model Tenant {
-  id   String @id @default(auto()) @map("_id") @db.ObjectId
+  id   String @id @default(cuid())
   name String
   slug String @unique
 
@@ -59,20 +61,20 @@ model Tenant {
 }
 
 model Workspace {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  tenantId String @db.ObjectId
+  id       String @id @default(cuid())
+  tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   name String
   slug String
 
   // Settings (JSON for flexibility)
-  settings Json? @default("{}")
+  settings Json? @db.JsonB
 
   // Channel configurations
-  emailConfig    Json?
-  smsConfig      Json?
-  whatsappConfig Json?
+  emailConfig    Json? @db.JsonB
+  smsConfig      Json? @db.JsonB
+  whatsappConfig Json? @db.JsonB
 
   // Timezone & locale
   timezone String @default("Asia/Kolkata")
@@ -98,6 +100,7 @@ model Workspace {
   webhooks      Webhook[]
   events        Event[]
   conversations Conversation[]
+  testEmailLogs TestEmailLog[]
 
   @@unique([tenantId, slug])
   @@index([tenantId])
@@ -108,8 +111,8 @@ model Workspace {
 // ===========================================
 
 model User {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  tenantId String @db.ObjectId
+  id       String @id @default(cuid())
+  tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   email        String
@@ -148,6 +151,7 @@ model User {
   // Relations
   refreshTokens RefreshToken[]
   auditLogs     AuditLog[]
+  testEmailsSent TestEmailLog[]
 
   @@unique([tenantId, email])
   @@index([email])
@@ -155,8 +159,8 @@ model User {
 }
 
 model RefreshToken {
-  id     String @id @default(auto()) @map("_id") @db.ObjectId
-  userId String @db.ObjectId
+  id     String @id @default(cuid())
+  userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   token     String   @unique
@@ -168,6 +172,7 @@ model RefreshToken {
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 // ===========================================
@@ -175,8 +180,8 @@ model RefreshToken {
 // ===========================================
 
 model Contact {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   email String?
@@ -197,14 +202,14 @@ model Contact {
   country String?
 
   // Flexible custom fields
-  customFields Json? @default("{}")
+  customFields Json? @db.JsonB
 
-  // Tags for segmentation
-  tags String[] @default([])
+  // Tags for segmentation (PostgreSQL array - much faster than MongoDB)
+  tags String[]
 
   // Source tracking
   source        String?
-  sourceDetails Json?
+  sourceDetails Json? @db.JsonB
 
   // Engagement scores
   emailScore   Float?
@@ -216,6 +221,16 @@ model Contact {
   status         ContactStatus @default(ACTIVE)
   unsubscribedAt DateTime?
   bouncedAt      DateTime?
+
+  // Unsubscribe details
+  unsubscribeToken  String?   @unique
+  unsubscribeReason String?
+  unsubscribeSource String? // 'one-click', 'preference-center', 'manual', 'complaint'
+  
+  // Channel-specific preferences (granular control)
+  emailPreferences Json? @db.JsonB // { marketing: true, transactional: true, newsletter: true }
+  smsPreferences   Json? @db.JsonB
+  waPreferences    Json? @db.JsonB
 
   // Unique key for deduplication
   uniqueKey String?
@@ -233,20 +248,22 @@ model Contact {
   @@index([workspaceId])
   @@index([email])
   @@index([phone])
-  @@index([tags])
+  @@index([tags]) // PostgreSQL GIN index for array search
   @@index([status])
+  @@index([unsubscribedAt])
+  @@index([createdAt])
 }
 
 model Segment {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name        String
   description String?
 
   // Segment rules (JSON)
-  rules Json
+  rules Json @db.JsonB
 
   // Type
   isDynamic Boolean @default(true)
@@ -269,8 +286,8 @@ model Segment {
 // ===========================================
 
 model Campaign {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name    String
@@ -278,13 +295,13 @@ model Campaign {
 
   // Content
   subject    String? // For email
-  content    Json // Template content
+  content    Json @db.JsonB // Template content
   templateId String? // Reference to template
 
   // Targeting
-  segmentId   String?  @db.ObjectId
+  segmentId   String?
   segment     Segment? @relation(fields: [segmentId], references: [id])
-  targetRules Json? // Additional targeting rules
+  targetRules Json? @db.JsonB // Additional targeting rules
 
   // Scheduling
   scheduleAt DateTime?
@@ -295,7 +312,7 @@ model Campaign {
 
   // A/B Testing
   isAbTest   Boolean @default(false)
-  abVariants Json?
+  abVariants Json? @db.JsonB
 
   // DLT (for SMS)
   dltTemplateId String?
@@ -322,18 +339,22 @@ model Campaign {
 
   // Relations
   messages Message[]
+  testEmailLogs TestEmailLog[]
 
   @@index([workspaceId])
   @@index([status])
   @@index([channel])
+  @@index([sentAt])
+  @@index([createdAt])
 }
 
+// CRITICAL: This will become a TimescaleDB hypertable
 model Message {
-  id         String    @id @default(auto()) @map("_id") @db.ObjectId
-  campaignId String?   @db.ObjectId
+  id         String    @id @default(cuid())
+  campaignId String?
   campaign   Campaign? @relation(fields: [campaignId], references: [id])
 
-  contactId String  @db.ObjectId
+  contactId String
   contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   channel Channel
@@ -347,7 +368,7 @@ model Message {
   errorCode    String?
   errorMessage String?
 
-  // Timestamps
+  // Timestamps (TIME-SERIES DATA - TimescaleDB optimized)
   queuedAt    DateTime  @default(now())
   sentAt      DateTime?
   deliveredAt DateTime?
@@ -357,12 +378,60 @@ model Message {
   failedAt    DateTime?
 
   // Metadata
-  metadata Json?
+  metadata Json? @db.JsonB
 
   @@index([campaignId])
   @@index([contactId])
   @@index([status])
   @@index([providerMsgId])
+  @@index([queuedAt]) // TimescaleDB will use this for hypertable
+  @@index([sentAt])
+  @@index([deliveredAt])
+  @@index([openedAt])
+  @@index([clickedAt])
+}
+
+// ===========================================
+// TEST EMAIL LOG (Audit Trail)
+// ===========================================
+
+model TestEmailLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // Campaign (optional - test emails can be sent without a campaign)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  // User who sent the test
+  sentBy   String?
+  sentByUser User? @relation(fields: [sentBy], references: [id])
+
+  // Email details
+  subject    String
+  recipients String[] // Array of email addresses
+  content    Json @db.JsonB // HTML and blocks
+
+  // Results
+  success      Boolean @default(true)
+  errorMessage String?
+  results      Json? @db.JsonB // Per-recipient results
+
+  // Tracking
+  providerMsgIds String[] // SES Message IDs (one per recipient)
+
+  // Metadata
+  ipAddress String?
+  userAgent String?
+
+  // Timestamps
+  sentAt DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([campaignId])
+  @@index([sentBy])
+  @@index([sentAt])
 }
 
 // ===========================================
@@ -370,8 +439,8 @@ model Message {
 // ===========================================
 
 model Template {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name        String
@@ -379,16 +448,16 @@ model Template {
   channel     Channel
 
   // Content
-  content      Json
+  content      Json @db.JsonB
   previewImage String?
 
   // Variables
-  variables Json? @default("[]")
+  variables Json? @db.JsonB
 
   // Categorization
   category String?
   industry String?
-  tags     String[] @default([])
+  tags     String[]
 
   // Status
   isSystem Boolean @default(false)
@@ -408,8 +477,8 @@ model Template {
 // ===========================================
 
 model DLTProfile {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   peid    String // Principal Entity ID
@@ -429,8 +498,8 @@ model DLTProfile {
 }
 
 model DLTTemplate {
-  id           String     @id @default(auto()) @map("_id") @db.ObjectId
-  dltProfileId String     @db.ObjectId
+  id           String     @id @default(cuid())
+  dltProfileId String
   dltProfile   DLTProfile @relation(fields: [dltProfileId], references: [id], onDelete: Cascade)
 
   templateId  String // DLT Template ID
@@ -439,7 +508,7 @@ model DLTTemplate {
   contentHash String
 
   // Variables
-  variables Json? @default("[]")
+  variables Json? @db.JsonB
 
   // Type
   messageType DLTMessageType @default(PROMOTIONAL)
@@ -454,8 +523,8 @@ model DLTTemplate {
 }
 
 model WATemplate {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   bspTemplateId String // BSP's template ID
@@ -471,10 +540,10 @@ model WATemplate {
   footerText    String?
 
   // Buttons
-  buttons Json?
+  buttons Json? @db.JsonB
 
   // Variables
-  variables Json? @default("[]")
+  variables Json? @db.JsonB
 
   // Status
   status          WATemplateStatus @default(PENDING)
@@ -499,19 +568,19 @@ model WATemplate {
 // ===========================================
 
 model Automation {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name        String
   description String?
 
   // Flow definition (nodes + edges)
-  graph Json
+  graph Json @db.JsonB
 
   // Trigger configuration
   triggerType   AutomationTrigger
-  triggerConfig Json?
+  triggerConfig Json? @db.JsonB
 
   // Status
   status AutomationStatus @default(DRAFT)
@@ -538,11 +607,11 @@ model Automation {
 }
 
 model AutomationRun {
-  id           String     @id @default(auto()) @map("_id") @db.ObjectId
-  automationId String     @db.ObjectId
+  id           String     @id @default(cuid())
+  automationId String
   automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
 
-  contactId String  @db.ObjectId
+  contactId String
   contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   // Current state
@@ -550,7 +619,7 @@ model AutomationRun {
   status        AutomationRunStatus @default(RUNNING)
 
   // Context data
-  context Json? @default("{}")
+  context Json? @db.JsonB
 
   // Error tracking
   errorMessage String?
@@ -571,25 +640,25 @@ model AutomationRun {
 // ===========================================
 
 model Form {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name        String
   description String?
 
   // Form definition
-  fields Json
+  fields Json @db.JsonB
 
   // Styling
-  styles Json?
+  styles Json? @db.JsonB
 
   // Success configuration
   successMessage String?
   redirectUrl    String?
 
   // Auto-tagging
-  autoTags String[] @default([])
+  autoTags String[]
 
   // Trigger automation
   automationId String?
@@ -613,15 +682,15 @@ model Form {
 }
 
 model FormSubmission {
-  id     String @id @default(auto()) @map("_id") @db.ObjectId
-  formId String @db.ObjectId
+  id     String @id @default(cuid())
+  formId String
   form   Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
 
-  contactId String?  @db.ObjectId
+  contactId String?
   contact   Contact? @relation(fields: [contactId], references: [id])
 
   // Submitted data
-  data Json
+  data Json @db.JsonB
 
   // Source info
   ipAddress String?
@@ -632,6 +701,7 @@ model FormSubmission {
 
   @@index([formId])
   @@index([contactId])
+  @@index([createdAt])
 }
 
 // ===========================================
@@ -639,8 +709,8 @@ model FormSubmission {
 // ===========================================
 
 model Domain {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   domain String
@@ -651,7 +721,7 @@ model Domain {
   verifiedAt        DateTime?
 
   // DNS Records
-  dkimRecords Json?
+  dkimRecords Json? @db.JsonB
   spfRecord   String?
   dmarcRecord String?
 
@@ -679,11 +749,11 @@ model Domain {
 // ===========================================
 
 model Conversation {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  contactId String  @db.ObjectId
+  contactId String
   contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
 
   channel Channel
@@ -695,7 +765,7 @@ model Conversation {
   status ConversationStatus @default(OPEN)
 
   // Tags
-  tags String[] @default([])
+  tags String[]
 
   // Last message
   lastMessageAt      DateTime?
@@ -713,11 +783,12 @@ model Conversation {
   @@index([workspaceId])
   @@index([contactId])
   @@index([status])
+  @@index([lastMessageAt])
 }
 
 model InboxMessage {
-  id             String       @id @default(auto()) @map("_id") @db.ObjectId
-  conversationId String       @db.ObjectId
+  id             String       @id @default(cuid())
+  conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   direction MessageDirection
@@ -739,21 +810,22 @@ model InboxMessage {
   createdAt DateTime @default(now())
 
   @@index([conversationId])
+  @@index([createdAt])
 }
 
 // ===========================================
-// EVENTS & ANALYTICS
+// EVENTS & ANALYTICS (TimescaleDB Hypertable)
 // ===========================================
 
 model Event {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   type String
 
   // References
-  contactId String?  @db.ObjectId
+  contactId String?
   contact   Contact? @relation(fields: [contactId], references: [id])
 
   messageId    String?
@@ -764,7 +836,7 @@ model Event {
   provider String?
 
   // Event data
-  payload Json?
+  payload Json? @db.JsonB
 
   // Metadata
   ipAddress String?
@@ -775,7 +847,8 @@ model Event {
   @@index([workspaceId])
   @@index([type])
   @@index([contactId])
-  @@index([timestamp])
+  @@index([timestamp]) // TimescaleDB will partition by this
+  @@index([campaignId])
 }
 
 // ===========================================
@@ -783,8 +856,8 @@ model Event {
 // ===========================================
 
 model WalletTransaction {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  tenantId String @db.ObjectId
+  id       String @id @default(cuid())
+  tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   type WalletTransactionType
@@ -812,11 +885,12 @@ model WalletTransaction {
 
   @@index([tenantId])
   @@index([type])
+  @@index([createdAt])
 }
 
 model Invoice {
-  id       String @id @default(auto()) @map("_id") @db.ObjectId
-  tenantId String @db.ObjectId
+  id       String @id @default(cuid())
+  tenantId String
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   invoiceNumber String @unique
@@ -854,8 +928,8 @@ model Invoice {
 // ===========================================
 
 model ApiKey {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name      String
@@ -863,7 +937,7 @@ model ApiKey {
   keyPrefix String // First 8 chars for display
 
   // Permissions
-  scopes String[] @default([])
+  scopes String[]
 
   // Usage
   lastUsedAt DateTime?
@@ -880,8 +954,8 @@ model ApiKey {
 }
 
 model Webhook {
-  id          String    @id @default(auto()) @map("_id") @db.ObjectId
-  workspaceId String    @db.ObjectId
+  id          String    @id @default(cuid())
+  workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   name String
@@ -908,13 +982,44 @@ model Webhook {
 }
 
 // ===========================================
+// WEBHOOK BACKUP (Disaster Recovery)
+// ===========================================
+
+model WebhookBackup {
+  id String @id @default(cuid())
+
+  provider String // 'ses', 'msg91', 'gupshup'
+  eventId  String // Provider's unique event ID (required for idempotency)
+  
+  payload     Json  @db.JsonB // Full webhook payload
+  headers     Json? @db.JsonB // Request headers
+  payloadSize Int?  // Size in bytes (for monitoring)
+
+  receivedAt  DateTime
+  processedAt DateTime?
+  replayedAt  DateTime? // Track if/when this was replayed
+
+  status       String  @default("PENDING") // 'PENDING', 'PROCESSED', 'FAILED', 'REPLAYED'
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Unique constraint for idempotency - prevents duplicate processing
+  @@unique([provider, eventId])
+  @@index([status])
+  @@index([provider])
+  @@index([receivedAt])
+}
+
+// ===========================================
 // AUDIT LOGS
 // ===========================================
 
 model AuditLog {
-  id String @id @default(auto()) @map("_id") @db.ObjectId
+  id String @id @default(cuid())
 
-  userId String? @db.ObjectId
+  userId String?
   user   User?   @relation(fields: [userId], references: [id])
 
   action     String
@@ -922,8 +1027,8 @@ model AuditLog {
   resourceId String?
 
   // Changes
-  oldValues Json?
-  newValues Json?
+  oldValues Json? @db.JsonB
+  newValues Json? @db.JsonB
 
   // Request info
   ipAddress String?
@@ -1094,4 +1199,34 @@ enum InvoiceStatus {
   PAID
   FAILED
   REFUNDED
+}
+
+// =======================
+// RATE LIMITING
+// =======================
+
+model RateLimitConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique // TEST_EMAIL, SEND_CAMPAIGN, etc.
+  limit       Int      // Max requests
+  ttl         Int      // Time window in milliseconds
+  description String?
+  category    RateLimitCategory
+  isActive    Boolean  @default(true)
+  updatedBy   String?  // userId who made the change
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([key])
+  @@index([category])
+  @@index([isActive])
+}
+
+enum RateLimitCategory {
+  CRITICAL  // Costs money (test emails, campaigns)
+  SECURITY  // Auth endpoints (login, register)
+  RESOURCE  // CPU intensive (imports)
+  STANDARD  // Normal CRUD operations
+  WEBHOOK   // External services
+  PUBLIC    // Public endpoints
 }

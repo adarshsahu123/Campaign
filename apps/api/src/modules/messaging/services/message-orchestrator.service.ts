@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { DatabaseService } from '@/common/database/database.service';
-import { Channel, MessageStatus } from '@viziqo/database';
+import { Channel, MessageStatus, Contact, Message } from '@viziqo/database';
 import { SESProvider } from '../providers/email/ses.provider';
 import { MSG91Provider } from '../providers/sms/msg91.provider';
 import { GupshupProvider } from '../providers/whatsapp/gupshup.provider';
@@ -154,10 +154,26 @@ export class MessageOrchestratorService {
         },
       });
 
+      // Check for existing messages to prevent duplicates
+      const existingMessages = await this.db.message.findMany({
+        where: {
+          campaignId: campaign.id,
+          contactId: { in: contactIds },
+        },
+        select: { contactId: true },
+      });
+
+      const existingContactIds = new Set(existingMessages.map((m: Message) => m.contactId));
+
       let queuedCount = 0;
 
       // Create messages and queue them
       for (const contact of contacts) {
+        // Skip if message already exists for this contact
+        if (existingContactIds.has(contact.id)) {
+          this.logger.warn(`Message already exists for contact ${contact.id} in campaign ${campaignId}, skipping`);
+          continue;
+        }
         // Check consent based on channel
         if (campaign.channel === Channel.EMAIL && !contact.consentEmail) {
           this.logger.warn(`Contact ${contact.id} does not have email consent`);
@@ -209,6 +225,7 @@ export class MessageOrchestratorService {
           metadata: {
             campaignId: campaign.id,
             campaignName: campaign.name,
+            contactId: contact.id, // Pass contactId for unsubscribe token generation
           },
           ...(campaign.dltTemplateId && {
             dltTemplateId: campaign.dltTemplateId,

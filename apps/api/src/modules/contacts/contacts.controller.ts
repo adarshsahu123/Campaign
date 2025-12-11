@@ -19,6 +19,7 @@ import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
+import { RateLimits } from '@/common/decorators/rate-limit.decorator';
 import * as XLSX from 'xlsx';
 import * as Papa from 'papaparse';
 
@@ -30,6 +31,7 @@ export class ContactsController {
   constructor(private readonly contactsService: ContactsService) {}
 
   @Post()
+  @RateLimits.CREATE_RESOURCE() // 20 per minute
   @ApiOperation({ summary: 'Create a new contact' })
   @ApiResponse({ status: 201, description: 'Contact created successfully' })
   async create(

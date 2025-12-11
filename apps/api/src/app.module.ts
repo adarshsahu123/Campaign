@@ -1,6 +1,9 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { BullModule } from '@nestjs/bullmq';
+import { TerminusModule } from '@nestjs/terminus';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
@@ -12,7 +15,12 @@ import { TemplatesModule } from './modules/templates/templates.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { DomainsModule } from './modules/domains/domains.module';
 import { DatabaseModule } from './common/database/database.module';
+import { LoggerModule } from './common/logger/logger.module';
+import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
+import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { HealthController } from './health.controller';
 import { AuthDebugController } from './modules/auth/auth-debug.controller';
 
@@ -23,6 +31,43 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
     }),
+
+    // BullMQ (message queues)
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        connection: {
+          host: configService.get('REDIS_HOST', 'localhost'),
+          port: configService.get('REDIS_PORT', 6379),
+          password: configService.get('REDIS_PASSWORD'),
+          db: configService.get('REDIS_DB', 0),
+          maxRetriesPerRequest: null,
+        },
+        defaultJobOptions: {
+          removeOnComplete: {
+            age: 86400, // Keep completed jobs for 24 hours
+            count: 1000, // Keep last 1000 jobs
+          },
+          removeOnFail: false, // Keep failed jobs for debugging
+          attempts: 3,
+          backoff: {
+            type: 'exponential',
+            delay: 1000,
+          },
+        },
+      }),
+    }),
+
+    // Register queues
+    BullModule.registerQueue(
+      { name: 'email' },
+      { name: 'sms' },
+      { name: 'whatsapp' },
+      { name: 'webhooks' },
+    ),
+
+    // Health checks
+    TerminusModule,
 
     // Rate limiting
     ThrottlerModule.forRoot([
@@ -46,6 +91,9 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     // Database
     DatabaseModule,
 
+    // Logging (Global)
+    LoggerModule,
+
     // Feature modules
     AuthModule,
     UsersModule,
@@ -58,8 +106,24 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     AutomationModule,
     AnalyticsModule,
     BillingModule,
+    AdminModule,
+    DomainsModule,
   ],
   controllers: [HealthController, AuthDebugController],
+  providers: [
+    // Use custom user-based throttler guard globally
+    // This makes rate limiting per-user for authenticated endpoints
+    // and per-IP for public endpoints
+    {
+      provide: APP_GUARD,
+      useClass: UserThrottlerGuard,
+    },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // Apply HTTP logging to all routes
+    consumer.apply(HttpLoggerMiddleware).forRoutes('*');
+  }
+}
 

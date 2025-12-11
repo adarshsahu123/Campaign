@@ -1,9 +1,33 @@
-# VIZIQO - Multi-Channel Marketing Automation Platform
+# VIZIQO - Modern Marketing Automation Platform
 
 <div align="center">
   <h3>📧 Email • 📱 SMS • 💬 WhatsApp</h3>
-  <p>India's most affordable marketing automation platform</p>
+  <p><strong>Better than Customer.io, ActiveCampaign, Drip & Mailchimp</strong></p>
+  <p>Built for India 🇮🇳 | Powered by AI 🤖 | Lightning Fast ⚡</p>
 </div>
+
+---
+
+## 🎯 **Why VIZIQO?**
+
+**The First TRUE Omnichannel Platform:**
+- 📧 **Email** - Drag & drop builder, unlimited contacts
+- 📱 **SMS** - DLT compliant (India-first)
+- 💬 **WhatsApp** - Native integration (70-90% open rates!)
+
+**Competitive Advantages:**
+1. 🇮🇳 **India-First Design** - DLT, Hindi, festivals, ₹999 pricing (vs $100)
+2. 🤖 **Real AI** - GPT-4 content generation, ML optimization
+3. ⚡ **10x Faster** - <500ms page loads (competitors: 3+ seconds)
+4. 💰 **Fair Pricing** - Unlimited contacts, transparent pricing
+5. 🎨 **Modern UI** - 2025 design standards (beautiful!)
+6. 🔥 **WhatsApp-First** - Best WhatsApp marketing tool in the world
+
+**Launch:** January 2026 | **Built for:** Indian businesses & beyond
+
+> 📖 **Quick Overview:** See [QUICK-SUMMARY.md](./QUICK-SUMMARY.md)  
+> 📊 **Full Status:** See [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md)  
+> 🎯 **Strategy:** See [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md)
 
 ---
 
@@ -127,6 +151,12 @@ viziqo/
 - **Package Manager**: pnpm
 - **CI/CD**: GitHub Actions
 - **Deploy**: Docker/Kubernetes
+
+### Messaging Providers
+- **Email**: SendGrid (primary), AWS SES (future backup)
+- **SMS**: AWS SNS + MSG91 (India DLT compliant)
+- **WhatsApp**: Meta Business API (BSP integration)
+- **Architecture**: Multi-provider with automatic failover
 
 ---
 

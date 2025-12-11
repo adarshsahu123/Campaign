@@ -104,6 +104,9 @@ const bottomNav = [
     label: 'Settings',
     icon: Settings,
     href: '/settings',
+    children: [
+      { id: 'settings-domains', label: 'Email Authentication', href: '/settings/domains', icon: Mail },
+    ],
   },
   {
     id: 'help',

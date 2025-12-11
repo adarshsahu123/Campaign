@@ -49,11 +49,44 @@ export function useAuth() {
       router.push('/dashboard');
     },
     onError: (error: any) => {
-      toast({
-        title: 'Login failed',
-        description: error.message || 'Invalid email or password',
-        variant: 'destructive',
-      });
+      // Handle enhanced error responses from backend
+      const errorData = error.response?.data;
+      
+      if (errorData?.action === 'REGISTER') {
+        // Account doesn't exist - suggest registration
+        const message = errorData.message || 'No account found with this email';
+        const hint = errorData.hint || '';
+        
+        toast({
+          title: '❌ Account not found',
+          description: `${message}. ${hint}`,
+          variant: 'destructive',
+        });
+        
+        // Auto-suggest registration after a short delay
+        setTimeout(() => {
+          if (confirm('Would you like to create a new account?')) {
+            router.push('/register');
+          }
+        }, 1500);
+      } else if (errorData?.action === 'RETRY') {
+        // Wrong password
+        const message = errorData.message || 'Incorrect password';
+        const hint = errorData.hint || '';
+        
+        toast({
+          title: '❌ Login failed',
+          description: `${message}. ${hint}`,
+          variant: 'destructive',
+        });
+      } else {
+        // Generic error
+        toast({
+          title: '❌ Login failed',
+          description: error.message || 'Please check your credentials and try again',
+          variant: 'destructive',
+        });
+      }
     },
   });
 

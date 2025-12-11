@@ -30,15 +30,33 @@ export default function SegmentsPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   // Fetch segments
-  const { data: segments, isLoading } = useQuery<any[]>({
-    queryKey: ['segments', workspace?.id],
+  const { data, isLoading } = useQuery<{
+    data: any[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }>({
+    queryKey: ['segments', workspace?.id, page, search],
     queryFn: async () => {
-      return api.get<any[]>(`/segments?workspaceId=${workspace?.id}`);
+      const params = new URLSearchParams({
+        workspaceId: workspace?.id || '',
+        page: page.toString(),
+        limit: '6',
+        ...(search && { search }),
+      });
+      return api.get(`/segments?${params}`);
     },
     enabled: !!workspace?.id,
   });
+
+  const segments = data?.data || [];
+  const pagination = data?.pagination;
 
   // Delete mutation
   const deleteMutation = useMutation({
@@ -185,6 +203,42 @@ export default function SegmentsPage() {
               </motion.div>
             ))}
           </div>
+        )}
+
+        {/* Pagination */}
+        {pagination && pagination.totalPages > 1 && (
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-muted-foreground">
+                  Showing {((page - 1) * pagination.limit) + 1} to{' '}
+                  {Math.min(page * pagination.limit, pagination.total)} of{' '}
+                  {pagination.total} segments
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page === 1}
+                  >
+                    Previous
+                  </Button>
+                  <div className="text-sm">
+                    Page {page} of {pagination.totalPages}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                    disabled={page === pagination.totalPages}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

@@ -1,9 +1,11 @@
 import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '@/common/database/database.service';
-import { MessageStatus } from '@viziqo/database';
+import { MessageStatus, Message } from '@viziqo/database';
 import { SESProvider } from '../providers/email/ses.provider';
+import { SendGridProvider } from '../providers/email/sendgrid.provider';
 import { SendMessageJob } from '../services/message-orchestrator.service';
 
 @Processor('email', {
@@ -15,8 +17,23 @@ export class EmailProcessor extends WorkerHost {
   constructor(
     private readonly db: DatabaseService,
     private readonly sesProvider: SESProvider,
+    private readonly sendGridProvider: SendGridProvider,
+    private readonly configService: ConfigService,
   ) {
     super();
+  }
+
+  /**
+   * Get the active email provider based on EMAIL_PROVIDER env var
+   */
+  private getEmailProvider() {
+    const provider = this.configService.get<string>('EMAIL_PROVIDER') || 'ses';
+    
+    if (provider === 'sendgrid') {
+      return { provider: this.sendGridProvider, name: 'sendgrid' };
+    }
+    
+    return { provider: this.sesProvider, name: 'ses' };
   }
 
   async process(job: Job<SendMessageJob>): Promise<void> {
@@ -33,12 +50,19 @@ export class EmailProcessor extends WorkerHost {
         },
       });
 
-      // Send email via SES
-      const result = await this.sesProvider.send({
+      // Get the active provider
+      const { provider, name: providerName } = this.getEmailProvider();
+      this.logger.log(`Using email provider: ${providerName}`);
+
+      // Send email via the selected provider
+      const result = await provider.send({
         to,
         subject,
         content,
-        metadata,
+        metadata: {
+          ...metadata,
+          messageId, // ✅ ADD messageId to metadata for webhook tracking!
+        },
       });
 
       if (result.success && result.providerMessageId) {
@@ -48,7 +72,7 @@ export class EmailProcessor extends WorkerHost {
           data: {
             status: MessageStatus.SENT,
             sentAt: new Date(),
-            provider: 'ses',
+            provider: providerName, // ✅ Dynamic provider name
             providerMsgId: result.providerMessageId,
             metadata: {
               ...metadata,
@@ -58,6 +82,11 @@ export class EmailProcessor extends WorkerHost {
         });
 
         this.logger.log(`Email sent successfully: ${messageId}, ProviderId: ${result.providerMessageId}`);
+        
+        // Check if all campaign messages are complete
+        if (metadata?.campaignId) {
+          await this.checkAndUpdateCampaignStatus(metadata.campaignId);
+        }
       } else {
         throw new Error(result.error || 'Email send failed');
       }
@@ -75,7 +104,52 @@ export class EmailProcessor extends WorkerHost {
         },
       });
 
+      // Check if all campaign messages are complete (even if this one failed)
+      if (metadata?.campaignId) {
+        await this.checkAndUpdateCampaignStatus(metadata.campaignId);
+      }
+
       throw error; // Re-throw to trigger retry
+    }
+  }
+
+  /**
+   * Check if all messages in a campaign are complete and update campaign status
+   */
+  private async checkAndUpdateCampaignStatus(campaignId: string): Promise<void> {
+    try {
+      // Get all messages for this campaign
+      const messages = await this.db.message.findMany({
+        where: { campaignId },
+        select: { status: true },
+      });
+
+      if (messages.length === 0) return;
+
+      // Check if all messages are in a final state
+      const allComplete = messages.every((m: Message) => 
+        m.status === MessageStatus.SENT || 
+        m.status === MessageStatus.DELIVERED || 
+        m.status === MessageStatus.FAILED || 
+        m.status === MessageStatus.BOUNCED
+      );
+
+      if (allComplete) {
+        // Update campaign status to SENT
+        await this.db.campaign.update({
+          where: { id: campaignId },
+          data: {
+            status: 'SENT',
+            sentAt: new Date(),
+            completedAt: new Date(),
+          },
+        });
+        
+        this.logger.log(`Campaign ${campaignId} status updated to SENT`);
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to update campaign status for ${campaignId}:`, error);
+      // Don't throw - this is a background update
     }
   }
 

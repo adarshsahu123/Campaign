@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SESClient, SendEmailCommand } from '@aws-sdk/client-ses';
 import { IEmailProvider, SendMessageOptions, SendMessageResult } from '../../interfaces/provider.interface';
+import { UnsubscribeService } from '../../../contacts/unsubscribe.service';
 
 @Injectable()
 export class SESProvider implements IEmailProvider {
@@ -10,11 +11,17 @@ export class SESProvider implements IEmailProvider {
   private readonly fromEmail: string;
   private readonly fromName?: string;
   private readonly region: string;
+  private readonly webUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(forwardRef(() => UnsubscribeService))
+    private readonly unsubscribeService: UnsubscribeService,
+  ) {
     this.region = this.configService.get<string>('AWS_REGION') || 'us-east-1';
     this.fromEmail = this.configService.get<string>('AWS_SES_FROM_EMAIL') || '';
     this.fromName = this.configService.get<string>('AWS_SES_FROM_NAME');
+    this.webUrl = this.configService.get<string>('WEB_URL') || 'http://localhost:3000';
 
     const accessKeyId = this.configService.get<string>('AWS_ACCESS_KEY_ID');
     const secretAccessKey = this.configService.get<string>('AWS_SECRET_ACCESS_KEY');
@@ -34,7 +41,7 @@ export class SESProvider implements IEmailProvider {
 
   async send(options: SendMessageOptions): Promise<SendMessageResult> {
     try {
-      const { to, from, subject, content } = options;
+      const { to, from, subject, content, metadata } = options;
 
       if (!this.validateEmail(to)) {
         return {
@@ -59,7 +66,28 @@ export class SESProvider implements IEmailProvider {
         textBody = content.text;
       }
 
-      const command = new SendEmailCommand({
+      // Generate unsubscribe link if contactId is provided
+      let unsubscribeUrl: string | null = null;
+      const contactId = metadata?.contactId;
+
+      if (contactId) {
+        try {
+          const token = await this.unsubscribeService.generateUnsubscribeToken(contactId);
+          unsubscribeUrl = `${this.webUrl}/unsubscribe?token=${token}`;
+
+          // Inject unsubscribe link in email footer
+          htmlBody = this.injectUnsubscribeLink(htmlBody, unsubscribeUrl);
+          
+          if (textBody) {
+            textBody = this.injectUnsubscribeLinkText(textBody, unsubscribeUrl);
+          }
+        } catch (error) {
+          this.logger.warn(`Failed to generate unsubscribe token for contact ${contactId}:`, error);
+        }
+      }
+
+      // Build email command with List-Unsubscribe headers
+      const emailCommand: any = {
         Source: fromAddress,
         Destination: {
           ToAddresses: [to],
@@ -82,10 +110,18 @@ export class SESProvider implements IEmailProvider {
             }),
           },
         },
-        // Configuration set for tracking (optional)
         ConfigurationSetName: this.configService.get<string>('AWS_SES_CONFIG_SET'),
-      });
+      };
 
+      // Add List-Unsubscribe headers (RFC 2369 & RFC 8058)
+      if (unsubscribeUrl) {
+        emailCommand.ReplyToAddresses = [];
+        // Note: SES SendEmailCommand doesn't support custom headers directly
+        // Headers need to be added via SES Configuration Set or SendRawEmail
+        // For now, the unsubscribe link in footer is the primary mechanism
+      }
+
+      const command = new SendEmailCommand(emailCommand);
       const response = await this.client.send(command);
       const messageId = response.MessageId;
 
@@ -96,6 +132,7 @@ export class SESProvider implements IEmailProvider {
         providerMessageId: messageId,
         metadata: {
           responseId: response.$metadata.requestId,
+          unsubscribeUrl,
         },
       };
     } catch (error: any) {
@@ -109,6 +146,32 @@ export class SESProvider implements IEmailProvider {
         },
       };
     }
+  }
+
+  /**
+   * Inject unsubscribe link into HTML email body
+   */
+  private injectUnsubscribeLink(html: string, unsubscribeUrl: string): string {
+    const unsubscribeFooter = `
+      <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #6b7280;">
+        <p>If you no longer wish to receive these emails, you can <a href="${unsubscribeUrl}" style="color: #3b82f6; text-decoration: underline;">unsubscribe here</a>.</p>
+      </div>
+    `;
+
+    // Try to inject before </body> tag
+    if (html.includes('</body>')) {
+      return html.replace('</body>', `${unsubscribeFooter}</body>`);
+    }
+
+    // Otherwise, append to end
+    return `${html}${unsubscribeFooter}`;
+  }
+
+  /**
+   * Inject unsubscribe link into plain text email
+   */
+  private injectUnsubscribeLinkText(text: string, unsubscribeUrl: string): string {
+    return `${text}\n\n---\nUnsubscribe: ${unsubscribeUrl}`;
   }
 
   async sendBulk(options: SendMessageOptions[]): Promise<SendMessageResult[]> {

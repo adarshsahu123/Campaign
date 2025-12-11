@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   Plus,
@@ -19,6 +19,7 @@ import {
   Users,
   TrendingUp,
   Send,
+  RefreshCw,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
@@ -51,34 +52,33 @@ const statusColors = {
   CANCELLED: 'bg-destructive/10 text-destructive',
 };
 
-interface CampaignsPageProps {
-  defaultChannel?: string;
-}
-
-export default function CampaignsPage({ defaultChannel }: CampaignsPageProps = {}) {
+export default function CampaignsPage() {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { workspace } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Determine channel from URL path
+  // Determine channel from URL path or search params
   const getChannelFromPath = (path: string) => {
     if (path.includes('/campaigns/email')) return 'EMAIL';
     if (path.includes('/campaigns/sms')) return 'SMS';
     if (path.includes('/campaigns/whatsapp')) return 'WHATSAPP';
-    return defaultChannel || '';
+    const channelParam = searchParams.get('channel');
+    return channelParam?.toUpperCase() || '';
   };
 
   const [selectedChannel, setSelectedChannel] = useState<string>(getChannelFromPath(pathname));
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [page, setPage] = useState(1);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
   // Update channel when pathname changes
   useEffect(() => {
     const channel = getChannelFromPath(pathname);
     setSelectedChannel(channel);
-  }, [pathname, defaultChannel]);
+  }, [pathname, searchParams]);
 
   // Fetch campaigns
   const { data, isLoading } = useQuery({
@@ -127,11 +127,105 @@ export default function CampaignsPage({ defaultChannel }: CampaignsPageProps = {
     },
   });
 
+  // Duplicate mutation
+  const duplicateMutation = useMutation<{ id: string }, Error, string>({
+    mutationFn: async (id: string) => {
+      return api.post(`/campaigns/${id}/duplicate?workspaceId=${workspace?.id}`, {});
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      toast({
+        title: 'Campaign duplicated',
+        description: 'A copy has been created as a draft',
+      });
+      // Navigate to the new campaign
+      router.push(`/campaigns/${data.id}`);
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to duplicate',
+        description: error.message || 'Could not duplicate campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Resend mutation
+  const resendMutation = useMutation<{ message: string }, Error, { id: string; filter: string }>({
+    mutationFn: async ({ id, filter }: { id: string; filter: string }) => {
+      return api.post(`/campaigns/${id}/resend?workspaceId=${workspace?.id}`, { filter });
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      toast({
+        title: 'Campaign resending',
+        description: data.message || 'Campaign is being resent to filtered contacts',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to resend',
+        description: error.message || 'Could not resend campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Send mutation
+  const sendMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return api.post(`/campaigns/${id}/send?workspaceId=${workspace?.id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      toast({
+        title: 'Campaign sent',
+        description: 'Campaign is being sent to recipients',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to send',
+        description: error.message || 'Could not send campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const handleDelete = (id: string, name: string) => {
     if (confirm(`Are you sure you want to delete "${name}"?`)) {
       deleteMutation.mutate(id);
     }
   };
+
+  const handleDuplicate = (id: string) => {
+    duplicateMutation.mutate(id);
+  };
+
+  const handleResend = (id: string, filter: string) => {
+    setOpenDropdown(null); // Close dropdown after selection
+    resendMutation.mutate({ id, filter });
+  };
+
+  const handleSend = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to send "${name}"?`)) {
+      sendMutation.mutate(id);
+    }
+  };
+
+  const toggleDropdown = (campaignId: string) => {
+    setOpenDropdown(openDropdown === campaignId ? null : campaignId);
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => setOpenDropdown(null);
+    if (openDropdown) {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [openDropdown]);
 
   const campaigns = data?.data || [];
   const pagination = data?.pagination || { page: 1, limit: 25, total: 0, totalPages: 0 };
@@ -371,15 +465,106 @@ export default function CampaignsPage({ defaultChannel }: CampaignsPageProps = {
                                   size="icon"
                                   className="h-8 w-8"
                                   onClick={() => router.push(`/campaigns/${campaign.id}`)}
+                                  title="View Details"
                                 >
                                   <Eye className="w-4 h-4" />
                                 </Button>
-                                {campaign.status !== 'SENT' && (
+                                
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8"
+                                  onClick={() => handleDuplicate(campaign.id)}
+                                  disabled={duplicateMutation.isPending}
+                                  title="Duplicate Campaign"
+                                >
+                                  <Copy className="w-4 h-4" />
+                                </Button>
+
+                                {campaign.status === 'DRAFT' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-emerald-500 hover:text-emerald-600"
+                                    onClick={() => handleSend(campaign.id, campaign.name)}
+                                    disabled={sendMutation.isPending}
+                                    title="Send Campaign"
+                                  >
+                                    <Send className="w-4 h-4" />
+                                  </Button>
+                                )}
+
+                                {campaign.status === 'SENT' && (
+                                  <div className="relative">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      title="Resend Campaign"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleDropdown(campaign.id);
+                                      }}
+                                    >
+                                      <RefreshCw className="w-4 h-4" />
+                                    </Button>
+                                    {openDropdown === campaign.id && (
+                                      <div className="absolute right-0 top-10 w-48 bg-popover border rounded-lg shadow-lg z-50">
+                                        <div className="p-2 space-y-1">
+                                          <button
+                                            className="w-full text-left px-3 py-2 text-sm hover:bg-accent rounded-md transition-colors"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleResend(campaign.id, 'NON_OPENERS');
+                                            }}
+                                            disabled={resendMutation.isPending}
+                                          >
+                                            📧 Resend to Non-Openers
+                                          </button>
+                                          <button
+                                            className="w-full text-left px-3 py-2 text-sm hover:bg-accent rounded-md transition-colors"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleResend(campaign.id, 'NON_CLICKERS');
+                                            }}
+                                            disabled={resendMutation.isPending}
+                                          >
+                                            🖱️ Resend to Non-Clickers
+                                          </button>
+                                          <button
+                                            className="w-full text-left px-3 py-2 text-sm hover:bg-accent rounded-md transition-colors"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleResend(campaign.id, 'BOUNCED');
+                                            }}
+                                            disabled={resendMutation.isPending}
+                                          >
+                                            ⚠️ Resend to Bounced
+                                          </button>
+                                          <button
+                                            className="w-full text-left px-3 py-2 text-sm hover:bg-accent rounded-md transition-colors"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleResend(campaign.id, 'ALL');
+                                            }}
+                                            disabled={resendMutation.isPending}
+                                          >
+                                            🔄 Resend to All
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {(campaign.status === 'DRAFT' || campaign.status === 'SCHEDULED') && (
                                   <Button
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-destructive hover:text-destructive"
                                     onClick={() => handleDelete(campaign.id, campaign.name)}
+                                    disabled={deleteMutation.isPending}
+                                    title="Delete Campaign"
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </Button>

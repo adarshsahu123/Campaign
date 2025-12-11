@@ -1,12 +1,49 @@
 email,firstName,lastName,phone,company,city,state,country,tags
-john.doe@example.com,John,Doe,+919876543210,Acme Inc,Mumbai,Maharashtra,India,customer,vip
-jane.smith@example.com,Jane,Smith,+919876543211,Tech Solutions,Delhi,Delhi,India,customer,newsletter
-raj.patel@example.com,Raj,Patel,+919876543212,Patel Industries,Ahmedabad,Gujarat,India,lead,prospect
-priya.sharma@example.com,Priya,Sharma,+919876543213,Sharma & Co,Bangalore,Karnataka,India,customer,newsletter
-amit.kumar@example.com,Amit,Kumar,+919876543214,Kumar Enterprises,Pune,Maharashtra,India,lead
-sneha.reddy@example.com,Sneha,Reddy,+919876543215,Reddy Group,Hyderabad,Telangana,India,customer,vip,newsletter
-vikram.singh@example.com,Vikram,Singh,+919876543216,Singh Corp,Chennai,Tamil Nadu,India,lead
-ananya.verma@example.com,Ananya,Verma,+919876543217,Verma Solutions,Kolkata,West Bengal,India,customer
-rohan.malhotra@example.com,Rohan,Malhotra,+919876543218,Malhotra Ltd,Jaipur,Rajasthan,India,lead,prospect
-kavya.nair@example.com,Kavya,Nair,+919876543219,Nair Industries,Coimbatore,Tamil Nadu,India,customer
-
+arjun.mehta@example.com,Arjun,Mehta,+919876543220,Mehta Traders,Mumbai,Maharashtra,India,customer,vip
+riya.kapoor@example.com,Riya,Kapoor,+919876543221,Kapoor Digitals,Delhi,Delhi,India,lead
+suresh.nair@example.com,Suresh,Nair,+919876543222,Nair Tech,Chennai,Tamil Nadu,India,customer,newsletter
+pooja.desai@example.com,Pooja,Desai,+919876543223,Desai Textiles,Ahmedabad,Gujarat,India,lead,prospect
+karan.shah@example.com,Karan,Shah,+919876543224,Shah Software,Pune,Maharashtra,India,customer
+bhavna.rathod@example.com,Bhavna,Rathod,+919876543225,Rathod Group,Surat,Gujarat,India,lead
+deepak.jain@example.com,Deepak,Jain,+919876543226,Jain Metals,Jaipur,Rajasthan,India,customer,vip
+tanya.arora@example.com,Tanya,Arora,+919876543227,Arora Creations,Noida,Uttar Pradesh,India,newsletter
+mohit.bhatt@example.com,Mohit,Bhatt,+919876543228,Bhatt Logistics,Indore,Madhya Pradesh,India,lead,prospect
+sakshi.sen@example.com,Sakshi,Sen,+919876543229,Sen Foods,Kolkata,West Bengal,India,customer
+ashwin.reddy@example.com,Ashwin,Reddy,+919876543230,Reddy Innovations,Hyderabad,Telangana,India,lead
+nandini.iyer@example.com,Nandini,Iyer,+919876543231,Iyer Solutions,Chennai,Tamil Nadu,India,customer
+rahul.chopra@example.com,Rahul,Chopra,+919876543232,Chopra Technologies,Gurgaon,Haryana,India,lead,newsletter
+meera.rajput@example.com,Meera,Rajput,+919876543233,Rajput Automobiles,Bhopal,Madhya Pradesh,India,customer
+prateek.singhal@example.com,Prateek,Singhal,+919876543234,Singhal Co,Lucknow,Uttar Pradesh,India,prospect
+kriti.bansal@example.com,Kriti,Bansal,+919876543235,Bansal Traders,Agra,Uttar Pradesh,India,customer,vip
+ankit.saxena@example.com,Ankit,Saxena,+919876543236,Saxena Infotech,Kanpur,Uttar Pradesh,India,lead
+disha.pillai@example.com,Disha,Pillai,+919876543237,Pillai Projects,Kochi,Kerala,India,newsletter
+gautam.khurana@example.com,Gautam,Khurana,+919876543238,Khurana Enterprises,Amritsar,Punjab,India,customer
+sonali.mahajan@example.com,Sonali,Mahajan,+919876543239,Mahajan Builders,Nagpur,Maharashtra,India,lead
+yash.gupta@example.com,Yash,Gupta,+919876543240,Gupta Logistics,Patna,Bihar,India,customer
+alisha.joseph@example.com,Alisha,Joseph,+919876543241,Joseph & Co,Trivandrum,Kerala,India,lead
+manish.agarwal@example.com,Manish,Agarwal,+919876543242,Agarwal Finance,Ranchi,Jharkhand,India,customer,newsletter
+shreya.tomar@example.com,Shreya,Tomar,+919876543243,Tomar Creations,Gwalior,Madhya Pradesh,India,customer,vip
+devansh.shetty@example.com,Devansh,Shetty,+919876543244,Shetty Solutions,Mangalore,Karnataka,India,lead
+lavanya.menon@example.com,Lavanya,Menon,+919876543245,Menon Exports,Kochi,Kerala,India,customer
+tarun.saluja@example.com,Tarun,Saluja,+919876543246,Saluja Steel,Chandigarh,Chandigarh,India,prospect
+isha.dalal@example.com,Isha,Dalal,+919876543247,Dalal Artifacts,Surat,Gujarat,India,lead
+naveen.kulkarni@example.com,Naveen,Kulkarni,+919876543248,Kulkarni Systems,Hubli,Karnataka,India,customer
+monika.yadav@example.com,Monika,Yadav,+919876543249,Yadav Pharma,Varanasi,Uttar Pradesh,India,newsletter
+pankaj.bora@example.com,Pankaj,Bora,+919876543250,Bora & Brothers,Guwahati,Assam,India,customer
+tanvi.purohit@example.com,Tanvi,Purohit,+919876543251,Purohit Fashions,Udaipur,Rajasthan,India,lead
+arvind.trivedi@example.com,Arvind,Trivedi,+919876543252,Trivedi Motors,Ahmedabad,Gujarat,India,customer,vip
+jyoti.lodha@example.com,Jyoti,Lodha,+919876543253,Lodha Fintech,Jaipur,Rajasthan,India,newsletter
+sanjay.misra@example.com,Sanjay,Misra,+919876543254,Misra Global,Bhubaneswar,Odisha,India,customer
+nikita.kohli@example.com,Nikita,Kohli,+919876543255,Kohli Organics,Dehradun,Uttarakhand,India,lead,prospect
+vivek.pandey@example.com,Vivek,Pandey,+919876543256,Pandey Industries,Varanasi,Uttar Pradesh,India,customer
+aisha.qureshi@example.com,Aisha,Qureshi,+919876543257,Qureshi Textiles,Bareilly,Uttar Pradesh,India,lead
+rakesh.tiwari@example.com,Rakesh,Tiwari,+919876543258,Tiwari Consultancy,Indore,Madhya Pradesh,India,customer,newsletter
+shruti.bhagat@example.com,Shruti,Bhagat,+919876543259,Bhagat Retail,Jodhpur,Rajasthan,India,prospect
+varun.modi@example.com,Varun,Modi,+919876543260,Modi IT Services,Vadodara,Gujarat,India,customer
+neha.gill@example.com,Neha,Gill,+919876543261,Gill Ventures,Ludhiana,Punjab,India,lead
+rahul.sarin@example.com,Rahul,Sarin,+919876543262,Sarin Media,Chandigarh,Chandigarh,India,customer
+tanisha.grover@example.com,Tanisha,Grover,+919876543263,Grover Foods,Faridabad,Haryana,India,lead,prospect
+vikas.ahuja@example.com,Vikas,Ahuja,+919876543264,Ahuja Electronics,Gurgaon,Haryana,India,customer
+sanya.doshi@example.com,Sanya,Doshi,+919876543265,Doshi Jewels,Surat,Gujarat,India,vip
+rohit.bhandari@example.com,Rohit,Bhandari,+919876543266,Bhandari Solutions,Shimla,Himachal Pradesh,India,lead
+aditi.sachdev@example.com,Aditi,Sachdev,+919876543267,Sachdev Logistics,Delhi,Delhi,India,newsletter

@@ -55,10 +55,15 @@ async function fetchApi<T>(
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
     
-    // Handle 401 specifically - token expired or invalid
+    // Handle 401 specifically - but only for authenticated endpoints
     if (response.status === 401) {
-      // Clear all auth data
-      if (typeof window !== 'undefined') {
+      // Don't treat login/register failures as "session expired"
+      const isAuthEndpoint = endpoint.includes('/auth/login') || 
+                             endpoint.includes('/auth/register') ||
+                             endpoint.includes('/unsubscribe/');
+      
+      if (!isAuthEndpoint && typeof window !== 'undefined') {
+        // This is an authenticated endpoint - session expired
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('viziqo-auth');
@@ -68,11 +73,19 @@ async function fetchApi<T>(
         
         // Only redirect if not already on login page
         if (!window.location.pathname.includes('/login')) {
-          window.location.href = '/login';
+          window.location.href = '/login?reason=session_expired';
         }
+        
+        throw new ApiError(
+          'Your session has expired. Please log in again.',
+          response.status,
+          error
+        );
       }
+      
+      // For auth endpoints (login/register), just throw the error with original message
       throw new ApiError(
-        'Your session has expired. Please log in again.',
+        error.message || 'Authentication failed',
         response.status,
         error
       );

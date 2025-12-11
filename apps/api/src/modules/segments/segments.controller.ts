@@ -17,6 +17,7 @@ import { CreateSegmentDto } from './dto/create-segment.dto';
 import { UpdateSegmentDto } from './dto/update-segment.dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
+import { RateLimits } from '@/common/decorators/rate-limit.decorator';
 
 @ApiTags('segments')
 @Controller('segments')
@@ -26,6 +27,7 @@ export class SegmentsController {
   constructor(private readonly segmentsService: SegmentsService) {}
 
   @Post()
+  @RateLimits.CREATE_RESOURCE() // 20 per minute
   @ApiOperation({ summary: 'Create a new segment' })
   async create(
     @CurrentUser() user: CurrentUserPayload,
@@ -37,8 +39,18 @@ export class SegmentsController {
 
   @Get()
   @ApiOperation({ summary: 'List all segments' })
-  async findAll(@Query('workspaceId') workspaceId: string): Promise<any> {
-    return this.segmentsService.findAll(workspaceId);
+  async findAll(
+    @Query('workspaceId') workspaceId: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+    @Query('search') search?: string,
+  ): Promise<any> {
+    return this.segmentsService.findAll(
+      workspaceId,
+      page ? Number(page) : 1,
+      limit ? Number(limit) : 25,
+      search,
+    );
   }
 
   @Get(':id')

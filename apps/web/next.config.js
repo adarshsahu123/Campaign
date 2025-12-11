@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ['@viziqo/config'],
+  transpilePackages: ['@viziqo/config', '@viziqo/shared'],
   images: {
     domains: ['localhost', 'viziqo.com'],
   },

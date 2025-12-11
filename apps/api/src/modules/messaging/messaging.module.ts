@@ -1,10 +1,12 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { DatabaseModule } from '@/common/database/database.module';
+import { ContactsModule } from '@/modules/contacts/contacts.module';
 
 // Providers
 import { SESProvider } from './providers/email/ses.provider';
+import { SendGridProvider } from './providers/email/sendgrid.provider';
 import { MSG91Provider } from './providers/sms/msg91.provider';
 import { GupshupProvider } from './providers/whatsapp/gupshup.provider';
 
@@ -16,39 +18,42 @@ import { EmailProcessor } from './processors/email.processor';
 import { SMSProcessor } from './processors/sms.processor';
 import { WhatsAppProcessor } from './processors/whatsapp.processor';
 
-// Webhooks
+// Webhooks (Original)
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { SESWebhookService } from './webhooks/ses-webhook.service';
+import { SendGridWebhookService } from './webhooks/sendgrid-webhook.service';
 import { MSG91WebhookService } from './webhooks/msg91-webhook.service';
 import { GupshupWebhookService } from './webhooks/gupshup-webhook.service';
+
+// Webhooks (High-Volume - NEW)
+import { WebhooksControllerV2 } from './webhooks/webhooks-v2.controller';
+import { WebhookQueueService } from './webhooks/webhook-queue.service';
+import { WebhookIdempotencyService } from './webhooks/webhook-idempotency.service';
+import { WebhookProcessor } from './webhooks/webhook.processor';
+import { WebhookBackupService } from './webhooks/webhook-backup.service';
+import { WebhookRecoveryController } from './webhooks/webhook-recovery.controller';
+import { WebhookValidationService } from './webhooks/webhook-validation.service';
 
 @Module({
   imports: [
     DatabaseModule,
-    // BullMQ queues
-    BullModule.forRootAsync({
-      imports: [ConfigModule],
-      useFactory: (configService: ConfigService) => ({
-        connection: {
-          host: configService.get<string>('REDIS_HOST') || 'localhost',
-          port: configService.get<number>('REDIS_PORT') || 6379,
-          password: configService.get<string>('REDIS_PASSWORD'),
-          db: configService.get<number>('REDIS_DB') || 0,
-        },
-      }),
-      inject: [ConfigService],
-    }),
-    // Register queues
+    forwardRef(() => ContactsModule), // Import for UnsubscribeService
+    // Import BullMQ queues (registered in app.module, imported here for use)
     BullModule.registerQueue(
       { name: 'email' },
       { name: 'sms' },
       { name: 'whatsapp' },
+      { name: 'webhooks' },
     ),
   ],
-  controllers: [WebhooksController],
+  controllers: [
+    WebhooksController, // Main webhook handler (supports both sync and async)
+    WebhookRecoveryController, // Admin recovery endpoints at /webhooks/recovery/*
+  ],
   providers: [
     // Providers
     SESProvider,
+    SendGridProvider, // NEW: Add SendGrid provider
     MSG91Provider,
     GupshupProvider,
     // Services
@@ -57,16 +62,25 @@ import { GupshupWebhookService } from './webhooks/gupshup-webhook.service';
     EmailProcessor,
     SMSProcessor,
     WhatsAppProcessor,
-    // Webhook services
+    // Webhook services (original)
     SESWebhookService,
+    SendGridWebhookService, // NEW: SendGrid webhooks
     MSG91WebhookService,
     GupshupWebhookService,
+    // Webhook services (high-volume)
+    WebhookQueueService,
+    WebhookIdempotencyService,
+    WebhookProcessor,
+    WebhookBackupService,
+    WebhookValidationService,
   ],
   exports: [
     MessageOrchestratorService,
     SESProvider,
     MSG91Provider,
     GupshupProvider,
+    WebhookQueueService,
+    WebhookBackupService,
   ],
 })
 export class MessagingModule {}

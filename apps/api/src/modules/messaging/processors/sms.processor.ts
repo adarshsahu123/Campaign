@@ -2,7 +2,7 @@ import { Processor, WorkerHost, OnWorkerEvent } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { DatabaseService } from '@/common/database/database.service';
-import { MessageStatus } from '@viziqo/database';
+import { MessageStatus, Message } from '@viziqo/database';
 import { MSG91Provider } from '../providers/sms/msg91.provider';
 import { SendMessageJob } from '../services/message-orchestrator.service';
 
@@ -62,6 +62,11 @@ export class SMSProcessor extends WorkerHost {
         });
 
         this.logger.log(`SMS sent successfully: ${messageId}, ProviderId: ${result.providerMessageId}`);
+        
+        // Check if all campaign messages are complete
+        if (metadata?.campaignId) {
+          await this.checkAndUpdateCampaignStatus(metadata.campaignId);
+        }
       } else {
         throw new Error(result.error || 'SMS send failed');
       }
@@ -79,7 +84,52 @@ export class SMSProcessor extends WorkerHost {
         },
       });
 
+      // Check if all campaign messages are complete (even if this one failed)
+      if (metadata?.campaignId) {
+        await this.checkAndUpdateCampaignStatus(metadata.campaignId);
+      }
+
       throw error; // Re-throw to trigger retry
+    }
+  }
+
+  /**
+   * Check if all messages in a campaign are complete and update campaign status
+   */
+  private async checkAndUpdateCampaignStatus(campaignId: string): Promise<void> {
+    try {
+      // Get all messages for this campaign
+      const messages = await this.db.message.findMany({
+        where: { campaignId },
+        select: { status: true },
+      });
+
+      if (messages.length === 0) return;
+
+      // Check if all messages are in a final state
+      const allComplete = messages.every((m: Message) => 
+        m.status === MessageStatus.SENT || 
+        m.status === MessageStatus.DELIVERED || 
+        m.status === MessageStatus.FAILED || 
+        m.status === MessageStatus.BOUNCED
+      );
+
+      if (allComplete) {
+        // Update campaign status to SENT
+        await this.db.campaign.update({
+          where: { id: campaignId },
+          data: {
+            status: 'SENT',
+            sentAt: new Date(),
+            completedAt: new Date(),
+          },
+        });
+        
+        this.logger.log(`Campaign ${campaignId} status updated to SENT`);
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to update campaign status for ${campaignId}:`, error);
+      // Don't throw - this is a background update
     }
   }
 

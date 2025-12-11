@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Mail,
@@ -16,12 +16,17 @@ import {
   Zap,
   Target,
   Clock,
+  Loader2,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatNumber, formatPercentage } from '@/lib/utils';
+import { useAuthStore } from '@/stores/auth-store';
+import { api } from '@/lib/api-client';
+import { useRouter } from 'next/navigation';
+import { formatDistanceToNow } from 'date-fns';
 
 // Animation variants
 const containerVariants = {
@@ -178,6 +183,178 @@ const quickActions = [
 ];
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const { workspace } = useAuthStore();
+  const workspaceId = workspace?.id;
+  const [loading, setLoading] = useState(true);
+  const [dashboardData, setDashboardData] = useState<any>(null);
+
+  useEffect(() => {
+    const fetchDashboardData = async () => {
+      if (!workspaceId) {
+        console.log('[Dashboard] No workspaceId available');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        console.log('[Dashboard] Fetching data for workspace:', workspaceId);
+        setLoading(true);
+        
+        // Fetch data in parallel
+        const [campaignStatsRes, contactStatsRes, recentCampaignsRes] = await Promise.all([
+          api.get(`/campaigns/stats?workspaceId=${workspaceId}`),
+          api.get(`/contacts/stats?workspaceId=${workspaceId}`),
+          api.get(`/campaigns?workspaceId=${workspaceId}&limit=4&sortBy=createdAt&sortOrder=desc`),
+        ]);
+
+        console.log('[Dashboard] Data fetched successfully:', {
+          campaignStats: campaignStatsRes,
+          contactStats: contactStatsRes,
+          recentCampaigns: (recentCampaignsRes as any).data,
+        });
+
+        setDashboardData({
+          campaignStats: campaignStatsRes,
+          contactStats: contactStatsRes,
+          recentCampaigns: (recentCampaignsRes as any).data || [],
+        });
+      } catch (error) {
+        console.error('[Dashboard] Failed to fetch dashboard data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardData();
+  }, [workspaceId]);
+
+  if (loading) {
+    return (
+      <>
+        <Header
+          title="Dashboard"
+          description="Welcome back! Here's your marketing overview."
+        />
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </>
+    );
+  }
+
+  if (!workspaceId) {
+    return (
+      <>
+        <Header
+          title="Dashboard"
+          description="Welcome back! Here's your marketing overview."
+        />
+        <div className="p-6">
+          <Card>
+            <CardContent className="flex items-center justify-center py-12">
+              <p className="text-muted-foreground">No workspace selected. Please log in again.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  if (!dashboardData) {
+    return (
+      <>
+        <Header
+          title="Dashboard"
+          description="Welcome back! Here's your marketing overview."
+        />
+        <div className="p-6">
+          <Card>
+            <CardContent className="flex items-center justify-center py-12">
+              <p className="text-muted-foreground">Failed to load dashboard data</p>
+            </CardContent>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  const { campaignStats, contactStats, recentCampaigns } = dashboardData;
+
+  // Calculate delivery and open rates
+  const deliveryRate = campaignStats?.totalSent > 0 
+    ? (campaignStats.totalDelivered / campaignStats.totalSent) * 100 
+    : 0;
+  const openRate = campaignStats?.totalDelivered > 0 
+    ? (campaignStats.totalOpened / campaignStats.totalDelivered) * 100 
+    : 0;
+
+  const stats = [
+    {
+      label: 'Total Contacts',
+      value: contactStats?.total || 0,
+      change: 0, // TODO: Calculate from historical data
+      trend: 'up',
+      icon: Users,
+      color: 'primary',
+    },
+    {
+      label: 'Campaigns Sent',
+      value: campaignStats?.totalCampaigns || 0,
+      change: 0, // TODO: Calculate from historical data
+      trend: 'up',
+      icon: Send,
+      color: 'purple-500',
+    },
+    {
+      label: 'Delivery Rate',
+      value: deliveryRate,
+      change: 0, // TODO: Calculate from historical data
+      trend: 'up',
+      icon: Target,
+      color: 'emerald-500',
+      isPercentage: true,
+    },
+    {
+      label: 'Avg. Open Rate',
+      value: openRate,
+      change: 0, // TODO: Calculate from historical data
+      trend: openRate >= 40 ? 'up' : 'down',
+      icon: BarChart3,
+      color: 'amber-500',
+      isPercentage: true,
+    },
+  ];
+
+  const channelStats = [
+    {
+      channel: 'Email',
+      icon: Mail,
+      color: 'email',
+      sent: campaignStats?.totalSent || 0,
+      delivered: campaignStats?.totalDelivered || 0,
+      opened: campaignStats?.totalOpened || 0,
+      clicked: campaignStats?.totalClicked || 0,
+    },
+    {
+      channel: 'SMS',
+      icon: MessageSquare,
+      color: 'sms',
+      sent: 0, // TODO: Add SMS stats
+      delivered: 0,
+      opened: null,
+      clicked: null,
+    },
+    {
+      channel: 'WhatsApp',
+      icon: MessageCircle,
+      color: 'whatsapp',
+      sent: 0, // TODO: Add WhatsApp stats
+      delivered: 0,
+      opened: 0,
+      clicked: 0,
+    },
+  ];
   return (
     <>
       <Header
@@ -250,7 +427,7 @@ export default function DashboardPage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Channel Performance</CardTitle>
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost" size="sm" onClick={() => router.push('/campaigns')}>
                   View All
                   <ArrowUpRight className="w-4 h-4 ml-1" />
                 </Button>
@@ -321,6 +498,7 @@ export default function DashboardPage() {
                     return (
                       <button
                         key={action.label}
+                        onClick={() => router.push(action.href)}
                         className="group p-4 rounded-xl bg-muted/50 hover:bg-muted transition-all duration-300 text-left"
                       >
                         <div
@@ -345,7 +523,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Recent Campaigns</CardTitle>
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" onClick={() => router.push('/campaigns')}>
                 View All
                 <ArrowUpRight className="w-4 h-4 ml-1" />
               </Button>
@@ -365,57 +543,77 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {recentCampaigns.map((campaign) => (
-                      <tr
-                        key={campaign.id}
-                        className="table-row-hover cursor-pointer"
-                      >
-                        <td className="py-4">
-                          <span className="font-medium">{campaign.name}</span>
-                        </td>
-                        <td className="py-4">
-                          <Badge
-                            variant={
-                              campaign.channel as 'email' | 'sms' | 'whatsapp'
-                            }
-                          >
-                            {campaign.channel}
-                          </Badge>
-                        </td>
-                        <td className="py-4">
-                          <Badge
-                            variant={
-                              campaign.status === 'sent'
-                                ? 'success'
-                                : campaign.status === 'sending'
-                                ? 'warning'
-                                : 'secondary'
-                            }
-                          >
-                            {campaign.status}
-                          </Badge>
-                        </td>
-                        <td className="py-4 text-right">
-                          {formatNumber(campaign.sent)}
-                        </td>
-                        <td className="py-4 text-right">
-                          {campaign.openRate
-                            ? formatPercentage(campaign.openRate)
-                            : '-'}
-                        </td>
-                        <td className="py-4 text-right">
-                          {campaign.clickRate
-                            ? formatPercentage(campaign.clickRate)
-                            : '-'}
-                        </td>
-                        <td className="py-4 text-right text-muted-foreground">
-                          <div className="flex items-center justify-end gap-1">
-                            <Clock className="w-3 h-3" />
-                            {campaign.sentAt}
-                          </div>
+                    {recentCampaigns.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                          No campaigns yet. Create your first campaign to get started!
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      recentCampaigns.map((campaign: any) => {
+                        const deliveryRate = campaign.totalRecipients > 0
+                          ? (campaign.delivered / campaign.totalRecipients) * 100
+                          : 0;
+                        const openRate = campaign.delivered > 0
+                          ? (campaign.opened / campaign.delivered) * 100
+                          : 0;
+                        const clickRate = campaign.delivered > 0
+                          ? (campaign.clicked / campaign.delivered) * 100
+                          : 0;
+
+                        return (
+                          <tr
+                            key={campaign.id}
+                            className="table-row-hover cursor-pointer"
+                            onClick={() => router.push(`/campaigns/${campaign.id}`)}
+                          >
+                            <td className="py-4 max-w-xs">
+                              <span className="font-medium truncate block">{campaign.name}</span>
+                            </td>
+                            <td className="py-4">
+                              <Badge variant={campaign.channel.toLowerCase() as 'email' | 'sms' | 'whatsapp'}>
+                                {campaign.channel}
+                              </Badge>
+                            </td>
+                            <td className="py-4">
+                              <Badge
+                                variant={
+                                  campaign.status === 'SENT' || campaign.status === 'COMPLETED'
+                                    ? 'success'
+                                    : campaign.status === 'SENDING'
+                                    ? 'warning'
+                                    : campaign.status === 'SCHEDULED'
+                                    ? 'secondary'
+                                    : 'default'
+                                }
+                              >
+                                {campaign.status.toLowerCase()}
+                              </Badge>
+                            </td>
+                            <td className="py-4 text-right">
+                              {formatNumber(campaign.totalRecipients || 0)}
+                            </td>
+                            <td className="py-4 text-right">
+                              {campaign.delivered > 0 ? formatPercentage(openRate) : '-'}
+                            </td>
+                            <td className="py-4 text-right">
+                              {campaign.delivered > 0 ? formatPercentage(clickRate) : '-'}
+                            </td>
+                            <td className="py-4 text-right text-muted-foreground">
+                              <div className="flex items-center justify-end gap-1">
+                                <Clock className="w-3 h-3" />
+                                {campaign.sentAt 
+                                  ? formatDistanceToNow(new Date(campaign.sentAt), { addSuffix: true })
+                                  : campaign.scheduleAt
+                                  ? `Scheduled for ${new Date(campaign.scheduleAt).toLocaleDateString()}`
+                                  : formatDistanceToNow(new Date(campaign.createdAt), { addSuffix: true })
+                                }
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>

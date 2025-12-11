@@ -119,20 +119,31 @@ export class SegmentsService {
       throw new NotFoundException('Segment not found');
     }
 
+    console.log('[Segments] Evaluating segment:', {
+      id: segment.id,
+      name: segment.name,
+      rules: JSON.stringify(segment.rules),
+    });
+
     // Get all contacts in workspace
     const contacts = await this.db.contact.findMany({
       where: { workspaceId },
     });
+    
+    console.log('[Segments] Total contacts in workspace:', contacts.length);
 
     // Evaluate rules against each contact
     const matchingContactIds: string[] = [];
     const rules = segment.rules as any;
 
     for (const contact of contacts) {
-      if (this.evaluateCondition(rules, contact)) {
+      const matches = this.evaluateCondition(rules, contact);
+      if (matches) {
         matchingContactIds.push(contact.id);
       }
     }
+    
+    console.log('[Segments] Matching contacts:', matchingContactIds.length);
 
     return matchingContactIds;
   }
@@ -181,17 +192,57 @@ export class SegmentsService {
   }
 
   /**
-   * Get all segments
+   * Get all segments with pagination
    */
-  async findAll(workspaceId: string): Promise<Prisma.SegmentGetPayload<{}>[]> {
+  async findAll(
+    workspaceId: string,
+    page: number = 1,
+    limit: number = 25,
+    search?: string,
+  ): Promise<{
+    data: Prisma.SegmentGetPayload<{}>[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  }> {
     if (!workspaceId) {
       throw new BadRequestException('workspaceId is required');
     }
 
-    return this.db.segment.findMany({
-      where: { workspaceId },
+    const skip = (page - 1) * limit;
+
+    // Build where clause
+    const where: any = { workspaceId };
+    if (search) {
+      where.OR = [
+        { name: { contains: search } },
+        { description: { contains: search } },
+      ];
+    }
+
+    // Get total count
+    const total = await this.db.segment.count({ where });
+
+    // Get paginated data
+    const data = await this.db.segment.findMany({
+      where,
+      skip,
+      take: limit,
       orderBy: { createdAt: 'desc' },
     });
+
+    return {
+      data,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   /**
@@ -276,8 +327,12 @@ export class SegmentsService {
     workspaceId: string,
     limit: number = 10
   ): Promise<{ contacts: any[]; total: number }> {
+    console.log('[Segments] Preview called:', { segmentId, workspaceId, limit });
+    
     const contactIds = await this.evaluateSegment(segmentId, workspaceId);
     const total = contactIds.length;
+    
+    console.log('[Segments] Matching contact IDs:', contactIds.length);
 
     const contacts = await this.db.contact.findMany({
       where: {
@@ -294,6 +349,8 @@ export class SegmentsService {
         tags: true,
       },
     });
+    
+    console.log('[Segments] Fetched contacts:', contacts.length);
 
     return { contacts, total };
   }

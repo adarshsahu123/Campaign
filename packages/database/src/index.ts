@@ -1,11 +1,16 @@
 // ===========================================
-// Database Client Export - MongoDB
+// Database Client Export - MongoDB (Prisma 6)
 // ===========================================
 
+import type { PrismaClient as PrismaClientType } from '@prisma/client';
 import { PrismaClient } from '@prisma/client';
 
+// Re-export everything from Prisma Client
+export * from '@prisma/client';
+export { PrismaClient };
+
 const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
+  prisma: PrismaClientType | undefined;
 };
 
 export const prisma =
@@ -28,6 +33,5 @@ export function isValidObjectId(id: string): boolean {
   return /^[a-fA-F0-9]{24}$/.test(id);
 }
 
-export * from '@prisma/client';
 export { prisma as db };
 

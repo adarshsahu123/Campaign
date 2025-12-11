@@ -41,6 +41,7 @@ export default function ContactsPage() {
   const [search, setSearch] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('all'); // 'all', 'active', 'unsubscribed'
   const [page, setPage] = useState(1);
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -49,7 +50,7 @@ export default function ContactsPage() {
 
   // Fetch contacts
   const { data, isLoading } = useQuery({
-    queryKey: ['contacts', workspace?.id, page, search, selectedTags],
+    queryKey: ['contacts', workspace?.id, page, search, selectedTags, statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams({
         workspaceId: workspace?.id || '',
@@ -57,6 +58,7 @@ export default function ContactsPage() {
         limit: '25',
         ...(search && { search }),
         ...(selectedTags.length > 0 && { tags: selectedTags.join(',') }),
+        ...(statusFilter !== 'all' && { status: statusFilter === 'unsubscribed' ? 'UNSUBSCRIBED' : 'ACTIVE' }),
       });
       return api.get(`/contacts?${params}`);
     },
@@ -248,6 +250,43 @@ export default function ContactsPage() {
                     setPage(1);
                   }}
                 />
+              </div>
+
+              {/* Status Filter */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-muted-foreground">Status:</span>
+                <div className="flex gap-1">
+                  <Button
+                    variant={statusFilter === 'all' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setStatusFilter('all');
+                      setPage(1);
+                    }}
+                  >
+                    All
+                  </Button>
+                  <Button
+                    variant={statusFilter === 'active' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setStatusFilter('active');
+                      setPage(1);
+                    }}
+                  >
+                    Active
+                  </Button>
+                  <Button
+                    variant={statusFilter === 'unsubscribed' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => {
+                      setStatusFilter('unsubscribed');
+                      setPage(1);
+                    }}
+                  >
+                    Unsubscribed
+                  </Button>
+                </div>
               </div>
 
               {/* Tag Filters */}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -14,6 +14,7 @@ import {
   Users,
   Calendar,
   Send,
+  TestTube,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
@@ -24,12 +25,63 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
-import { EmailBuilderV2 as EmailBuilder, EmailBlock } from '@/components/email-builder/email-builder-v2';
+import { EmailBuilderV3 as EmailBuilder, EmailBlock } from '@/components/email-builder/email-builder-v3';
+import { SendTestEmailModal } from '@/components/campaigns/send-test-email-modal';
+import { ValidationResults, ValidationIssue } from '@/components/campaigns/validation-results';
+import { generateEmailHtml } from '@viziqo/shared';
 
 interface WizardStep {
   id: number;
   title: string;
   description: string;
+}
+
+interface ExistingCampaign {
+  id: string;
+  channel: 'EMAIL' | 'SMS' | 'WHATSAPP';
+  name: string;
+  subject?: string;
+  content: any;
+  segmentId?: string;
+  scheduleAt?: string;
+  targetRules?: any;
+}
+
+interface Contact {
+  id: string;
+  email?: string;
+  phone?: string;
+}
+
+interface ContactsResponse {
+  data: Contact[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+interface Segment {
+  id: string;
+  name: string;
+  contactCount?: number;
+  cachedCount?: number;
+}
+
+interface SegmentsResponse {
+  data: Segment[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+interface TemplateData {
+  name: string;
+  subject: string;
+  blocks: EmailBlock[];
 }
 
 const steps: WizardStep[] = [
@@ -52,8 +104,11 @@ export default function NewCampaignPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Get channel from URL query params
+  // Get channel, edit ID, and template from URL query params
   const channelFromUrl = searchParams.get('channel') || '';
+  const editCampaignId = searchParams.get('edit') || '';
+  const templateName = searchParams.get('templateName') || '';
+  const isEditMode = !!editCampaignId;
 
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
@@ -64,9 +119,54 @@ export default function NewCampaignPage() {
     emailBlocks: [] as EmailBlock[],
     contactIds: [] as string[],
     segmentId: '',
+    audienceType: 'contacts' as 'contacts' | 'segment',
     scheduleAt: '',
     sendNow: true,
   });
+  const [isTestEmailModalOpen, setIsTestEmailModalOpen] = useState(false);
+  const [validationResults, setValidationResults] = useState<ValidationIssue[] | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+
+  // Fetch template from backend if templateName is provided
+  const { data: templateData } = useQuery<TemplateData | null>({
+    queryKey: ['system-template', templateName],
+    queryFn: async () => {
+      if (!templateName) return null;
+      const encodedName = encodeURIComponent(templateName);
+      return api.get(`/templates/system/by-name/${encodedName}`) as Promise<TemplateData>;
+    },
+    enabled: !!templateName && !isEditMode,
+  });
+
+  // Fetch campaign data if in edit mode
+  const { data: existingCampaign, isLoading: isLoadingCampaign } = useQuery<ExistingCampaign>({
+    queryKey: ['campaign', editCampaignId, workspace?.id],
+    queryFn: async () => {
+      return api.get(`/campaigns/${editCampaignId}?workspaceId=${workspace?.id}`);
+    },
+    enabled: isEditMode && !!workspace?.id && !!editCampaignId,
+  });
+
+  // Populate form when editing
+  useEffect(() => {
+    if (existingCampaign && isEditMode) {
+      const content = existingCampaign.content;
+      setFormData({
+        channel: existingCampaign.channel,
+        name: existingCampaign.name,
+        subject: existingCampaign.subject || '',
+        content: typeof content === 'string' ? content : content?.text || content?.html || '',
+        emailBlocks: content?.blocks || [],
+        contactIds: (existingCampaign.targetRules as any)?.contactIds || [],
+        segmentId: existingCampaign.segmentId || '',
+        audienceType: existingCampaign.segmentId ? 'segment' : 'contacts',
+        scheduleAt: existingCampaign.scheduleAt ? new Date(existingCampaign.scheduleAt).toISOString().slice(0, 16) : '',
+        sendNow: !existingCampaign.scheduleAt,
+      });
+      // In edit mode, skip channel selection and go to step 2 (content)
+      setCurrentStep(2);
+    }
+  }, [existingCampaign, isEditMode]);
 
   // Update channel when URL param changes
   useEffect(() => {
@@ -79,6 +179,29 @@ export default function NewCampaignPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelFromUrl]);
+
+  // Load template data when fetched from backend
+  useEffect(() => {
+    if (templateData && !isEditMode) {
+      console.log('✅ Template loaded from backend:', templateData.name);
+      console.log('📦 Blocks:', templateData.blocks?.length);
+      
+      setFormData((prev) => ({
+        ...prev,
+        subject: templateData.subject || prev.subject,
+        emailBlocks: templateData.blocks || prev.emailBlocks,
+        channel: 'EMAIL', // Templates are always email for now
+      }));
+      
+      // Go to step 2 (content editor)
+      setCurrentStep(2);
+      
+      toast({
+        title: 'Template loaded!',
+        description: 'You can customize this template before sending',
+      });
+    }
+  }, [templateData, isEditMode, toast]);
 
   // Initialize email blocks when switching to EMAIL channel
   useEffect(() => {
@@ -98,7 +221,7 @@ export default function NewCampaignPage() {
   }, [formData.channel, currentStep, formData.emailBlocks.length]);
 
   // Fetch contacts for audience selection
-  const { data: contactsData } = useQuery({
+  const { data: contactsData } = useQuery<ContactsResponse>({
     queryKey: ['contacts', workspace?.id],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -112,17 +235,61 @@ export default function NewCampaignPage() {
 
   const contacts = contactsData?.data || [];
 
+  // Fetch segments for audience selection
+  const { data: segmentsResponse } = useQuery<SegmentsResponse>({
+    queryKey: ['segments', workspace?.id],
+    queryFn: async () => {
+      return api.get(`/segments?workspaceId=${workspace?.id}&limit=1000`);
+    },
+    enabled: !!workspace?.id && currentStep === 3,
+  });
+
+  const segments = segmentsResponse?.data || [];
+
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      return api.post(`/campaigns?workspaceId=${workspace?.id}`, data);
+      if (isEditMode) {
+        // Update existing campaign
+        return api.put(`/campaigns/${editCampaignId}?workspaceId=${workspace?.id}`, data);
+      } else {
+        // Create new campaign
+        return api.post(`/campaigns?workspaceId=${workspace?.id}`, data);
+      }
     },
-    onSuccess: () => {
+    onSuccess: async (campaign: any) => {
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
       queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
-      toast({
-        title: 'Campaign created!',
-        description: 'Your campaign has been created successfully',
-      });
+      
+      if (isEditMode) {
+        toast({
+          title: 'Campaign updated!',
+          description: 'Your campaign has been updated successfully',
+        });
+        router.push(`/campaigns/${editCampaignId}`);
+        return;
+      }
+      
+      // If "Send Now" is selected, trigger the send endpoint
+      if (formData.sendNow) {
+        try {
+          await api.post(`/campaigns/${campaign.id}/send?workspaceId=${workspace?.id}`);
+          toast({
+            title: 'Campaign sent!',
+            description: 'Your campaign is being sent to recipients',
+          });
+        } catch (error: any) {
+          toast({
+            title: 'Campaign created',
+            description: 'Campaign created but failed to send. You can send it manually from the campaigns list.',
+            variant: 'destructive',
+          });
+        }
+      } else {
+        toast({
+          title: 'Campaign created!',
+          description: 'Your campaign has been scheduled successfully',
+        });
+      }
       router.push('/campaigns');
     },
     onError: (error: any) => {
@@ -133,6 +300,102 @@ export default function NewCampaignPage() {
       });
     },
   });
+
+  // Function to handle sending test emails
+  const handleSendTest = async (emails: string[]): Promise<{
+    success: boolean;
+    results: Array<{ email: string; status: string; error?: string }>;
+  }> => {
+    // Use existing campaign ID if editing, otherwise use 'test' as placeholder
+    const campaignId = editCampaignId || 'test';
+
+    // Now send the test email with current content
+    // (Uses shared @viziqo/shared package for HTML generation - DRY principle)
+    try {
+      const response = await api.post(`/campaigns/${campaignId}/send-test?workspaceId=${workspace?.id}`, {
+        recipients: emails,
+        subject: formData.subject, // Send current subject
+        content: {
+          html: generateEmailHtml(formData.emailBlocks), // Send current HTML
+          blocks: formData.emailBlocks, // Send current blocks
+        },
+      }) as {
+        success: boolean;
+        message: string;
+        results: Array<{ email: string; status: string; error?: string }>;
+      };
+
+      toast({
+        title: response.success ? 'Test sent!' : 'Test partially sent',
+        description: response.message,
+        variant: response.success ? 'default' : 'destructive',
+      });
+
+      return response;
+    } catch (error: any) {
+      toast({
+        title: 'Failed to send test',
+        description: error.message || 'An error occurred',
+        variant: 'destructive',
+      });
+
+      return {
+        success: false,
+        results: [{ email: 'Error', status: 'failed', error: error.message }],
+      };
+    }
+  };
+
+  // Function to validate email content before sending
+  const handleValidateEmail = async () => {
+    setIsValidating(true);
+    setValidationResults(null);
+
+    try {
+      const response = await api.post(`/campaigns/validate-email`, {
+        subject: formData.subject,
+        content: {
+          html: generateEmailHtml(formData.emailBlocks),
+          blocks: formData.emailBlocks,
+        },
+        senderName: formData.name, // Use campaign name as sender name for now
+        senderEmail: undefined, // Will be filled by backend
+      }) as {
+        isValid: boolean;
+        hasWarnings: boolean;
+        issues: ValidationIssue[];
+        checkedAt: string;
+      };
+
+      setValidationResults(response.issues);
+
+      if (response.isValid && !response.hasWarnings) {
+        toast({
+          title: '✅ Validation passed!',
+          description: 'Your email looks good and is ready to send.',
+        });
+      } else if (!response.isValid) {
+        toast({
+          title: '❌ Validation failed',
+          description: `Found ${response.issues.filter((i) => i.severity === 'error').length} error(s). Please fix them before sending.`,
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: '⚠️ Warnings found',
+          description: 'Your email has some warnings. Review them before sending.',
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: 'Validation failed',
+        description: error.message || 'Could not validate email',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsValidating(false);
+    }
+  };
 
   const handleNext = () => {
     if (currentStep === 1 && !formData.channel) {
@@ -169,24 +432,38 @@ export default function NewCampaignPage() {
         return;
       }
     }
-    if (currentStep === 3 && formData.contactIds.length === 0 && !formData.segmentId) {
-      toast({
-        title: 'Select audience',
-        description: 'Please select at least one contact or segment',
-        variant: 'destructive',
-      });
-      return;
+    if (currentStep === 3) {
+      if (formData.audienceType === 'contacts' && formData.contactIds.length === 0) {
+        toast({
+          title: 'Select contacts',
+          description: 'Please select at least one contact',
+          variant: 'destructive',
+        });
+        return;
+      }
+      if (formData.audienceType === 'segment' && !formData.segmentId) {
+        toast({
+          title: 'Select segment',
+          description: 'Please select a segment',
+          variant: 'destructive',
+        });
+        return;
+      }
     }
     setCurrentStep((s) => Math.min(4, s + 1));
   };
 
   const handleSubmit = () => {
+    // Uses shared @viziqo/shared package for HTML generation (DRY principle - single source of truth)
     const payload: any = {
       name: formData.name,
       channel: formData.channel,
       content:
         formData.channel === 'EMAIL'
-          ? { blocks: formData.emailBlocks }
+          ? {
+              html: generateEmailHtml(formData.emailBlocks), // ✅ HTML in an object
+              blocks: formData.emailBlocks, // Also store blocks for future editing
+            }
           : {
               text: formData.content,
               html: formData.content,
@@ -214,8 +491,8 @@ export default function NewCampaignPage() {
   return (
     <>
       <Header
-        title="Create Campaign"
-        description="Build and send your marketing campaign"
+        title={isEditMode ? 'Edit Campaign' : 'Create Campaign'}
+        description={isEditMode ? 'Update your marketing campaign' : 'Build and send your marketing campaign'}
       />
 
       <div className="p-6">
@@ -346,12 +623,24 @@ export default function NewCampaignPage() {
 
                   {formData.channel === 'EMAIL' && (
                     <div>
-                      <label className="text-sm font-medium mb-2 block">
-                        Email Content *
-                      </label>
-                      <div className="border rounded-xl overflow-hidden" style={{ height: '800px' }}>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-sm font-medium block">
+                          Email Content *
+                        </label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setIsTestEmailModalOpen(true)}
+                          disabled={!formData.subject || formData.emailBlocks.length === 0}
+                        >
+                          <TestTube className="h-4 w-4 mr-2" />
+                          Send Test Email
+                        </Button>
+                      </div>
+                      <div className="border rounded-xl overflow-hidden bg-background" style={{ height: '700px' }}>
                         <EmailBuilder
-                          value={formData.emailBlocks.length > 0 ? formData.emailBlocks : undefined}
+                          value={formData.emailBlocks.length > 0 ? formData.emailBlocks : []}
                           onChange={(blocks) =>
                             setFormData((prev) => ({ ...prev, emailBlocks: blocks }))
                           }
@@ -399,50 +688,149 @@ export default function NewCampaignPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Select Audience</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Choose who will receive this campaign
+                  </p>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium mb-2 block">
-                        Select Contacts
-                      </label>
-                      <div className="border border-input rounded-xl p-4 max-h-[400px] overflow-y-auto">
-                        {contacts.length === 0 ? (
-                          <div className="text-center py-8 text-muted-foreground">
-                            No contacts available. Import contacts first.
+                  <div className="space-y-6">
+                    {/* Audience Type Selection */}
+                    <div className="flex gap-4">
+                      <button
+                        onClick={() => setFormData((prev) => ({ ...prev, audienceType: 'contacts', segmentId: '' }))}
+                        className={`flex-1 p-4 rounded-lg border-2 transition-all ${
+                          formData.audienceType === 'contacts'
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                      >
+                        <div className="font-semibold mb-1">Select Contacts</div>
+                        <div className="text-sm text-muted-foreground">
+                          Choose individual contacts
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => setFormData((prev) => ({ ...prev, audienceType: 'segment', contactIds: [] }))}
+                        className={`flex-1 p-4 rounded-lg border-2 transition-all ${
+                          formData.audienceType === 'segment'
+                            ? 'border-primary bg-primary/5'
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                      >
+                        <div className="font-semibold mb-1">Use Segment</div>
+                        <div className="text-sm text-muted-foreground">
+                          Target a saved segment
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Contacts Selection */}
+                    {formData.audienceType === 'contacts' && (
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">
+                          Select Contacts
+                        </label>
+                        <div className="border border-input rounded-xl p-4 max-h-[400px] overflow-y-auto">
+                          {contacts.length === 0 ? (
+                            <div className="text-center py-8 text-muted-foreground">
+                              No contacts available. Import contacts first.
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              {contacts.map((contact: any) => (
+                                <label
+                                  key={contact.id}
+                                  className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={formData.contactIds.includes(contact.id)}
+                                    onChange={() => toggleContact(contact.id)}
+                                    className="rounded"
+                                  />
+                                  <div className="flex-1">
+                                    <div className="font-medium">
+                                      {contact.firstName || contact.lastName
+                                        ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim()
+                                        : 'No name'}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {contact.email || contact.phone || 'No contact info'}
+                                    </div>
+                                  </div>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-2 text-sm text-muted-foreground">
+                          {formData.contactIds.length} contact(s) selected
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Segment Selection */}
+                    {formData.audienceType === 'segment' && (
+                      <div>
+                        <label className="text-sm font-medium mb-2 block">
+                          Select Segment
+                        </label>
+                        {segments.length === 0 ? (
+                          <div className="border border-dashed rounded-xl p-8 text-center">
+                            <p className="text-muted-foreground mb-4">
+                              No segments available. Create a segment first.
+                            </p>
+                            <Button
+                              variant="outline"
+                              onClick={() => router.push('/segments')}
+                            >
+                              Create Segment
+                            </Button>
                           </div>
                         ) : (
                           <div className="space-y-2">
-                            {contacts.map((contact: any) => (
+                            {segments.map((segment: any) => (
                               <label
-                                key={contact.id}
-                                className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted cursor-pointer"
+                                key={segment.id}
+                                className={`flex items-center gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                                  formData.segmentId === segment.id
+                                    ? 'border-primary bg-primary/5'
+                                    : 'border-border hover:border-primary/50'
+                                }`}
                               >
                                 <input
-                                  type="checkbox"
-                                  checked={formData.contactIds.includes(contact.id)}
-                                  onChange={() => toggleContact(contact.id)}
-                                  className="rounded"
+                                  type="radio"
+                                  checked={formData.segmentId === segment.id}
+                                  onChange={() => setFormData((prev) => ({ ...prev, segmentId: segment.id }))}
+                                  className="rounded-full"
                                 />
                                 <div className="flex-1">
-                                  <div className="font-medium">
-                                    {contact.firstName || contact.lastName
-                                      ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim()
-                                      : 'No name'}
-                                  </div>
-                                  <div className="text-xs text-muted-foreground">
-                                    {contact.email || contact.phone || 'No contact info'}
+                                  <div className="font-medium">{segment.name}</div>
+                                  {segment.description && (
+                                    <div className="text-sm text-muted-foreground mt-1">
+                                      {segment.description}
+                                    </div>
+                                  )}
+                                  <div className="flex items-center gap-2 mt-2">
+                                    <Badge variant="secondary">
+                                      {segment.cachedCount || 0} contacts
+                                    </Badge>
+                                    {segment.isDynamic && (
+                                      <Badge variant="outline">Dynamic</Badge>
+                                    )}
                                   </div>
                                 </div>
                               </label>
                             ))}
                           </div>
                         )}
+                        {formData.segmentId && (
+                          <div className="mt-2 text-sm text-muted-foreground">
+                            {segments.find((s: any) => s.id === formData.segmentId)?.cachedCount || 0} contact(s) in this segment
+                          </div>
+                        )}
                       </div>
-                      <div className="mt-2 text-sm text-muted-foreground">
-                        {formData.contactIds.length} contact(s) selected
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -496,6 +884,34 @@ export default function NewCampaignPage() {
                     )}
                   </div>
 
+                  {/* Email Validation */}
+                  {formData.channel === 'EMAIL' && (
+                    <div className="mt-6 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="font-medium">Email Validation</h4>
+                          <p className="text-sm text-muted-foreground mt-0.5">
+                            Check your email for errors before sending
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleValidateEmail}
+                          disabled={isValidating}
+                        >
+                          {isValidating ? 'Validating...' : 'Validate Email'}
+                        </Button>
+                      </div>
+
+                      {/* Validation Results */}
+                      {validationResults !== null && (
+                        <ValidationResults issues={validationResults} />
+                      )}
+                    </div>
+                  )}
+
                   {/* Summary */}
                   <div className="mt-6 p-4 bg-muted rounded-lg space-y-2">
                     <div className="font-medium mb-3">Campaign Summary</div>
@@ -506,7 +922,17 @@ export default function NewCampaignPage() {
                       <strong>Name:</strong> {formData.name}
                     </div>
                     <div className="text-sm">
-                      <strong>Recipients:</strong> {formData.contactIds.length} contact(s)
+                      <strong>Audience:</strong>{' '}
+                      {formData.audienceType === 'contacts'
+                        ? `${formData.contactIds.length} selected contacts`
+                        : segments.find((s: any) => s.id === formData.segmentId)?.name || 'Segment'}
+                    </div>
+                    <div className="text-sm">
+                      <strong>Recipients:</strong>{' '}
+                      {formData.audienceType === 'contacts'
+                        ? formData.contactIds.length
+                        : segments.find((s: any) => s.id === formData.segmentId)?.cachedCount || 0}{' '}
+                      contact(s)
                     </div>
                     <div className="text-sm">
                       <strong>Send:</strong> {formData.sendNow ? 'Immediately' : 'Scheduled'}
@@ -522,10 +948,12 @@ export default function NewCampaignPage() {
             <Button
               variant="outline"
               onClick={() => {
-                if (currentStep > 1) {
+                // In edit mode, minimum step is 2 (skip channel selection)
+                const minStep = isEditMode ? 2 : 1;
+                if (currentStep > minStep) {
                   setCurrentStep(currentStep - 1);
                 } else {
-                  router.push('/campaigns');
+                  router.push(isEditMode ? `/campaigns/${editCampaignId}` : '/campaigns');
                 }
               }}
             >
@@ -539,24 +967,43 @@ export default function NewCampaignPage() {
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             ) : (
-              <Button
-                variant="gradient"
-                onClick={handleSubmit}
-                disabled={createMutation.isPending}
-              >
-                {createMutation.isPending ? (
-                  'Creating...'
-                ) : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Create Campaign
-                  </>
+              <div className="flex flex-col items-end gap-2">
+                {/* Show validation warning if there are errors */}
+                {validationResults && validationResults.some((i) => i.severity === 'error') && (
+                  <p className="text-sm text-red-600 font-medium">
+                    ❌ Please fix validation errors before sending
+                  </p>
                 )}
-              </Button>
+                
+                <Button
+                  variant="gradient"
+                  onClick={handleSubmit}
+                  disabled={
+                    createMutation.isPending || 
+                    (validationResults !== null && validationResults.some((i) => i.severity === 'error'))
+                  }
+                >
+                  {createMutation.isPending ? (
+                    'Creating...'
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4 mr-2" />
+                      {isEditMode ? 'Update Campaign' : 'Create Campaign'}
+                    </>
+                  )}
+                </Button>
+              </div>
             )}
           </div>
         </div>
       </div>
+
+      {/* Send Test Email Modal */}
+      <SendTestEmailModal
+        isOpen={isTestEmailModalOpen}
+        onClose={() => setIsTestEmailModalOpen(false)}
+        onSend={handleSendTest}
+      />
     </>
   );
 }

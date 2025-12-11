@@ -3,10 +3,130 @@ import { DatabaseService } from '@/common/database/database.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { Prisma } from '@viziqo/database';
+import * as fs from 'fs';
+import * as path from 'path';
+
+// Trigger reload: Updated templates with correct field names (buttonText, buttonUrl, buttonColor)
+
+interface SystemTemplate {
+  name: string;
+  category: string;
+  description: string;
+  thumbnail: string;
+  subject: string;
+  blocks: any[];
+}
 
 @Injectable()
 export class TemplatesService {
-  constructor(private readonly db: DatabaseService) {}
+  private systemTemplates: SystemTemplate[] = [];
+
+  constructor(private readonly db: DatabaseService) {
+    this.loadSystemTemplates();
+  }
+
+  /**
+   * Load system templates from JSON file
+   */
+  private loadSystemTemplates(): void {
+    try {
+      const cwd = process.cwd();
+      console.log('[TemplatesService] Current working directory:', cwd);
+      
+      // Try multiple possible paths
+      const possiblePaths = [
+        path.join(cwd, 'packages/database/seed-data/email-templates.json'),
+        path.join(cwd, '../../packages/database/seed-data/email-templates.json'),
+        path.join(cwd, '../../../packages/database/seed-data/email-templates.json'),
+      ];
+      
+      let fileContent: string | null = null;
+      let successPath: string | null = null;
+      
+      for (const templatesPath of possiblePaths) {
+        try {
+          console.log('[TemplatesService] Trying path:', templatesPath);
+          if (fs.existsSync(templatesPath)) {
+            fileContent = fs.readFileSync(templatesPath, 'utf-8');
+            successPath = templatesPath;
+            break;
+          }
+        } catch (err) {
+          // Try next path
+        }
+      }
+      
+      if (fileContent) {
+        this.systemTemplates = JSON.parse(fileContent);
+        console.log(`[TemplatesService] ✅ Loaded ${this.systemTemplates.length} system templates from: ${successPath}`);
+      } else {
+        console.error('[TemplatesService] ❌ Could not find email-templates.json in any expected location');
+        console.error('[TemplatesService] Tried paths:', possiblePaths);
+        this.systemTemplates = [];
+      }
+    } catch (error) {
+      console.error('[TemplatesService] ❌ Failed to load system templates:', error);
+      this.systemTemplates = [];
+    }
+  }
+
+  /**
+   * Get system templates (pre-built templates)
+   */
+  async getSystemTemplates(options?: {
+    category?: string;
+    search?: string;
+  }): Promise<SystemTemplate[]> {
+    let templates = [...this.systemTemplates];
+
+    // Filter by category
+    if (options?.category) {
+      templates = templates.filter((t: SystemTemplate) => t.category === options.category);
+    }
+
+    // Filter by search
+    if (options?.search) {
+      const searchLower = options.search.toLowerCase();
+      templates = templates.filter((t: SystemTemplate) => 
+        t.name.toLowerCase().includes(searchLower) ||
+        t.description.toLowerCase().includes(searchLower)
+      );
+    }
+
+    return templates;
+  }
+
+  /**
+   * Get all template categories
+   */
+  async getCategories(): Promise<string[]> {
+    const categories = new Set<string>();
+    
+    // Add system template categories
+    this.systemTemplates.forEach((t: SystemTemplate) => categories.add(t.category));
+    
+    // Could also add user template categories from DB here
+    // const userCategories = await this.db.template.findMany({
+    //   where: { isActive: true },
+    //   select: { category: true },
+    //   distinct: ['category'],
+    // });
+    
+    return Array.from(categories).sort();
+  }
+
+  /**
+   * Get a specific system template by name
+   */
+  async getSystemTemplateByName(name: string): Promise<SystemTemplate | null> {
+    const template = this.systemTemplates.find((t: SystemTemplate) => t.name === name);
+    
+    if (!template) {
+      throw new NotFoundException(`System template '${name}' not found`);
+    }
+    
+    return template;
+  }
 
   async create(workspaceId: string, dto: CreateTemplateDto, userId: string): Promise<Prisma.TemplateGetPayload<{}>> {
     if (!workspaceId) {

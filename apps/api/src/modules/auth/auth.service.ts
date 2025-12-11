@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import { DatabaseService } from '@/common/database/database.service';
+import { LoggerService } from '@/common/logger/logger.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 
@@ -17,7 +18,10 @@ export class AuthService {
     private readonly db: DatabaseService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
-  ) {}
+    private readonly logger: LoggerService,
+  ) {
+    this.logger.setContext('AuthService');
+  }
 
   async register(dto: RegisterDto) {
     // Check if user exists
@@ -72,6 +76,20 @@ export class AuthService {
     // Store refresh token
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
+    // Log user registration
+    this.logger.logStructured({
+      level: 'info',
+      message: 'User registered',
+      userId: user.id,
+      workspaceId: workspace.id,
+      action: 'auth.register',
+      metadata: {
+        email: dto.email,
+        tenantName: tenant.name,
+        plan: tenant.plan,
+      },
+    });
+
     return {
       user: {
         id: user.id,
@@ -111,7 +129,11 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      throw new UnauthorizedException({
+        message: 'No account found with this email',
+        hint: 'Please check your email or create a new account',
+        action: 'REGISTER',
+      });
     }
 
     // Check if account is locked
@@ -126,7 +148,7 @@ export class AuthService {
 
     if (!isValid) {
       // Increment failed attempts
-      await this.db.user.update({
+      const updatedUser = await this.db.user.update({
         where: { id: user.id },
         data: {
           failedAttempts: { increment: 1 },
@@ -137,7 +159,24 @@ export class AuthService {
         },
       });
 
-      throw new UnauthorizedException('Invalid credentials');
+      // Log failed login attempt
+      this.logger.logStructured({
+        level: 'warn',
+        message: 'Failed login attempt',
+        userId: user.id,
+        action: 'auth.loginFailed',
+        metadata: {
+          email: dto.email,
+          failedAttempts: updatedUser.failedAttempts,
+          accountLocked: !!updatedUser.lockedUntil,
+        },
+      });
+
+      throw new UnauthorizedException({
+        message: 'Incorrect password',
+        hint: 'Please check your password or reset it if you forgot',
+        action: 'RETRY',
+      });
     }
 
     // Reset failed attempts
@@ -162,6 +201,19 @@ export class AuthService {
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
     const defaultWorkspace = user.tenant.workspaces[0];
+
+    // Log successful login
+    this.logger.logStructured({
+      level: 'info',
+      message: 'User logged in',
+      userId: user.id,
+      workspaceId: defaultWorkspace?.id,
+      action: 'auth.login',
+      metadata: {
+        email: dto.email,
+        tenantId: user.tenantId,
+      },
+    });
 
     return {
       user: {
@@ -244,7 +296,7 @@ export class AuthService {
       this.jwtService.signAsync(payload),
       this.jwtService.signAsync(payload, {
         secret: this.config.get<string>('JWT_REFRESH_SECRET'),
-        expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d'),
+        expiresIn: '7d' as const, // NestJS JWT v11 requires explicit typing
       }),
     ]);
 

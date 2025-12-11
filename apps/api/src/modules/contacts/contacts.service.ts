@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { DatabaseService } from '@/common/database/database.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
-import { Prisma } from '@viziqo/database';
+import { Prisma, Contact } from '@viziqo/database';
 
 @Injectable()
 export class ContactsService {
@@ -242,7 +242,7 @@ export class ContactsService {
     }
 
     const existingTags = contact.tags || [];
-    const newTags = existingTags.filter((tag) => !tags.includes(tag));
+    const newTags = existingTags.filter((tag: string) => !tags.includes(tag));
 
     return this.db.contact.update({
       where: { id },
@@ -282,8 +282,8 @@ export class ContactsService {
     });
 
     const allTags = new Set<string>();
-    contacts.forEach((contact) => {
-      contact.tags?.forEach((tag) => allTags.add(tag));
+    contacts.forEach((contact: Contact) => {
+      contact.tags?.forEach((tag: string) => allTags.add(tag));
     });
 
     return Array.from(allTags).sort();
@@ -353,7 +353,7 @@ export class ContactsService {
     const exportFields = fields && fields.length > 0 ? fields : defaultFields;
 
     // Transform contacts to export format
-    const exportData = contacts.map((contact) => {
+    const exportData = contacts.map((contact: Contact) => {
       const row: any = {};
       
       exportFields.forEach((field) => {
