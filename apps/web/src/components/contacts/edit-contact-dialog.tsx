@@ -12,6 +12,7 @@ import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
+import type { Contact } from '@/types/api';
 
 const contactSchema = z.object({
   email: z.string().email('Invalid email').optional().or(z.literal('')),
@@ -23,9 +24,9 @@ const contactSchema = z.object({
   state: z.string().optional(),
   country: z.string().optional(),
   tags: z.string().optional(),
-  consentEmail: z.boolean().default(false),
-  consentSMS: z.boolean().default(false),
-  consentWA: z.boolean().default(false),
+  consentEmail: z.boolean(),
+  consentSMS: z.boolean(),
+  consentWA: z.boolean(),
 }).refine((data) => data.email || data.phone, {
   message: 'Either email or phone is required',
   path: ['email'],
@@ -45,10 +46,10 @@ export function EditContactDialog({ contactId, open, onClose }: EditContactDialo
   const queryClient = useQueryClient();
 
   // Fetch contact data
-  const { data: contact, isLoading } = useQuery({
+  const { data: contact, isLoading } = useQuery<Contact>({
     queryKey: ['contact', contactId],
     queryFn: async () => {
-      return api.get(`/contacts/${contactId}?workspaceId=${workspace?.id}`);
+      return api.get<Contact>(`/contacts/${contactId}?workspaceId=${workspace?.id}`);
     },
     enabled: !!contactId && !!workspace?.id && open,
   });

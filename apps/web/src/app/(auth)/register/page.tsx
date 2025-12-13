@@ -23,7 +23,10 @@ const registerSchema = z.object({
     ),
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().optional(),
-  phone: z.string().optional(),
+  phone: z
+    .string()
+    .min(1, 'Phone number is required')
+    .regex(/^\+?[1-9]\d{9,14}$/, 'Please enter a valid phone number'),
   companyName: z.string().optional(),
 });
 
@@ -55,18 +58,18 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-3xl font-heading font-bold mb-2">
+        <h1 className="text-2xl sm:text-3xl font-heading font-bold mb-2">
           Create your account
         </h1>
-        <p className="text-muted-foreground">
+        <p className="text-sm sm:text-base text-muted-foreground">
           Start your 14-day free trial. No credit card required.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-        <div className="grid grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="firstName" className="text-sm font-medium mb-2 block">
               First name
@@ -110,7 +113,7 @@ export default function RegisterPage() {
 
         <div>
           <label htmlFor="phone" className="text-sm font-medium mb-2 block">
-            Phone (optional)
+            Phone number <span className="text-destructive">*</span>
           </label>
           <Input
             id="phone"
@@ -119,6 +122,7 @@ export default function RegisterPage() {
             icon={<Phone className="w-4 h-4" />}
             {...register('phone')}
             error={errors.phone?.message}
+            required
           />
         </div>
 

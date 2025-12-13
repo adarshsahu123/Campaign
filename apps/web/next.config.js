@@ -7,6 +7,8 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
+  // Turbopack config (Next.js 16 uses Turbopack by default)
+  turbopack: {},
 };
 
 module.exports = nextConfig;

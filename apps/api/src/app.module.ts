@@ -17,8 +17,11 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { DomainsModule } from './modules/domains/domains.module';
+import { ConversationsModule } from './modules/conversations/conversations.module';
+import { WATemplatesModule } from './modules/wa-templates/wa-templates.module';
 import { DatabaseModule } from './common/database/database.module';
 import { LoggerModule } from './common/logger/logger.module';
+import { WebSocketModule } from './common/websocket/websocket.module';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { HealthController } from './health.controller';
@@ -94,6 +97,9 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     // Logging (Global)
     LoggerModule,
 
+    // WebSocket (Global)
+    WebSocketModule,
+
     // Feature modules
     AuthModule,
     UsersModule,
@@ -108,6 +114,8 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     BillingModule,
     AdminModule,
     DomainsModule,
+    ConversationsModule,
+    WATemplatesModule,
   ],
   controllers: [HealthController, AuthDebugController],
   providers: [

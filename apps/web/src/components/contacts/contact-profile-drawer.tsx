@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatDateTime } from '@/lib/utils';
+import type { Contact } from '@/types/api';
 
 interface ContactProfileDrawerProps {
   contactId: string | null;
@@ -24,10 +25,10 @@ export function ContactProfileDrawer({
   const { workspace } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'details' | 'activity'>('details');
 
-  const { data: contact, isLoading } = useQuery({
+  const { data: contact, isLoading } = useQuery<Contact>({
     queryKey: ['contact', contactId],
     queryFn: async () => {
-      return api.get(`/contacts/${contactId}?workspaceId=${workspace?.id}`);
+      return api.get<Contact>(`/contacts/${contactId}?workspaceId=${workspace?.id}`);
     },
     enabled: !!contactId && !!workspace?.id,
   });

@@ -11,6 +11,11 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResendVerificationDto } from './dto/resend-verification.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SendWhatsAppOtpDto, VerifyWhatsAppOtpDto } from './dto/whatsapp-otp.dto';
 import { Public } from '@/common/decorators/public.decorator';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -67,6 +72,70 @@ export class AuthController {
     @Body() dto: RefreshTokenDto,
   ) {
     return this.authService.logout(user.userId, dto.refreshToken);
+  }
+
+  @Public()
+  @Post('verify-email')
+  @RateLimits.AUTH_REFRESH() // 10 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify email address' })
+  @ApiResponse({ status: 200, description: 'Email verified successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto);
+  }
+
+  @Public()
+  @Post('resend-verification')
+  @RateLimits.AUTH_LOGIN() // 5 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend email verification' })
+  @ApiResponse({ status: 200, description: 'Verification email sent' })
+  async resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.authService.resendVerificationEmail(dto);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @RateLimits.AUTH_LOGIN() // 5 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request password reset' })
+  @ApiResponse({ status: 200, description: 'Password reset email sent' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @RateLimits.AUTH_LOGIN() // 5 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset password with token' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired token' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
+  }
+
+  @Public()
+  @Post('whatsapp/send-otp')
+  @RateLimits.AUTH_LOGIN() // 5 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send WhatsApp OTP for login' })
+  @ApiResponse({ status: 200, description: 'OTP sent successfully' })
+  @ApiResponse({ status: 400, description: 'Failed to send OTP' })
+  async sendWhatsAppOtp(@Body() dto: SendWhatsAppOtpDto) {
+    return this.authService.sendWhatsAppOtp(dto);
+  }
+
+  @Public()
+  @Post('whatsapp/verify-otp')
+  @RateLimits.AUTH_LOGIN() // 5 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify WhatsApp OTP and login' })
+  @ApiResponse({ status: 200, description: 'Login successful' })
+  @ApiResponse({ status: 400, description: 'Invalid OTP' })
+  async verifyWhatsAppOtp(@Body() dto: VerifyWhatsAppOtpDto) {
+    return this.authService.verifyWhatsAppOtp(dto);
   }
 }
 

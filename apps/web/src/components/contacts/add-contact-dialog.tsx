@@ -23,9 +23,9 @@ const contactSchema = z.object({
   state: z.string().optional(),
   country: z.string().optional(),
   tags: z.string().optional(),
-  consentEmail: z.boolean().default(false),
-  consentSMS: z.boolean().default(false),
-  consentWA: z.boolean().default(false),
+  consentEmail: z.boolean(),
+  consentSMS: z.boolean(),
+  consentWA: z.boolean(),
 }).refine((data) => data.email || data.phone, {
   message: 'Either email or phone is required',
   path: ['email'],

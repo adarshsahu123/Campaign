@@ -42,10 +42,10 @@ export const RateLimits = {
 
   /**
    * 🟡 IMPORTANT - Prevent brute force attacks
-   * Limit: 5 per minute PER IP (public endpoint)
+   * Limit: 20 per minute PER IP (public endpoint)
    * Use for: Login endpoint
    */
-  AUTH_LOGIN: () => Throttle({ short: { limit: 5, ttl: 60000 } }),
+  AUTH_LOGIN: () => Throttle({ short: { limit: 20, ttl: 60000 } }),
 
   /**
    * 🟡 IMPORTANT - Prevent spam account creation
@@ -106,7 +106,7 @@ export const RateLimits = {
   /**
    * ⚪ HIGH-VOLUME - Webhooks from external services
    * Limit: 1000 per minute PER IP (external services)
-   * Use for: SES, MSG91, Gupshup webhooks
+   * Use for: SES, MSG91, Meta webhooks
    */
   WEBHOOK: () => Throttle({ default: { limit: 1000, ttl: 60000 } }),
 

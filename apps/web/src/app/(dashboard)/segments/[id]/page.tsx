@@ -21,6 +21,7 @@ import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatNumber, formatDate } from '@/lib/utils';
+import type { Segment, SegmentPreviewResponse } from '@/types/api';
 
 interface SegmentDetailPageProps {
   params: Promise<{
@@ -36,19 +37,19 @@ export default function SegmentDetailPage({ params }: SegmentDetailPageProps) {
   const queryClient = useQueryClient();
 
   // Fetch segment details
-  const { data: segment, isLoading } = useQuery({
+  const { data: segment, isLoading } = useQuery<Segment>({
     queryKey: ['segment', id, workspace?.id],
     queryFn: async () => {
-      return api.get(`/segments/${id}?workspaceId=${workspace?.id}`);
+      return api.get<Segment>(`/segments/${id}?workspaceId=${workspace?.id}`);
     },
     enabled: !!workspace?.id && !!id,
   });
 
   // Fetch segment preview (contacts)
-  const { data: previewData } = useQuery({
+  const { data: previewData } = useQuery<SegmentPreviewResponse>({
     queryKey: ['segment-preview', id, workspace?.id],
     queryFn: async () => {
-      return api.get(`/segments/${id}/preview?workspaceId=${workspace?.id}&limit=10`);
+      return api.get<SegmentPreviewResponse>(`/segments/${id}/preview?workspaceId=${workspace?.id}&limit=10`);
     },
     enabled: !!workspace?.id && !!id,
   });

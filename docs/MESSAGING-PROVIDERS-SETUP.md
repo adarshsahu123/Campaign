@@ -31,13 +31,16 @@ The messaging providers system has been implemented to enable sending emails, SM
   - Phone number validation and formatting
   - Bulk sending support
 
-#### Gupshup (WhatsApp)
-- **File**: `apps/api/src/modules/messaging/providers/whatsapp/gupshup.provider.ts`
+#### Meta WhatsApp Business API
+- **File**: `apps/api/src/modules/messaging/providers/whatsapp/meta.provider.ts`
 - **Features**:
   - Send WhatsApp template messages
-  - Variable support
-  - Media attachment support
+  - Send session messages (replies within 24h window)
+  - Variable support in templates
+  - Media attachment support (image, video, document, audio)
   - Phone number validation
+  - Incoming message handling
+  - Conversation management
 
 ### 3. Message Queue System (BullMQ)
 
@@ -85,12 +88,13 @@ Each processor:
   - Delivery reports
   - Failure reports
 
-#### Gupshup Webhooks
-- **Endpoint**: `POST /api/webhooks/gupshup`
+#### Meta WhatsApp Webhooks
+- **Verification Endpoint**: `GET /api/webhooks/meta/whatsapp`
+- **Event Endpoint**: `POST /api/webhooks/meta/whatsapp`
 - **Handles**:
-  - Delivery status
-  - Read receipts
-  - Reply handling (for inbox feature)
+  - Message status updates (sent, delivered, read, failed)
+  - Incoming messages (text, media, etc.)
+  - Conversation management
 
 ## Environment Variables Required
 
@@ -122,11 +126,14 @@ MSG91_ROUTE=4  # 4 = Transactional, 1 = Promotional
 MSG91_DEFAULT_TEMPLATE_ID=your-template-id  # Optional
 ```
 
-### Gupshup (WhatsApp)
+### Meta WhatsApp Business API
 ```env
-GUPSHUP_API_KEY=your-api-key
-GUPSHUP_APP_NAME=your-app-name
-GUPSHUP_BASE_URL=https://api.gupshup.io/sm/api/v1  # Optional, defaults to this
+META_WHATSAPP_ACCESS_TOKEN=your_access_token_here
+META_WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id_here
+META_WHATSAPP_BUSINESS_ACCOUNT_ID=your_business_account_id_here
+META_WHATSAPP_VERIFY_TOKEN=your_webhook_verify_token_here
+META_API_VERSION=v21.0  # Optional, defaults to v21.0
+WHATSAPP_PROVIDER=meta
 ```
 
 ## Usage
@@ -167,11 +174,13 @@ The orchestrator will:
 3. Set webhook URL: `https://yourdomain.com/api/webhooks/msg91`
 4. Enable DLR (Delivery Report) webhooks
 
-### Gupshup
-1. Go to Gupshup Dashboard
-2. Navigate to Webhooks section
-3. Set webhook URL: `https://yourdomain.com/api/webhooks/gupshup`
-4. Enable delivery and read receipts
+### Meta WhatsApp
+1. Go to [Meta for Developers](https://developers.facebook.com/)
+2. Select your app → WhatsApp → Configuration
+3. Set webhook URL: `https://yourdomain.com/api/v1/webhooks/meta/whatsapp`
+4. Set verify token (must match `META_WHATSAPP_VERIFY_TOKEN` in your `.env`)
+5. Subscribe to `messages` field
+6. Verify webhook (Meta will send a GET request)
 
 ## Testing
 

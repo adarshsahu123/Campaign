@@ -20,6 +20,24 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           router.push('/login');
         }
       }
+    } else {
+      // If not hydrated yet, check if we have a token in localStorage
+      // This helps with immediate login scenarios
+      if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('accessToken');
+        const storedAuth = localStorage.getItem('viziqo-auth');
+        if (token || storedAuth) {
+          // We have auth data, just wait a bit for hydration
+          // Don't block indefinitely
+          const timeout = setTimeout(() => {
+            setIsChecking(false);
+          }, 100);
+          return () => clearTimeout(timeout);
+        } else {
+          // No auth data at all, can proceed to check
+          setIsChecking(false);
+        }
+      }
     }
   }, [hasHydrated, isAuthenticated, router]);
 

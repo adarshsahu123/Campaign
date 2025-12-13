@@ -120,6 +120,21 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuthStore();
   const [expandedItems, setExpandedItems] = React.useState<string[]>(['campaigns']);
+  const [isMobileOpen, setIsMobileOpen] = React.useState(false);
+
+  // Close mobile menu when route changes
+  React.useEffect(() => {
+    setIsMobileOpen(false);
+    // Also update DOM classes directly for immediate feedback
+    const sidebar = document.querySelector('.sidebar');
+    const overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) {
+      sidebar.classList.remove('open');
+    }
+    if (overlay) {
+      overlay.classList.remove('open');
+    }
+  }, [pathname]);
 
   const toggleExpanded = (id: string) => {
     setExpandedItems((prev) =>
@@ -131,8 +146,31 @@ export function Sidebar() {
     return pathname === href || pathname.startsWith(href + '/');
   };
 
+  const handleLinkClick = () => {
+    // Close sidebar on mobile when link is clicked
+    if (window.innerWidth < 1024) { // lg breakpoint
+      setIsMobileOpen(false);
+      const sidebar = document.querySelector('.sidebar');
+      const overlay = document.querySelector('.sidebar-overlay');
+      if (sidebar) {
+        sidebar.classList.remove('open');
+      }
+      if (overlay) {
+        overlay.classList.remove('open');
+      }
+    }
+  };
+
   return (
-    <aside className="sidebar">
+    <>
+      {/* Mobile Overlay */}
+      <div
+        className={cn('sidebar-overlay', isMobileOpen && 'open')}
+        onClick={() => setIsMobileOpen(false)}
+        aria-hidden="true"
+      />
+      
+      <aside className={cn('sidebar', isMobileOpen && 'open')}>
       {/* Logo */}
       <div className="p-6 border-b border-border">
         <Link href="/dashboard" className="flex items-center gap-3">
@@ -191,6 +229,7 @@ export function Sidebar() {
                       'nav-item group flex-1',
                       active && 'active'
                     )}
+                    onClick={handleLinkClick}
                   >
                     <Icon className="w-5 h-5" />
                     <span className="flex-1">{item.label}</span>
@@ -235,8 +274,8 @@ export function Sidebar() {
                     className="mt-1 ml-4 pl-4 border-l border-border space-y-1"
                   >
                     {item.children?.map((child) => {
-                      const ChildIcon = child.icon;
                       const childActive = isActive(child.href);
+                      const ChildIcon = 'icon' in child ? child.icon : undefined;
 
                       return (
                         <li key={child.id}>
@@ -316,6 +355,7 @@ export function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
 

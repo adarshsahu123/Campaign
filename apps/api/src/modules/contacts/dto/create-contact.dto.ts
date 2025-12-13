@@ -2,8 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEmail, IsString, IsOptional, IsBoolean, IsArray, IsObject } from 'class-validator';
 
 export class CreateContactDto {
-  @ApiProperty({ example: 'john@example.com' })
-  @IsEmail()
+  @ApiPropertyOptional({ example: 'john@example.com' })
+  @IsEmail({}, { message: 'Invalid email format' })
   @IsOptional()
   email?: string;
 

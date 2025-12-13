@@ -1,7 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+
+// Mark page as dynamic to prevent static generation
+export const dynamic = 'force-dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowLeft,
@@ -28,6 +31,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { EmailBuilderV3 as EmailBuilder, EmailBlock } from '@/components/email-builder/email-builder-v3';
 import { SendTestEmailModal } from '@/components/campaigns/send-test-email-modal';
 import { ValidationResults, ValidationIssue } from '@/components/campaigns/validation-results';
+import { SaveTemplateDialog } from '@/components/templates/save-template-dialog';
+import { WATemplateSelector } from '@/components/whatsapp/wa-template-selector';
 import { generateEmailHtml } from '@viziqo/shared';
 
 interface WizardStep {
@@ -97,7 +102,7 @@ const channels = [
   { value: 'WHATSAPP', label: 'WhatsApp', icon: MessageCircle, description: 'Send WhatsApp messages' },
 ];
 
-export default function NewCampaignPage() {
+function NewCampaignPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { workspace } = useAuthStore();
@@ -122,20 +127,44 @@ export default function NewCampaignPage() {
     audienceType: 'contacts' as 'contacts' | 'segment',
     scheduleAt: '',
     sendNow: true,
+    // WhatsApp template data
+    waTemplate: null as any,
+    waTemplateVariables: {} as Record<string, string>,
   });
   const [isTestEmailModalOpen, setIsTestEmailModalOpen] = useState(false);
   const [validationResults, setValidationResults] = useState<ValidationIssue[] | null>(null);
   const [isValidating, setIsValidating] = useState(false);
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
 
-  // Fetch template from backend if templateName is provided
+  // Fetch email template from backend if templateName is provided
   const { data: templateData } = useQuery<TemplateData | null>({
-    queryKey: ['system-template', templateName],
+    queryKey: ['system-template', templateName, channelFromUrl],
     queryFn: async () => {
       if (!templateName) return null;
+      // Only fetch email templates from this endpoint
+      if (channelFromUrl === 'WHATSAPP') {
+        return null; // WhatsApp templates are selected via WATemplateSelector
+      }
       const encodedName = encodeURIComponent(templateName);
       return api.get(`/templates/system/by-name/${encodedName}`) as Promise<TemplateData>;
     },
-    enabled: !!templateName && !isEditMode,
+    enabled: !!templateName && !isEditMode && channelFromUrl !== 'WHATSAPP',
+  });
+
+  // Fetch WhatsApp template by name if templateName is provided and channel is WHATSAPP
+  const { data: waTemplateData } = useQuery<any>({
+    queryKey: ['wa-template-by-name', templateName, workspace?.id],
+    queryFn: async () => {
+      if (!templateName || !workspace?.id) return null;
+      const params = new URLSearchParams({
+        workspaceId: workspace.id,
+      });
+      const response = await api.get(`/wa-templates?${params}`);
+      // Find template by name
+      const template = response.data?.find((t: any) => t.name === templateName);
+      return template || null;
+    },
+    enabled: !!templateName && !isEditMode && channelFromUrl === 'WHATSAPP' && !!workspace?.id,
   });
 
   // Fetch campaign data if in edit mode
@@ -180,7 +209,7 @@ export default function NewCampaignPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channelFromUrl]);
 
-  // Load template data when fetched from backend
+  // Load email template data when fetched from backend
   useEffect(() => {
     if (templateData && !isEditMode) {
       console.log('✅ Template loaded from backend:', templateData.name);
@@ -202,6 +231,27 @@ export default function NewCampaignPage() {
       });
     }
   }, [templateData, isEditMode, toast]);
+
+  // Load WhatsApp template data when fetched from backend
+  useEffect(() => {
+    if (waTemplateData && !isEditMode && channelFromUrl === 'WHATSAPP') {
+      console.log('✅ WhatsApp template loaded:', waTemplateData.name);
+      
+      setFormData((prev) => ({
+        ...prev,
+        waTemplate: waTemplateData,
+        waTemplateVariables: {}, // Initialize empty variables
+      }));
+      
+      // Go to step 2 (content editor)
+      setCurrentStep(2);
+      
+      toast({
+        title: 'Template loaded!',
+        description: 'Please fill in the template variables',
+      });
+    }
+  }, [waTemplateData, isEditMode, channelFromUrl, toast]);
 
   // Initialize email blocks when switching to EMAIL channel
   useEffect(() => {
@@ -423,13 +473,36 @@ export default function NewCampaignPage() {
         });
         return;
       }
-      if (formData.channel !== 'EMAIL' && !formData.content) {
+      if (formData.channel === 'SMS' && !formData.content) {
         toast({
           title: 'Complete the form',
           description: 'Please enter message content',
           variant: 'destructive',
         });
         return;
+      }
+      if (formData.channel === 'WHATSAPP') {
+        if (!formData.waTemplate) {
+          toast({
+            title: 'Select a template',
+            description: 'Please select a WhatsApp template',
+            variant: 'destructive',
+          });
+          return;
+        }
+        // Validate that all required variables are filled
+        if (formData.waTemplate.variables && typeof formData.waTemplate.variables === 'object') {
+          const varKeys = Object.keys(formData.waTemplate.variables);
+          const missingVars = varKeys.filter(key => !formData.waTemplateVariables[key]?.trim());
+          if (missingVars.length > 0) {
+            toast({
+              title: 'Fill in all variables',
+              description: `Please fill in variables: ${missingVars.join(', ')}`,
+              variant: 'destructive',
+            });
+            return;
+          }
+        }
       }
     }
     if (currentStep === 3) {
@@ -464,11 +537,20 @@ export default function NewCampaignPage() {
               html: generateEmailHtml(formData.emailBlocks), // ✅ HTML in an object
               blocks: formData.emailBlocks, // Also store blocks for future editing
             }
+          : formData.channel === 'WHATSAPP' && formData.waTemplate
+          ? {
+              templateName: formData.waTemplate.name,
+              templateId: formData.waTemplate.bspTemplateId,
+              variables: formData.waTemplateVariables,
+            }
           : {
               text: formData.content,
               html: formData.content,
             },
       ...(formData.channel === 'EMAIL' && { subject: formData.subject }),
+      ...(formData.channel === 'WHATSAPP' && formData.waTemplate && {
+        templateId: formData.waTemplate.bspTemplateId,
+      }),
       ...(formData.contactIds.length > 0 && { contactIds: formData.contactIds }),
       ...(formData.segmentId && { segmentId: formData.segmentId }),
       ...(!formData.sendNow && formData.scheduleAt && {
@@ -644,34 +726,50 @@ export default function NewCampaignPage() {
                           onChange={(blocks) =>
                             setFormData((prev) => ({ ...prev, emailBlocks: blocks }))
                           }
+                          subject={formData.subject}
+                          onSaveTemplate={(blocks, subject) => {
+                            setFormData((prev) => ({ ...prev, emailBlocks: blocks }));
+                            setShowSaveTemplate(true);
+                          }}
                         />
                       </div>
                     </div>
                   )}
 
-                  {formData.channel !== 'EMAIL' && (
+                  {formData.channel === 'SMS' && (
                     <div>
                       <label className="text-sm font-medium mb-2 block">
                         Message Content *
                       </label>
                       <textarea
                         className="w-full min-h-[200px] rounded-xl border border-input bg-background px-4 py-3 text-sm"
-                        placeholder={
-                          formData.channel === 'SMS'
-                            ? 'Write your SMS message here (160 characters recommended)...'
-                            : 'Write your WhatsApp message here...'
-                        }
+                        placeholder="Write your SMS message here (160 characters recommended)..."
                         value={formData.content}
                         onChange={(e) =>
                           setFormData((prev) => ({ ...prev, content: e.target.value }))
                         }
                       />
-                      {formData.channel === 'SMS' && (
-                        <div className="mt-2 text-xs text-muted-foreground">
-                          {formData.content.length} characters
-                          {formData.content.length > 160 && ' (will be split into multiple messages)'}
-                        </div>
-                      )}
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        {formData.content.length} characters
+                        {formData.content.length > 160 && ' (will be split into multiple messages)'}
+                      </div>
+                    </div>
+                  )}
+
+                  {formData.channel === 'WHATSAPP' && (
+                    <div>
+                      <label className="text-sm font-medium mb-2 block">
+                        WhatsApp Template *
+                      </label>
+                      <WATemplateSelector
+                        selectedTemplate={formData.waTemplate}
+                        onSelectTemplate={(template) =>
+                          setFormData((prev) => ({ ...prev, waTemplate: template }))
+                        }
+                        onVariablesChange={(variables) =>
+                          setFormData((prev) => ({ ...prev, waTemplateVariables: variables }))
+                        }
+                      />
                     </div>
                   )}
                 </CardContent>
@@ -1004,7 +1102,30 @@ export default function NewCampaignPage() {
         onClose={() => setIsTestEmailModalOpen(false)}
         onSend={handleSendTest}
       />
+
+      {/* Save Template Dialog */}
+      <SaveTemplateDialog
+        open={showSaveTemplate}
+        onOpenChange={setShowSaveTemplate}
+        blocks={formData.emailBlocks}
+        subject={formData.subject}
+      />
     </>
+  );
+}
+
+export default function NewCampaignPage() {
+  return (
+    <Suspense fallback={
+      <div className="p-6">
+        <div className="text-center py-12">
+          <div className="w-8 h-8 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin mb-4" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    }>
+      <NewCampaignPageContent />
+    </Suspense>
   );
 }
 

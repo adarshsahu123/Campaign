@@ -75,27 +75,25 @@ export class WebhookValidationService {
   }
 
   /**
-   * Validate Gupshup webhook
+   * Validate Meta webhook
    */
-  validateGupshup(payload: any, headers: Record<string, string>): boolean {
+  validateMeta(payload: any, headers: Record<string, string>): boolean {
     try {
-      // Gupshup validates via API key
-      const apiKey = headers['x-api-key'] || headers['apikey'];
-      const expectedKey = process.env.GUPSHUP_WEBHOOK_KEY || process.env.GUPSHUP_API_KEY;
-      
-      if (apiKey && expectedKey && apiKey === expectedKey) {
-        return true;
-      }
-
-      // Validate payload structure
-      if (!payload.messageId && !payload.externalId) {
-        this.logger.warn('Invalid Gupshup payload: missing messageId');
+      // Meta webhook validation is done via signature verification
+      // For now, basic payload structure validation
+      if (payload.object !== 'whatsapp_business_account') {
+        this.logger.warn('Invalid Meta payload: wrong object type');
         return false;
       }
 
-      return true; // Accept for now
+      if (!payload.entry || !Array.isArray(payload.entry)) {
+        this.logger.warn('Invalid Meta payload: missing entry array');
+        return false;
+      }
+
+      return true;
     } catch (error: any) {
-      this.logger.error('Gupshup validation failed:', error);
+      this.logger.error('Meta validation failed:', error);
       return false;
     }
   }
@@ -115,8 +113,11 @@ export class WebhookValidationService {
       case 'msg91':
         return payload?.request_id || payload?.requestId || this.generateFallbackId();
       
-      case 'gupshup':
-        return payload?.messageId || payload?.externalId || this.generateFallbackId();
+      case 'meta':
+        // Meta uses message ID from statuses or messages array
+        const statusId = payload?.entry?.[0]?.changes?.[0]?.value?.statuses?.[0]?.id;
+        const messageId = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id;
+        return statusId || messageId || this.generateFallbackId();
       
       default:
         return this.generateFallbackId();

@@ -8,7 +8,7 @@ import { ContactsModule } from '@/modules/contacts/contacts.module';
 import { SESProvider } from './providers/email/ses.provider';
 import { SendGridProvider } from './providers/email/sendgrid.provider';
 import { MSG91Provider } from './providers/sms/msg91.provider';
-import { GupshupProvider } from './providers/whatsapp/gupshup.provider';
+import { MetaProvider } from './providers/whatsapp/meta.provider';
 
 // Services
 import { MessageOrchestratorService } from './services/message-orchestrator.service';
@@ -23,7 +23,7 @@ import { WebhooksController } from './webhooks/webhooks.controller';
 import { SESWebhookService } from './webhooks/ses-webhook.service';
 import { SendGridWebhookService } from './webhooks/sendgrid-webhook.service';
 import { MSG91WebhookService } from './webhooks/msg91-webhook.service';
-import { GupshupWebhookService } from './webhooks/gupshup-webhook.service';
+import { MetaWebhookService } from './webhooks/meta-webhook.service';
 
 // Webhooks (High-Volume - NEW)
 import { WebhooksControllerV2 } from './webhooks/webhooks-v2.controller';
@@ -55,7 +55,7 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
     SESProvider,
     SendGridProvider, // NEW: Add SendGrid provider
     MSG91Provider,
-    GupshupProvider,
+    MetaProvider, // Meta WhatsApp Business API
     // Services
     MessageOrchestratorService,
     // Processors
@@ -66,7 +66,7 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
     SESWebhookService,
     SendGridWebhookService, // NEW: SendGrid webhooks
     MSG91WebhookService,
-    GupshupWebhookService,
+    MetaWebhookService, // Meta WhatsApp webhooks
     // Webhook services (high-volume)
     WebhookQueueService,
     WebhookIdempotencyService,
@@ -77,8 +77,9 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
   exports: [
     MessageOrchestratorService,
     SESProvider,
+    SendGridProvider, // Export for ConversationsService
     MSG91Provider,
-    GupshupProvider,
+    MetaProvider,
     WebhookQueueService,
     WebhookBackupService,
   ],

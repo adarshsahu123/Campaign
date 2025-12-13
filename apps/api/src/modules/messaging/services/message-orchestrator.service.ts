@@ -5,7 +5,7 @@ import { DatabaseService } from '@/common/database/database.service';
 import { Channel, MessageStatus, Contact, Message } from '@viziqo/database';
 import { SESProvider } from '../providers/email/ses.provider';
 import { MSG91Provider } from '../providers/sms/msg91.provider';
-import { GupshupProvider } from '../providers/whatsapp/gupshup.provider';
+import { MetaProvider } from '../providers/whatsapp/meta.provider';
 
 export interface SendMessageJob {
   messageId: string;
@@ -39,7 +39,7 @@ export class MessageOrchestratorService {
     private readonly db: DatabaseService,
     private readonly sesProvider: SESProvider,
     private readonly msg91Provider: MSG91Provider,
-    private readonly gupshupProvider: GupshupProvider,
+    private readonly metaProvider: MetaProvider,
   ) {}
 
   /**
@@ -137,9 +137,19 @@ export class MessageOrchestratorService {
     contactIds: string[],
   ): Promise<number> {
     try {
-      // Get campaign details
+      // Get campaign details (include templateId for WhatsApp)
       const campaign = await this.db.campaign.findFirst({
         where: { id: campaignId, workspaceId },
+        select: {
+          id: true,
+          name: true,
+          channel: true,
+          subject: true,
+          content: true,
+          templateId: true,
+          dltTemplateId: true,
+          status: true,
+        },
       });
 
       if (!campaign) {
@@ -230,7 +240,29 @@ export class MessageOrchestratorService {
           ...(campaign.dltTemplateId && {
             dltTemplateId: campaign.dltTemplateId,
           }),
+          // For WhatsApp, extract template information from content or use templateId
+          ...(campaign.channel === Channel.WHATSAPP && {
+            templateId: campaign.templateId || (campaign.content as any)?.templateId || undefined,
+            templateName: (campaign.content as any)?.templateName || (campaign.content as any)?.template?.name || undefined,
+            variables: (campaign.content as any)?.variables || {},
+            mediaUrl: (campaign.content as any)?.mediaUrl || undefined,
+          }),
         };
+
+        // Debug logging for WhatsApp campaigns
+        if (campaign.channel === Channel.WHATSAPP) {
+          const waJobData = {
+            templateId: job.templateId,
+            templateName: job.templateName,
+            hasVariables: !!job.variables && Object.keys(job.variables).length > 0,
+            contentKeys: campaign.content ? Object.keys(campaign.content as any) : [],
+          };
+          this.logger.log(`WhatsApp job for campaign ${campaign.id}: ${JSON.stringify(waJobData)}`);
+          
+          if (!job.templateId && !job.templateName) {
+            this.logger.error(`❌ WhatsApp campaign ${campaign.id} missing template! Content: ${JSON.stringify(campaign.content)}`);
+          }
+        }
 
         // Queue the message
         await this.queueMessage(job);

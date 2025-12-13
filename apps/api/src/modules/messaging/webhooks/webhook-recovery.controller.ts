@@ -15,7 +15,7 @@ export class WebhookRecoveryController {
 
   @Post('replay')
   @ApiOperation({ summary: 'Replay unprocessed webhooks' })
-  @ApiQuery({ name: 'provider', required: false, enum: ['ses', 'msg91', 'gupshup'] })
+  @ApiQuery({ name: 'provider', required: false, enum: ['ses', 'msg91', 'meta'] })
   async replayUnprocessed(@Query('provider') provider?: string) {
     const count = await this.webhookBackup.replayUnprocessedWebhooks(provider);
     return {

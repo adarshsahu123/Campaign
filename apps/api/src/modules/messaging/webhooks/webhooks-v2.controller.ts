@@ -125,31 +125,27 @@ export class WebhooksControllerV2 {
     }
   }
 
-  @Post('gupshup')
+  @Post('meta/whatsapp')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 1000, ttl: 60000 } }) // 1000/min for webhooks
-  @ApiOperation({ summary: 'Gupshup WhatsApp webhook handler (High Volume)' })
-  @ApiBody({ description: 'Gupshup delivery/read receipt payload' })
-  async handleGupshupWebhook(
+  @ApiOperation({ summary: 'Meta WhatsApp webhook handler (High Volume)' })
+  @ApiBody({ description: 'Meta WhatsApp webhook payload' })
+  async handleMetaWebhook(
     @Body() payload: any,
     @Headers() headers?: Record<string, string>,
   ) {
     const startTime = Date.now();
-    this.logger.log('Received Gupshup webhook');
+    this.logger.log('Received Meta WhatsApp webhook');
     
     try {
-      // TODO: Validate Gupshup API key BEFORE processing
-      // const apiKey = headers?.['x-api-key'];
-      // if (!this.validateGupshupKey(apiKey)) {
-      //   throw new BadRequestException('Invalid Gupshup API key');
-      // }
-
       // Extract event ID for idempotency
-      const eventId = payload?.messageId || payload?.externalId || `${Date.now()}-${Math.random()}`;
+      const statusId = payload?.entry?.[0]?.changes?.[0]?.value?.statuses?.[0]?.id;
+      const messageId = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id;
+      const eventId = statusId || messageId || `${Date.now()}-${Math.random()}`;
 
       // QUEUE-FIRST: Enqueue immediately
       await this.webhookQueue.queueWebhook({
-        provider: 'gupshup',
+        provider: 'meta',
         eventId,
         payload,
         receivedAt: new Date(),
@@ -157,11 +153,11 @@ export class WebhooksControllerV2 {
       });
 
       const duration = Date.now() - startTime;
-      this.logger.log(`Gupshup webhook enqueued in ${duration}ms`);
+      this.logger.log(`Meta webhook enqueued in ${duration}ms`);
 
       return { status: 'accepted', processingTime: duration, eventId };
     } catch (error: any) {
-      this.logger.error('Error queueing Gupshup webhook:', error);
+      this.logger.error('Error queueing Meta webhook:', error);
       return { status: 'error', message: error.message };
     }
   }

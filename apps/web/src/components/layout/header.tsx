@@ -12,11 +12,13 @@ import {
   MessageSquare,
   MessageCircle,
   Workflow,
+  Menu,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { WebSocketStatus } from '@/components/websocket-status';
 
 interface HeaderProps {
   title: string;
@@ -26,22 +28,56 @@ interface HeaderProps {
 export function Header({ title, description }: HeaderProps) {
   const router = useRouter();
   const [showQuickActions, setShowQuickActions] = React.useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
+
+  const toggleMobileMenu = () => {
+    const newState = !isMobileMenuOpen;
+    setIsMobileMenuOpen(newState);
+    // Toggle sidebar - use state to control classes
+    const sidebar = document.querySelector('.sidebar');
+    const overlay = document.querySelector('.sidebar-overlay');
+    if (sidebar) {
+      if (newState) {
+        sidebar.classList.add('open');
+      } else {
+        sidebar.classList.remove('open');
+      }
+    }
+    if (overlay) {
+      if (newState) {
+        overlay.classList.add('open');
+      } else {
+        overlay.classList.remove('open');
+      }
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-border">
-      <div className="flex items-center justify-between h-16 px-6">
+      <div className="flex items-center justify-between h-16 px-4 sm:px-6">
+        {/* Mobile Menu Button */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden mr-2"
+          onClick={toggleMobileMenu}
+          aria-label="Toggle menu"
+        >
+          <Menu className="w-5 h-5" />
+        </Button>
+
         {/* Page Title */}
-        <div>
-          <h1 className="font-heading text-xl font-bold">{title}</h1>
+        <div className="flex-1 min-w-0">
+          <h1 className="font-heading text-lg sm:text-xl font-bold truncate">{title}</h1>
           {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground truncate hidden sm:block">{description}</p>
           )}
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* Search */}
-          <div className="hidden md:block w-64">
+          <div className="hidden md:block w-48 lg:w-64">
             <Input
               placeholder="Search..."
               icon={<Search className="w-4 h-4" />}
@@ -120,6 +156,9 @@ export function Header({ title, description }: HeaderProps) {
               )}
             </AnimatePresence>
           </div>
+
+          {/* WebSocket Status (dev mode or when disconnected) */}
+          <WebSocketStatus />
 
           {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative">

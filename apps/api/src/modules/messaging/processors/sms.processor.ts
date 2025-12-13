@@ -5,6 +5,7 @@ import { DatabaseService } from '@/common/database/database.service';
 import { MessageStatus, Message } from '@viziqo/database';
 import { MSG91Provider } from '../providers/sms/msg91.provider';
 import { SendMessageJob } from '../services/message-orchestrator.service';
+import { WebSocketService } from '@/common/websocket/websocket.service';
 
 @Processor('sms', {
   concurrency: 20, // Process 20 SMS concurrently
@@ -15,6 +16,7 @@ export class SMSProcessor extends WorkerHost {
   constructor(
     private readonly db: DatabaseService,
     private readonly msg91Provider: MSG91Provider,
+    private readonly wsService: WebSocketService,
   ) {
     super();
   }
@@ -25,6 +27,42 @@ export class SMSProcessor extends WorkerHost {
     this.logger.log(`Processing SMS job ${job.id} for message ${messageId}`);
 
     try {
+      // Check if message is paused or cancelled before processing
+      const message = await this.db.message.findUnique({
+        where: { id: messageId },
+        select: { status: true, campaignId: true },
+      });
+
+      if (!message) {
+        this.logger.warn(`Message ${messageId} not found, skipping job`);
+        return;
+      }
+
+      // Skip if message is paused or cancelled
+      if (message.status === MessageStatus.PAUSED || message.status === MessageStatus.CANCELLED) {
+        this.logger.log(`Message ${messageId} is ${message.status}, skipping job`);
+        return;
+      }
+
+      // Also check if campaign is paused or cancelled
+      if (message.campaignId) {
+        const campaign = await this.db.campaign.findUnique({
+          where: { id: message.campaignId },
+          select: { status: true },
+        });
+
+        if (campaign && (campaign.status === 'PAUSED' || campaign.status === 'CANCELLED')) {
+          this.logger.log(`Campaign ${message.campaignId} is ${campaign.status}, skipping message ${messageId}`);
+          // Update message status to match campaign
+          await this.db.message.update({
+            where: { id: messageId },
+            data: {
+              status: campaign.status === 'PAUSED' ? MessageStatus.PAUSED : MessageStatus.CANCELLED,
+            },
+          });
+          return;
+        }
+      }
       // Update status to SENDING
       await this.db.message.update({
         where: { id: messageId },
@@ -115,6 +153,12 @@ export class SMSProcessor extends WorkerHost {
       );
 
       if (allComplete) {
+        // Get campaign to get workspaceId
+        const campaign = await this.db.campaign.findUnique({
+          where: { id: campaignId },
+          select: { workspaceId: true },
+        });
+
         // Update campaign status to SENT
         await this.db.campaign.update({
           where: { id: campaignId },
@@ -126,6 +170,11 @@ export class SMSProcessor extends WorkerHost {
         });
         
         this.logger.log(`Campaign ${campaignId} status updated to SENT`);
+
+        // Emit WebSocket event
+        if (campaign?.workspaceId) {
+          this.wsService.emitCampaignStatusUpdate(campaign.workspaceId, campaignId, 'SENT');
+        }
       }
     } catch (error: any) {
       this.logger.error(`Failed to update campaign status for ${campaignId}:`, error);

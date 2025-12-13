@@ -9,6 +9,7 @@ export class SendGridProvider implements IEmailProvider {
   private readonly logger = new Logger(SendGridProvider.name);
   private readonly fromEmail: string;
   private readonly fromName?: string;
+  private readonly replyToEmail?: string;
   private readonly webUrl: string;
 
   constructor(
@@ -20,6 +21,8 @@ export class SendGridProvider implements IEmailProvider {
                      this.configService.get<string>('AWS_SES_FROM_EMAIL') || '';
     this.fromName = this.configService.get<string>('SENDGRID_FROM_NAME') || 
                     this.configService.get<string>('AWS_SES_FROM_NAME');
+    this.replyToEmail = this.configService.get<string>('SENDGRID_REPLY_TO_EMAIL') || 
+                       this.configService.get<string>('SENDGRID_INBOUND_PARSE_EMAIL');
     this.webUrl = this.configService.get<string>('WEB_URL') || 'http://localhost:3000';
 
     const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
@@ -86,6 +89,8 @@ export class SendGridProvider implements IEmailProvider {
         subject: subject || 'No Subject',
         html: htmlBody,
         ...(textBody && { text: textBody }),
+        // Add Reply-To header for inbound email handling
+        ...(this.replyToEmail && { replyTo: this.replyToEmail }),
         trackingSettings: {
           clickTracking: {
             enable: true,
@@ -100,12 +105,19 @@ export class SendGridProvider implements IEmailProvider {
         },
       };
 
+      // Initialize headers object
+      message.headers = {};
+      
       // Add List-Unsubscribe headers (RFC 2369 & RFC 8058)
       if (unsubscribeUrl) {
-        message.headers = {
-          'List-Unsubscribe': `<${unsubscribeUrl}>`,
-          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-        };
+        message.headers['List-Unsubscribe'] = `<${unsubscribeUrl}>`;
+        message.headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+      }
+      
+      // Add In-Reply-To and References headers for email replies
+      if (metadata?.inReplyTo) {
+        message.headers['In-Reply-To'] = metadata.inReplyTo;
+        message.headers['References'] = metadata.references || metadata.inReplyTo;
       }
 
       // Add custom args for tracking (will be included in webhooks)

@@ -1,11 +1,11 @@
-import { Controller, Post, Body, Headers, Logger, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Query, Headers, Logger, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import { DatabaseService } from '@/common/database/database.service';
 import { MessageStatus } from '@viziqo/database';
 import { SESWebhookService } from './ses-webhook.service';
 import { SendGridWebhookService } from './sendgrid-webhook.service';
 import { MSG91WebhookService } from './msg91-webhook.service';
-import { GupshupWebhookService } from './gupshup-webhook.service';
+import { MetaWebhookService } from './meta-webhook.service';
 
 @ApiTags('webhooks')
 @Controller('webhooks')
@@ -17,7 +17,7 @@ export class WebhooksController {
     private readonly sesWebhookService: SESWebhookService,
     private readonly sendGridWebhookService: SendGridWebhookService,
     private readonly msg91WebhookService: MSG91WebhookService,
-    private readonly gupshupWebhookService: GupshupWebhookService,
+    private readonly metaWebhookService: MetaWebhookService,
   ) {}
 
   @Post('ses-new')
@@ -106,22 +106,6 @@ export class WebhooksController {
     }
   }
 
-  @Post('gupshup')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Gupshup WhatsApp webhook handler' })
-  @ApiBody({ description: 'Gupshup delivery/read receipt payload' })
-  async handleGupshupWebhook(@Body() payload: any) {
-    this.logger.log('Received Gupshup webhook');
-    
-    try {
-      await this.gupshupWebhookService.handleWebhook(payload);
-      return { status: 'ok' };
-    } catch (error: any) {
-      this.logger.error('Error processing Gupshup webhook:', error);
-      return { status: 'error', message: error.message };
-    }
-  }
-
   @Post('sendgrid')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'SendGrid Event Webhook handler' })
@@ -169,6 +153,93 @@ export class WebhooksController {
       this.logger.error(`Error stack: ${error.stack}`);
       return { status: 'error', message: error.message };
     }
+  }
+
+  /**
+   * SendGrid Inbound Parse Webhook Handler
+   * Handles incoming email replies
+   */
+  @Post('sendgrid/inbound')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'SendGrid Inbound Parse webhook handler' })
+  @ApiBody({ description: 'SendGrid Inbound Parse webhook payload' })
+  async handleSendGridInbound(@Body() payload: any, @Headers() headers: any) {
+    this.logger.log('📧 Received SendGrid Inbound Parse webhook');
+    try {
+      await this.sendGridWebhookService.handleInboundEmail(payload);
+      this.logger.log('✅ SendGrid inbound email processed successfully');
+      return { status: 'ok' };
+    } catch (error: any) {
+      this.logger.error('❌ Error processing SendGrid inbound email:', error);
+      return { status: 'error', message: error.message };
+    }
+  }
+
+  /**
+   * Meta WhatsApp Webhook Handler
+   * Supports both GET (verification) and POST (webhooks)
+   */
+  @Post('meta/whatsapp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Meta WhatsApp webhook handler' })
+  @ApiBody({ description: 'Meta WhatsApp webhook payload' })
+  async handleMetaWebhook(@Body() payload: any) {
+    this.logger.log('📨 Received Meta WhatsApp webhook');
+    // Log full payload structure to debug status updates - ALWAYS log this
+    const payloadStructure = {
+      object: payload.object,
+      entryCount: payload.entry?.length || 0,
+      entries: payload.entry?.map((e: any) => ({
+        id: e.id,
+        changesCount: e.changes?.length || 0,
+        changes: e.changes?.map((c: any) => ({
+          field: c.field,
+          hasStatuses: !!c.value?.statuses,
+          hasMessages: !!c.value?.messages,
+          statusesCount: c.value?.statuses?.length || 0,
+          messagesCount: c.value?.messages?.length || 0,
+          // Log first status/message IDs for debugging
+          firstStatusId: c.value?.statuses?.[0]?.id,
+          firstMessageId: c.value?.messages?.[0]?.id,
+        })) || [],
+      })) || [],
+    };
+    this.logger.log(`📋 Webhook payload structure: ${JSON.stringify(payloadStructure, null, 2)}`);
+    this.logger.debug(`Full webhook payload: ${JSON.stringify(payload, null, 2)}`);
+    try {
+      await this.metaWebhookService.handleWebhook(payload);
+      this.logger.log('✅ Meta webhook processed successfully');
+      return { status: 'ok' };
+    } catch (error: any) {
+      this.logger.error('❌ Error processing Meta webhook:', error);
+      return { status: 'error', message: error.message };
+    }
+  }
+
+  /**
+   * Meta Webhook Verification (GET request)
+   * Meta requires this for webhook setup - sends GET request with query params
+   */
+  @Get('meta/whatsapp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Meta WhatsApp webhook verification' })
+  async verifyMetaWebhook(
+    @Query('hub.mode') mode: string,
+    @Query('hub.verify_token') token: string,
+    @Query('hub.challenge') challenge: string,
+  ) {
+    this.logger.log('Meta webhook verification request received');
+    
+    if (mode === 'subscribe' && token) {
+      const verifyToken = process.env.META_WHATSAPP_VERIFY_TOKEN;
+      if (token === verifyToken) {
+        this.logger.log('Meta webhook verification successful');
+        return challenge;
+      }
+    }
+
+    this.logger.warn('Meta webhook verification failed', { mode, hasToken: !!token });
+    throw new Error('Verification failed');
   }
 }
 

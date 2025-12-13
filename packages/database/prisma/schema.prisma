@@ -4,13 +4,13 @@
 // ===========================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
   previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
   extensions = [timescaledb]
 }
 
@@ -149,8 +149,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]
+  refreshTokens  RefreshToken[]
+  auditLogs      AuditLog[]
   testEmailsSent TestEmailLog[]
 
   @@unique([tenantId, email])
@@ -209,7 +209,7 @@ model Contact {
 
   // Source tracking
   source        String?
-  sourceDetails Json? @db.JsonB
+  sourceDetails Json?   @db.JsonB
 
   // Engagement scores
   emailScore   Float?
@@ -223,10 +223,10 @@ model Contact {
   bouncedAt      DateTime?
 
   // Unsubscribe details
-  unsubscribeToken  String?   @unique
+  unsubscribeToken  String? @unique
   unsubscribeReason String?
   unsubscribeSource String? // 'one-click', 'preference-center', 'manual', 'complaint'
-  
+
   // Channel-specific preferences (granular control)
   emailPreferences Json? @db.JsonB // { marketing: true, transactional: true, newsletter: true }
   smsPreferences   Json? @db.JsonB
@@ -295,13 +295,13 @@ model Campaign {
 
   // Content
   subject    String? // For email
-  content    Json @db.JsonB // Template content
+  content    Json    @db.JsonB // Template content
   templateId String? // Reference to template
 
   // Targeting
   segmentId   String?
   segment     Segment? @relation(fields: [segmentId], references: [id])
-  targetRules Json? @db.JsonB // Additional targeting rules
+  targetRules Json?    @db.JsonB // Additional targeting rules
 
   // Scheduling
   scheduleAt DateTime?
@@ -312,7 +312,7 @@ model Campaign {
 
   // A/B Testing
   isAbTest   Boolean @default(false)
-  abVariants Json? @db.JsonB
+  abVariants Json?   @db.JsonB
 
   // DLT (for SMS)
   dltTemplateId String?
@@ -338,8 +338,9 @@ model Campaign {
   updatedAt DateTime @updatedAt
 
   // Relations
-  messages Message[]
+  messages      Message[]
   testEmailLogs TestEmailLog[]
+  conversations Conversation[]
 
   @@index([workspaceId])
   @@index([status])
@@ -396,7 +397,7 @@ model Message {
 // ===========================================
 
 model TestEmailLog {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
@@ -405,18 +406,18 @@ model TestEmailLog {
   campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   // User who sent the test
-  sentBy   String?
-  sentByUser User? @relation(fields: [sentBy], references: [id])
+  sentBy     String?
+  sentByUser User?   @relation(fields: [sentBy], references: [id])
 
   // Email details
   subject    String
   recipients String[] // Array of email addresses
-  content    Json @db.JsonB // HTML and blocks
+  content    Json     @db.JsonB // HTML and blocks
 
   // Results
   success      Boolean @default(true)
   errorMessage String?
-  results      Json? @db.JsonB // Per-recipient results
+  results      Json?   @db.JsonB // Per-recipient results
 
   // Tracking
   providerMsgIds String[] // SES Message IDs (one per recipient)
@@ -448,7 +449,7 @@ model Template {
   channel     Channel
 
   // Content
-  content      Json @db.JsonB
+  content      Json    @db.JsonB
   previewImage String?
 
   // Variables
@@ -580,7 +581,7 @@ model Automation {
 
   // Trigger configuration
   triggerType   AutomationTrigger
-  triggerConfig Json? @db.JsonB
+  triggerConfig Json?             @db.JsonB
 
   // Status
   status AutomationStatus @default(DRAFT)
@@ -721,7 +722,7 @@ model Domain {
   verifiedAt        DateTime?
 
   // DNS Records
-  dkimRecords Json? @db.JsonB
+  dkimRecords Json?   @db.JsonB
   spfRecord   String?
   dmarcRecord String?
 
@@ -758,6 +759,10 @@ model Conversation {
 
   channel Channel
 
+  // Campaign that started this conversation (optional)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
   // Assignment
   assignedTo String?
 
@@ -783,6 +788,7 @@ model Conversation {
   @@index([workspaceId])
   @@index([contactId])
   @@index([status])
+  @@index([campaignId])
   @@index([lastMessageAt])
 }
 
@@ -990,10 +996,10 @@ model WebhookBackup {
 
   provider String // 'ses', 'msg91', 'gupshup'
   eventId  String // Provider's unique event ID (required for idempotency)
-  
+
   payload     Json  @db.JsonB // Full webhook payload
   headers     Json? @db.JsonB // Request headers
-  payloadSize Int?  // Size in bytes (for monitoring)
+  payloadSize Int? // Size in bytes (for monitoring)
 
   receivedAt  DateTime
   processedAt DateTime?
@@ -1103,6 +1109,8 @@ enum MessageStatus {
   BOUNCED
   FAILED
   REJECTED
+  PAUSED
+  CANCELLED
 }
 
 enum DLTMessageType {
@@ -1206,16 +1214,16 @@ enum InvoiceStatus {
 // =======================
 
 model RateLimitConfig {
-  id          String   @id @default(cuid())
-  key         String   @unique // TEST_EMAIL, SEND_CAMPAIGN, etc.
-  limit       Int      // Max requests
-  ttl         Int      // Time window in milliseconds
+  id          String            @id @default(cuid())
+  key         String            @unique // TEST_EMAIL, SEND_CAMPAIGN, etc.
+  limit       Int // Max requests
+  ttl         Int // Time window in milliseconds
   description String?
   category    RateLimitCategory
-  isActive    Boolean  @default(true)
-  updatedBy   String?  // userId who made the change
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  isActive    Boolean           @default(true)
+  updatedBy   String? // userId who made the change
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 
   @@index([key])
   @@index([category])
@@ -1223,10 +1231,10 @@ model RateLimitConfig {
 }
 
 enum RateLimitCategory {
-  CRITICAL  // Costs money (test emails, campaigns)
-  SECURITY  // Auth endpoints (login, register)
-  RESOURCE  // CPU intensive (imports)
-  STANDARD  // Normal CRUD operations
-  WEBHOOK   // External services
-  PUBLIC    // Public endpoints
+  CRITICAL // Costs money (test emails, campaigns)
+  SECURITY // Auth endpoints (login, register)
+  RESOURCE // CPU intensive (imports)
+  STANDARD // Normal CRUD operations
+  WEBHOOK // External services
+  PUBLIC // Public endpoints
 }

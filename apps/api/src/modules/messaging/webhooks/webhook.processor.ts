@@ -4,7 +4,7 @@ import { Job } from 'bullmq';
 import { WebhookJob } from './webhook-queue.service';
 import { SESWebhookService } from './ses-webhook.service';
 import { MSG91WebhookService } from './msg91-webhook.service';
-import { GupshupWebhookService } from './gupshup-webhook.service';
+import { MetaWebhookService } from './meta-webhook.service';
 import { WebhookIdempotencyService } from './webhook-idempotency.service';
 
 @Processor('webhooks', {
@@ -20,7 +20,7 @@ export class WebhookProcessor extends WorkerHost {
   constructor(
     private readonly sesWebhookService: SESWebhookService,
     private readonly msg91WebhookService: MSG91WebhookService,
-    private readonly gupshupWebhookService: GupshupWebhookService,
+    private readonly metaWebhookService: MetaWebhookService,
     private readonly idempotency: WebhookIdempotencyService,
   ) {
     super();
@@ -84,8 +84,8 @@ export class WebhookProcessor extends WorkerHost {
       case 'msg91':
         await this.msg91WebhookService.handleDeliveryReport(payload);
         break;
-      case 'gupshup':
-        await this.gupshupWebhookService.handleWebhook(payload);
+      case 'meta':
+        await this.metaWebhookService.handleWebhook(payload);
         break;
       default:
         throw new Error(`Unknown provider: ${provider}`);
@@ -105,9 +105,11 @@ export class WebhookProcessor extends WorkerHost {
         // MSG91 uses request_id
         return payload?.request_id || payload?.requestId || null;
       
-      case 'gupshup':
-        // Gupshup uses messageId
-        return payload?.messageId || payload?.externalId || null;
+      case 'meta':
+        // Meta uses message ID from statuses or messages array
+        const statusId = payload?.entry?.[0]?.changes?.[0]?.value?.statuses?.[0]?.id;
+        const messageId = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id;
+        return statusId || messageId || null;
       
       default:
         return null;

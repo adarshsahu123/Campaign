@@ -1,0 +1,241 @@
+'use client';
+
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { io, Socket } from 'socket.io-client';
+import { useAuthStore } from '@/stores/auth-store';
+import { useQueryClient } from '@tanstack/react-query';
+
+interface WebSocketEvent {
+  type: string;
+  data: any;
+}
+
+export function useWebSocket() {
+  const { accessToken, workspace, user } = useAuthStore();
+  const queryClient = useQueryClient();
+  const socketRef = useRef<Socket | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
+
+  const connect = useCallback(() => {
+    if (!accessToken || !workspace?.id) {
+      console.warn('WebSocket: Cannot connect - missing token or workspace', {
+        hasToken: !!accessToken,
+        hasWorkspace: !!workspace?.id,
+      });
+      return;
+    }
+    
+    if (socketRef.current?.connected) {
+      console.log('WebSocket: Already connected');
+      return;
+    }
+
+    // Disconnect existing connection if any
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
+
+    // Extract base URL from NEXT_PUBLIC_API_URL (remove /api if present)
+    // Socket.IO connects to the base server, not the /api path
+    // Use typeof window check for Next.js client-side only
+    const apiUrl = (typeof window !== 'undefined' 
+      ? (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000')
+      : 'http://localhost:4000');
+    const apiBaseUrl = apiUrl.replace('/api', '').replace(/\/$/, '');
+    console.log('WebSocket: Attempting to connect to', apiBaseUrl, 'with workspace:', workspace.id);
+    const socket = io(apiBaseUrl, {
+      auth: {
+        token: accessToken,
+      },
+      query: {
+        workspaceId: workspace.id,
+      },
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 10,
+    });
+
+    socket.on('connect', () => {
+      setIsConnected(true);
+      setReconnectAttempts(0);
+      console.log('WebSocket connected');
+    });
+
+    socket.on('disconnect', (reason) => {
+      setIsConnected(false);
+      console.log('WebSocket disconnected:', reason);
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('WebSocket connection error:', error);
+      console.error('Error details:', {
+        message: error.message,
+        type: error.type,
+        description: error.description,
+      });
+      setIsConnected(false);
+      setReconnectAttempts((prev) => prev + 1);
+    });
+
+    socket.on('connected', (data) => {
+      console.log('WebSocket server confirmed connection:', data);
+    });
+
+    // Handle inbox events
+    socket.on('inbox:new_message', (data: { conversationId: string; message: any }) => {
+      console.log('New inbox message:', data);
+      // Invalidate conversations and conversation detail queries
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['conversation', data.conversationId] });
+    });
+
+    socket.on('inbox:message_sent', (data: { conversationId: string; message: any }) => {
+      console.log('Message sent:', data);
+      // Invalidate conversation detail to show the new message
+      queryClient.invalidateQueries({ queryKey: ['conversation', data.conversationId] });
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    });
+
+    // Handle campaign events
+    socket.on('campaign:status_update', (data: { campaignId: string; status: string; [key: string]: any }) => {
+      console.log('Campaign status update:', data);
+      // Invalidate campaigns list and stats
+      // Use predicate to match all campaign queries regardless of filters
+      queryClient.invalidateQueries({ 
+        predicate: (query) => query.queryKey[0] === 'campaigns'
+      });
+      queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+    });
+
+    socket.on('campaign:progress_update', (data: {
+      campaignId: string;
+      sentCount: number;
+      queuedCount: number;
+      progressPercentage: number;
+    }) => {
+      console.log('Campaign progress update:', data);
+      // Optimistically update the campaign in the cache
+      queryClient.setQueryData(['campaigns'], (old: any) => {
+        if (!old?.data) return old;
+        return {
+          ...old,
+          data: old.data.map((campaign: any) =>
+            campaign.id === data.campaignId
+              ? {
+                  ...campaign,
+                  sentCount: data.sentCount,
+                  queuedCount: data.queuedCount,
+                  progressPercentage: data.progressPercentage,
+                }
+              : campaign
+          ),
+        };
+      });
+    });
+
+    // Handle message delivery events
+    socket.on('message:delivered', (data: { messageId: string; campaignId?: string }) => {
+      console.log('Message delivered:', data);
+      // Invalidate campaigns to update delivery stats
+      // Use predicate to match all campaign queries regardless of filters
+      if (data.campaignId) {
+        queryClient.invalidateQueries({ 
+          predicate: (query) => query.queryKey[0] === 'campaigns'
+        });
+        queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      }
+    });
+
+    socket.on('message:read', (data: { messageId: string; campaignId?: string }) => {
+      console.log('Message read:', data);
+      // Invalidate campaigns to update read stats
+      // Use predicate to match all campaign queries regardless of filters
+      if (data.campaignId) {
+        queryClient.invalidateQueries({ 
+          predicate: (query) => query.queryKey[0] === 'campaigns'
+        });
+        queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      }
+    });
+
+    // Handle inbox message events
+    socket.on('inbox:new_message', (data: {
+      conversationId: string;
+      message: any;
+    }) => {
+      console.log('Inbox message received:', data);
+      // Invalidate conversation queries to show new messages
+      queryClient.invalidateQueries({ 
+        predicate: (query) => 
+          query.queryKey[0] === 'conversation' || query.queryKey[0] === 'conversations'
+      });
+    });
+
+    socket.on('inbox:message_sent', (data: {
+      conversationId: string;
+      message: any;
+    }) => {
+      console.log('Message sent event:', data);
+      // Invalidate conversation queries to show sent messages
+      queryClient.invalidateQueries({ 
+        predicate: (query) => 
+          query.queryKey[0] === 'conversation' || query.queryKey[0] === 'conversations'
+      });
+    });
+
+    // Handle notifications
+    socket.on('notification', (data: {
+      title: string;
+      message: string;
+      type?: 'info' | 'success' | 'warning' | 'error';
+      data?: any;
+    }) => {
+      console.log('Notification received:', data);
+      // You can integrate with a toast/notification system here
+      // For now, we'll just log it
+    });
+
+    socketRef.current = socket;
+  }, [accessToken, workspace?.id, queryClient]);
+
+  const disconnect = useCallback(() => {
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+      socketRef.current = null;
+      setIsConnected(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (accessToken && workspace?.id) {
+      connect();
+    } else {
+      disconnect();
+    }
+
+    return () => {
+      disconnect();
+    };
+  }, [accessToken, workspace?.id, connect, disconnect]);
+
+  const emit = useCallback((event: string, data: any) => {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit(event, data);
+    } else {
+      console.warn('WebSocket not connected, cannot emit:', event);
+    }
+  }, []);
+
+  return {
+    isConnected,
+    socket: socketRef.current,
+    emit,
+    connect,
+    disconnect,
+    reconnectAttempts,
+  };
+}
+

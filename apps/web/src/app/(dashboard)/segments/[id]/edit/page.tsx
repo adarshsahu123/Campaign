@@ -19,6 +19,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
+import type { Segment } from '@/types/api';
 
 interface SegmentEditPageProps {
   params: Promise<{
@@ -75,10 +76,10 @@ export default function SegmentEditPage({ params }: SegmentEditPageProps) {
   });
 
   // Fetch segment details
-  const { data: segment, isLoading } = useQuery({
+  const { data: segment, isLoading } = useQuery<Segment>({
     queryKey: ['segment', id, workspace?.id],
     queryFn: async () => {
-      return api.get(`/segments/${id}?workspaceId=${workspace?.id}`);
+      return api.get<Segment>(`/segments/${id}?workspaceId=${workspace?.id}`);
     },
     enabled: !!workspace?.id && !!id,
   });

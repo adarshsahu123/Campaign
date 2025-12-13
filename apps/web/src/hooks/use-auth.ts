@@ -100,17 +100,25 @@ export function useAuth() {
       }>('/auth/register', data);
     },
     onSuccess: (data) => {
-      setAuth({
-        user: data.user,
-        tenant: data.tenant,
-        workspace: data.workspace,
-        tokens: data.tokens,
-      });
+      // Store full registration data temporarily for auto-login after email verification
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('accessToken', data.tokens.accessToken);
+        localStorage.setItem('refreshToken', data.tokens.refreshToken);
+        // Store full registration data for auto-login
+        localStorage.setItem('pendingAuth', JSON.stringify({
+          user: data.user,
+          tenant: data.tenant,
+          workspace: data.workspace,
+        }));
+      }
+      
       toast({
         title: 'Account created!',
-        description: 'Welcome to VIZIQO. Starting your 14-day free trial.',
+        description: 'Please check your email to verify your account.',
       });
-      router.push('/dashboard');
+      
+      // Redirect to check-email page instead of dashboard
+      router.push(`/check-email?email=${encodeURIComponent(data.user.email)}`);
     },
     onError: (error: any) => {
       toast({

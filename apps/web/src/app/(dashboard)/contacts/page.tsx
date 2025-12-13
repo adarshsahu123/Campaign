@@ -31,6 +31,7 @@ import { formatNumber } from '@/lib/utils';
 import { ContactProfileDrawer } from '@/components/contacts/contact-profile-drawer';
 import { AddContactDialog } from '@/components/contacts/add-contact-dialog';
 import { EditContactDialog } from '@/components/contacts/edit-contact-dialog';
+import type { ContactsResponse, ContactStats, Contact } from '@/types/api';
 
 export default function ContactsPage() {
   const router = useRouter();
@@ -49,7 +50,7 @@ export default function ContactsPage() {
   const [editContactId, setEditContactId] = useState<string | null>(null);
 
   // Fetch contacts
-  const { data, isLoading } = useQuery({
+  const { data, isLoading } = useQuery<ContactsResponse>({
     queryKey: ['contacts', workspace?.id, page, search, selectedTags, statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -60,16 +61,16 @@ export default function ContactsPage() {
         ...(selectedTags.length > 0 && { tags: selectedTags.join(',') }),
         ...(statusFilter !== 'all' && { status: statusFilter === 'unsubscribed' ? 'UNSUBSCRIBED' : 'ACTIVE' }),
       });
-      return api.get(`/contacts?${params}`);
+      return api.get<ContactsResponse>(`/contacts?${params}`);
     },
     enabled: !!workspace?.id,
   });
 
   // Fetch stats
-  const { data: stats } = useQuery({
+  const { data: stats } = useQuery<ContactStats>({
     queryKey: ['contacts-stats', workspace?.id],
     queryFn: async () => {
-      return api.get(`/contacts/stats?workspaceId=${workspace?.id}`);
+      return api.get<ContactStats>(`/contacts/stats?workspaceId=${workspace?.id}`);
     },
     enabled: !!workspace?.id,
   });

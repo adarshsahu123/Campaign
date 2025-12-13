@@ -11,12 +11,14 @@ import {
   HttpCode,
   HttpStatus,
   Res,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ContactsService } from './contacts.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
+import { BulkImportContactsDto } from './dto/bulk-import-contacts.dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
 import { RateLimits } from '@/common/decorators/rate-limit.decorator';
@@ -42,6 +44,21 @@ export class ContactsController {
     return this.contactsService.create(workspaceId, dto);
   }
 
+  @Post('bulk-import')
+  @RateLimits.CREATE_RESOURCE() // 20 per minute
+  @ApiOperation({ 
+    summary: 'Bulk import contacts from CSV/Excel',
+    description: 'Import multiple contacts at once. Supports duplicate detection and optional update of existing contacts.'
+  })
+  @ApiResponse({ status: 200, description: 'Bulk import completed' })
+  async bulkImport(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query('workspaceId') workspaceId: string,
+    @Body() dto: BulkImportContactsDto,
+  ): Promise<any> {
+    return this.contactsService.bulkImport(workspaceId, dto);
+  }
+
   @Get()
   @ApiOperation({ summary: 'List all contacts' })
   async findAll(
@@ -63,6 +80,7 @@ export class ContactsController {
   }
 
   @Get('stats')
+  @Header('Cache-Control', 'private, max-age=10, stale-while-revalidate=30')
   @ApiOperation({ summary: 'Get contact statistics' })
   async getStats(@Query('workspaceId') workspaceId: string): Promise<any> {
     return this.contactsService.getStats(workspaceId);

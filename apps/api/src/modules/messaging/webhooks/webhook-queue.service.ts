@@ -3,7 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 
 export interface WebhookJob {
-  provider: 'ses' | 'msg91' | 'gupshup';
+  provider: 'ses' | 'msg91' | 'meta';
   eventId: string; // Required for idempotency
   payload: any;
   receivedAt: Date;

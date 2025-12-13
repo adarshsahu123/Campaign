@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
+import { WebSocketProvider } from '@/components/providers/websocket-provider';
+import { TokenRefreshProvider } from '@/components/providers/token-refresh-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as SonnerToaster } from 'sonner';
 import './globals.css';
@@ -58,9 +60,13 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
-            {children}
-            <Toaster />
-            <SonnerToaster position="top-right" />
+            <TokenRefreshProvider>
+              <WebSocketProvider>
+                {children}
+                <Toaster />
+                <SonnerToaster position="top-right" />
+              </WebSocketProvider>
+            </TokenRefreshProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

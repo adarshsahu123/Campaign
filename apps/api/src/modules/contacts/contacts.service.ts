@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { DatabaseService } from '@/common/database/database.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
+import { BulkImportContactsDto } from './dto/bulk-import-contacts.dto';
 import { Prisma, Contact } from '@viziqo/database';
 
 @Injectable()
@@ -373,5 +374,149 @@ export class ContactsService {
       data: exportData,
       headers: exportFields,
     };
+  }
+
+  /**
+   * Bulk import contacts from CSV/Excel
+   */
+  async bulkImport(
+    workspaceId: string,
+    dto: BulkImportContactsDto,
+  ): Promise<{
+    success: number;
+    failed: number;
+    skipped: number;
+    updated: number;
+    errors: Array<{ row: number; contact: string; error: string }>;
+  }> {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+
+    if (!dto.contacts || dto.contacts.length === 0) {
+      throw new BadRequestException('No contacts provided for import');
+    }
+
+    const results = {
+      success: 0,
+      failed: 0,
+      skipped: 0,
+      updated: 0,
+      errors: [] as Array<{ row: number; contact: string; error: string }>,
+    };
+
+    const skipDuplicates = dto.skipDuplicates ?? true;
+    const updateDuplicates = dto.updateDuplicates ?? false;
+
+    // Process contacts in batches for better performance
+    const batchSize = 100;
+    for (let i = 0; i < dto.contacts.length; i += batchSize) {
+      const batch = dto.contacts.slice(i, i + batchSize);
+
+      // Process batch
+      for (let j = 0; j < batch.length; j++) {
+        const contactDto = batch[j];
+        const rowNumber = i + j + 1; // 1-indexed for user-friendly error messages
+        const contactIdentifier = contactDto.email || contactDto.phone || `Row ${rowNumber}`;
+
+        try {
+          // Validate contact has at least email or phone
+          if (!contactDto.email && !contactDto.phone) {
+            results.failed++;
+            results.errors.push({
+              row: rowNumber,
+              contact: contactIdentifier,
+              error: 'Either email or phone is required',
+            });
+            continue;
+          }
+
+          // Check for existing contact
+          const existing = await this.db.contact.findFirst({
+            where: {
+              workspaceId,
+              OR: [
+                ...(contactDto.email ? [{ email: contactDto.email }] : []),
+                ...(contactDto.phone ? [{ phone: contactDto.phone }] : []),
+              ],
+            },
+          });
+
+          if (existing) {
+            if (updateDuplicates) {
+              // Update existing contact
+              await this.db.contact.update({
+                where: { id: existing.id },
+                data: {
+                  firstName: contactDto.firstName ?? existing.firstName,
+                  lastName: contactDto.lastName ?? existing.lastName,
+                  company: contactDto.company ?? existing.company,
+                  city: contactDto.city ?? existing.city,
+                  state: contactDto.state ?? existing.state,
+                  country: contactDto.country ?? existing.country,
+                  tags: contactDto.tags
+                    ? [...new Set([...(existing.tags || []), ...contactDto.tags])]
+                    : existing.tags,
+                  customFields: {
+                    ...((existing.customFields as Record<string, unknown>) || {}),
+                    ...(contactDto.customFields || {}),
+                  } as Prisma.InputJsonValue,
+                  // Only update consent if explicitly provided
+                  ...(contactDto.consentEmail !== undefined && { consentEmail: contactDto.consentEmail }),
+                  ...(contactDto.consentSMS !== undefined && { consentSMS: contactDto.consentSMS }),
+                  ...(contactDto.consentWA !== undefined && { consentWA: contactDto.consentWA }),
+                },
+              });
+              results.updated++;
+            } else if (skipDuplicates) {
+              // Skip duplicate
+              results.skipped++;
+            } else {
+              // Fail on duplicate
+              results.failed++;
+              results.errors.push({
+                row: rowNumber,
+                contact: contactIdentifier,
+                error: 'Contact with this email or phone already exists',
+              });
+            }
+            continue;
+          }
+
+          // Create new contact
+          const uniqueKey = contactDto.email || contactDto.phone;
+          await this.db.contact.create({
+            data: {
+              workspaceId,
+              email: contactDto.email,
+              phone: contactDto.phone,
+              firstName: contactDto.firstName,
+              lastName: contactDto.lastName,
+              company: contactDto.company,
+              city: contactDto.city,
+              state: contactDto.state,
+              country: contactDto.country || 'India',
+              tags: contactDto.tags || [],
+              customFields: (contactDto.customFields || {}) as Prisma.InputJsonValue,
+              consentEmail: contactDto.consentEmail ?? false,
+              consentSMS: contactDto.consentSMS ?? false,
+              consentWA: contactDto.consentWA ?? false,
+              uniqueKey,
+            },
+          });
+
+          results.success++;
+        } catch (error: any) {
+          results.failed++;
+          results.errors.push({
+            row: rowNumber,
+            contact: contactIdentifier,
+            error: error.message || 'Failed to import contact',
+          });
+        }
+      }
+    }
+
+    return results;
   }
 }

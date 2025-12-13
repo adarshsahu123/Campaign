@@ -16,6 +16,7 @@ import {
   Plus,
   Settings2,
   Palette,
+  Save,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,6 +45,8 @@ export interface EmailBlock {
 interface EmailBuilderV3Props {
   value?: EmailBlock[];
   onChange?: (blocks: EmailBlock[]) => void;
+  subject?: string;
+  onSaveTemplate?: (blocks: EmailBlock[], subject?: string) => void;
 }
 
 const BLOCK_TYPES = [
@@ -54,7 +57,7 @@ const BLOCK_TYPES = [
   { type: 'spacer' as EmailBlockType, label: 'Spacer', icon: Minus, description: 'Add space' },
 ];
 
-export function EmailBuilderV3({ value = [], onChange }: EmailBuilderV3Props) {
+export function EmailBuilderV3({ value = [], onChange, subject, onSaveTemplate }: EmailBuilderV3Props) {
   const [blocks, setBlocks] = useState<EmailBlock[]>(value);
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
@@ -158,6 +161,23 @@ export function EmailBuilderV3({ value = [], onChange }: EmailBuilderV3Props) {
             <Code className="w-4 h-4 mr-2" />
             View HTML
           </Button>
+          {onSaveTemplate && blocks.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                if (onSaveTemplate) {
+                  onSaveTemplate(blocks, subject);
+                } else {
+                  setShowSaveTemplate(true);
+                }
+              }}
+            >
+              <Save className="w-4 h-4 mr-2" />
+              Save as Template
+            </Button>
+          )}
         </div>
       </div>
 

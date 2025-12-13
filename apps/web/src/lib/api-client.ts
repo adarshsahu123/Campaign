@@ -16,10 +16,12 @@ export class ApiError extends Error {
 }
 
 import { getAccessToken } from './get-token';
+import { refreshAccessToken } from './refresh-token';
 
 async function fetchApi<T>(
   endpoint: string,
-  options?: RequestInit
+  options?: RequestInit,
+  retryCount = 0
 ): Promise<T> {
   const url = `${API_URL}/api/v1${endpoint}`;
   
@@ -33,13 +35,14 @@ async function fetchApi<T>(
       hasToken: !!token,
       tokenPreview: token ? token.substring(0, 20) + '...' : 'none',
       method: options?.method || 'GET',
+      retryCount,
     });
   }
 
   // Build headers - ensure Authorization is always set if token exists
-  const headers: HeadersInit = {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options?.headers || {}),
+    ...(options?.headers as Record<string, string> || {}),
   };
 
   // Always add Authorization header if token exists
@@ -57,33 +60,46 @@ async function fetchApi<T>(
     
     // Handle 401 specifically - but only for authenticated endpoints
     if (response.status === 401) {
-      // Don't treat login/register failures as "session expired"
+      // Don't treat login/register/refresh failures as "session expired"
       const isAuthEndpoint = endpoint.includes('/auth/login') || 
                              endpoint.includes('/auth/register') ||
+                             endpoint.includes('/auth/refresh') ||
                              endpoint.includes('/unsubscribe/');
       
-      if (!isAuthEndpoint && typeof window !== 'undefined') {
-        // This is an authenticated endpoint - session expired
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('viziqo-auth');
+      if (!isAuthEndpoint && typeof window !== 'undefined' && retryCount === 0) {
+        // This is an authenticated endpoint - try to refresh token first
+        console.log('[API Client] Access token expired, attempting refresh...');
         
-        // Dispatch custom event to notify auth store
-        window.dispatchEvent(new CustomEvent('auth:logout'));
+        const refreshResult = await refreshAccessToken();
         
-        // Only redirect if not already on login page
-        if (!window.location.pathname.includes('/login')) {
-          window.location.href = '/login?reason=session_expired';
+        if (refreshResult) {
+          // Token refreshed successfully, retry the original request
+          console.log('[API Client] Token refreshed, retrying request...');
+          return fetchApi<T>(endpoint, options, retryCount + 1);
+        } else {
+          // Refresh failed - session expired
+          console.warn('[API Client] Token refresh failed, logging out...');
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          localStorage.removeItem('viziqo-auth');
+          
+          // Dispatch custom event to notify auth store
+          window.dispatchEvent(new CustomEvent('auth:logout'));
+          
+          // Only redirect if not already on login page
+          if (!window.location.pathname.includes('/login')) {
+            window.location.href = '/login?reason=session_expired';
+          }
+          
+          throw new ApiError(
+            'Your session has expired. Please log in again.',
+            response.status,
+            error
+          );
         }
-        
-        throw new ApiError(
-          'Your session has expired. Please log in again.',
-          response.status,
-          error
-        );
       }
       
-      // For auth endpoints (login/register), just throw the error with original message
+      // For auth endpoints (login/register/refresh) or if retry already attempted, just throw the error
       throw new ApiError(
         error.message || 'Authentication failed',
         response.status,

@@ -58,6 +58,8 @@ export default function ImportContactsPage() {
     total: number;
     success: number;
     failed: number;
+    skipped?: number;
+    updated?: number;
     errors: string[];
   } | null>(null);
 
@@ -161,33 +163,24 @@ export default function ImportContactsPage() {
 
   const importMutation = useMutation({
     mutationFn: async (contacts: any[]) => {
-      const results = {
+      // Use bulk import endpoint for better performance
+      const response = await api.post(`/contacts/bulk-import?workspaceId=${workspace?.id}`, {
+        contacts,
+        skipDuplicates: true, // Skip duplicates by default
+        updateDuplicates: false, // Don't update existing contacts
+      });
+
+      // Transform response to match expected format
+      return {
         total: contacts.length,
-        success: 0,
-        failed: 0,
-        errors: [] as string[],
+        success: response.success || 0,
+        failed: response.failed || 0,
+        skipped: response.skipped || 0,
+        updated: response.updated || 0,
+        errors: (response.errors || []).map((err: any) => 
+          `Row ${err.row}: ${err.contact} - ${err.error}`
+        ),
       };
-
-      // Import in batches of 50
-      const batchSize = 50;
-      for (let i = 0; i < contacts.length; i += batchSize) {
-        const batch = contacts.slice(i, i + batchSize);
-        await Promise.allSettled(
-          batch.map(async (contact) => {
-            try {
-              await api.post(`/contacts?workspaceId=${workspace?.id}`, contact);
-              results.success++;
-            } catch (error: any) {
-              results.failed++;
-              results.errors.push(
-                `${contact.email || contact.phone}: ${error.message || 'Failed to import'}`
-              );
-            }
-          })
-        );
-      }
-
-      return results;
     },
     onSuccess: (results) => {
       setImportResults(results);
@@ -486,7 +479,7 @@ export default function ImportContactsPage() {
                   <CardTitle>Import Complete</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="p-4 bg-muted rounded-lg text-center">
                       <div className="text-2xl font-bold">{importResults.total}</div>
                       <div className="text-sm text-muted-foreground">Total</div>
@@ -497,6 +490,22 @@ export default function ImportContactsPage() {
                       </div>
                       <div className="text-sm text-muted-foreground">Imported</div>
                     </div>
+                    {importResults.skipped !== undefined && importResults.skipped > 0 && (
+                      <div className="p-4 bg-yellow-500/10 rounded-lg text-center">
+                        <div className="text-2xl font-bold text-yellow-500">
+                          {importResults.skipped}
+                        </div>
+                        <div className="text-sm text-muted-foreground">Skipped</div>
+                      </div>
+                    )}
+                    {importResults.updated !== undefined && importResults.updated > 0 && (
+                      <div className="p-4 bg-blue-500/10 rounded-lg text-center">
+                        <div className="text-2xl font-bold text-blue-500">
+                          {importResults.updated}
+                        </div>
+                        <div className="text-sm text-muted-foreground">Updated</div>
+                      </div>
+                    )}
                     <div className="p-4 bg-destructive/10 rounded-lg text-center">
                       <div className="text-2xl font-bold text-destructive">
                         {importResults.failed}

@@ -12,6 +12,7 @@ import { MessageOrchestratorService } from '../messaging/services/message-orches
 import { SESProvider } from '../messaging/providers/email/ses.provider';
 import { EmailValidationService, EmailValidationResult } from './services/email-validation.service';
 import { generateEmailHtml, EmailBlock } from '@viziqo/shared';
+import { WebSocketService } from '@/common/websocket/websocket.service';
 
 @Injectable()
 export class CampaignsService {
@@ -21,6 +22,7 @@ export class CampaignsService {
     private readonly sesProvider: SESProvider,
     private readonly emailValidationService: EmailValidationService,
     private readonly logger: LoggerService,
+    private readonly wsService: WebSocketService,
   ) {
     this.logger.setContext('CampaignsService');
   }
@@ -130,8 +132,89 @@ export class CampaignsService {
       this.db.campaign.count({ where }),
     ]);
 
+    // Calculate progress for each campaign (sent count / total recipients)
+    const campaignsWithProgress = await Promise.all(
+      campaigns.map(async (campaign: any) => {
+        // Count messages that have been sent (SENT, DELIVERED, BOUNCED, FAILED, or has sentAt)
+        const sentCount = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            OR: [
+              { status: { in: [MessageStatus.SENT, MessageStatus.DELIVERED, MessageStatus.BOUNCED, MessageStatus.FAILED] } },
+              { sentAt: { not: null } },
+            ],
+          },
+        });
+
+        // Count queued/paused messages (still waiting to be sent)
+        const queuedCount = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            status: { in: [MessageStatus.QUEUED, MessageStatus.PAUSED, MessageStatus.SENDING] },
+          },
+        });
+
+        // Count delivered messages (status DELIVERED or has deliveredAt)
+        const delivered = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            OR: [
+              { status: MessageStatus.DELIVERED },
+              { deliveredAt: { not: null } },
+            ],
+          },
+        });
+
+        // Count opened messages (has openedAt)
+        const opened = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            openedAt: { not: null },
+          },
+        });
+
+        // Count clicked messages (has clickedAt)
+        const clicked = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            clickedAt: { not: null },
+          },
+        });
+
+        // Count bounced messages (status BOUNCED or has bouncedAt)
+        const bounced = await this.db.message.count({
+          where: {
+            campaignId: campaign.id,
+            OR: [
+              { status: MessageStatus.BOUNCED },
+              { bouncedAt: { not: null } },
+            ],
+          },
+        });
+
+        // Calculate progress percentage
+        // Use total message count (sent + queued) instead of totalRecipients
+        // This handles resent campaigns correctly where new messages are created
+        const totalMessages = sentCount + queuedCount;
+        const progressPercentage = totalMessages > 0 
+          ? Math.round((sentCount / totalMessages) * 100) 
+          : 0;
+
+        return {
+          ...campaign,
+          sentCount,
+          queuedCount,
+          progressPercentage,
+          delivered,
+          opened,
+          clicked,
+          bounced,
+        };
+      })
+    );
+
     return {
-      data: campaigns,
+      data: campaignsWithProgress,
       pagination: {
         page,
         limit,
@@ -314,6 +397,237 @@ export class CampaignsService {
     return {
       success: true,
       queuedCount,
+    };
+  }
+
+  /**
+   * Pause a campaign that is currently sending
+   */
+  async pause(id: string, workspaceId: string): Promise<{ success: boolean; message: string }> {
+    const campaign = await this.db.campaign.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException('Campaign not found');
+    }
+
+    // Only allow pausing campaigns that are currently sending
+    if (campaign.status !== 'SENDING' && campaign.status !== 'SCHEDULED') {
+      throw new BadRequestException(`Cannot pause campaign with status: ${campaign.status}. Only SENDING or SCHEDULED campaigns can be paused.`);
+    }
+
+    // Update campaign status
+    await this.db.campaign.update({
+      where: { id },
+      data: {
+        status: 'PAUSED',
+      },
+    });
+
+    // Update all QUEUED messages to PAUSED status (they won't be processed)
+    const queuedMessages = await this.db.message.findMany({
+      where: {
+        campaignId: id,
+        status: MessageStatus.QUEUED,
+      },
+    });
+
+    if (queuedMessages.length > 0) {
+      await this.db.message.updateMany({
+        where: {
+          campaignId: id,
+          status: MessageStatus.QUEUED,
+        },
+        data: {
+          status: MessageStatus.PAUSED,
+        },
+      });
+    }
+
+    // Log campaign pause
+    this.logger.logStructured({
+      level: 'info',
+      message: 'Campaign paused',
+      workspaceId,
+      campaignId: id,
+      action: 'campaign.pause',
+      metadata: {
+        campaignName: campaign.name,
+        pausedMessages: queuedMessages.length,
+      },
+    });
+
+    // Emit WebSocket event
+    this.wsService.emitCampaignStatusUpdate(workspaceId, id, 'PAUSED', {
+      pausedMessages: queuedMessages.length,
+    });
+
+    return {
+      success: true,
+      message: `Campaign paused. ${queuedMessages.length} queued message(s) will not be sent.`,
+    };
+  }
+
+  /**
+   * Resume a paused campaign
+   */
+  async resume(id: string, workspaceId: string): Promise<{ success: boolean; queuedCount: number }> {
+    const campaign = await this.db.campaign.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException('Campaign not found');
+    }
+
+    // Only allow resuming paused campaigns
+    if (campaign.status !== 'PAUSED') {
+      throw new BadRequestException(`Cannot resume campaign with status: ${campaign.status}. Only PAUSED campaigns can be resumed.`);
+    }
+
+    // Get paused messages and re-queue them
+    const pausedMessages = await this.db.message.findMany({
+      where: {
+        campaignId: id,
+        status: MessageStatus.PAUSED,
+      },
+      include: {
+        contact: true,
+      },
+    });
+
+    let requeuedCount = 0;
+
+    // Re-queue paused messages
+    for (const message of pausedMessages) {
+      try {
+        // Update message status back to QUEUED
+        await this.db.message.update({
+          where: { id: message.id },
+          data: {
+            status: MessageStatus.QUEUED,
+            queuedAt: new Date(),
+          },
+        });
+
+        // Re-queue the message
+        await this.messageOrchestrator.queueMessage({
+          messageId: message.id,
+          workspaceId,
+          campaignId: id,
+          contactId: message.contactId,
+          channel: campaign.channel,
+          to: campaign.channel === 'EMAIL' ? message.contact.email || '' : message.contact.phone || '',
+          subject: campaign.subject || undefined,
+          content: message.content as any,
+          metadata: message.metadata as any,
+        });
+
+        requeuedCount++;
+      } catch (error: any) {
+        this.logger.error(`Failed to re-queue message ${message.id}:`, error);
+        // Mark as failed if re-queue fails
+        await this.db.message.update({
+          where: { id: message.id },
+          data: {
+            status: MessageStatus.FAILED,
+            failedAt: new Date(),
+            errorMessage: error.message,
+          },
+        });
+      }
+    }
+
+    // Update campaign status to SENDING
+    await this.db.campaign.update({
+      where: { id },
+      data: {
+        status: 'SENDING',
+      },
+    });
+
+    // Log campaign resume
+    this.logger.logStructured({
+      level: 'info',
+      message: 'Campaign resumed',
+      workspaceId,
+      campaignId: id,
+      action: 'campaign.resume',
+      metadata: {
+        campaignName: campaign.name,
+        requeuedCount,
+      },
+    });
+
+    // Emit WebSocket event
+    this.wsService.emitCampaignStatusUpdate(workspaceId, id, 'SENDING', {
+      queuedCount: requeuedCount,
+    });
+
+    return {
+      success: true,
+      queuedCount: requeuedCount,
+    };
+  }
+
+  /**
+   * Cancel a campaign (stop sending completely)
+   */
+  async cancel(id: string, workspaceId: string): Promise<{ success: boolean; message: string }> {
+    const campaign = await this.db.campaign.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException('Campaign not found');
+    }
+
+    // Only allow canceling campaigns that are sending, scheduled, or paused
+    if (!['SENDING', 'SCHEDULED', 'PAUSED'].includes(campaign.status)) {
+      throw new BadRequestException(`Cannot cancel campaign with status: ${campaign.status}. Only SENDING, SCHEDULED, or PAUSED campaigns can be cancelled.`);
+    }
+
+    // Update campaign status
+    await this.db.campaign.update({
+      where: { id },
+      data: {
+        status: 'CANCELLED',
+      },
+    });
+
+    // Update all QUEUED and PAUSED messages to CANCELLED
+    const cancelledMessages = await this.db.message.updateMany({
+      where: {
+        campaignId: id,
+        status: { in: [MessageStatus.QUEUED, MessageStatus.PAUSED] },
+      },
+      data: {
+        status: MessageStatus.CANCELLED,
+      },
+    });
+
+    // Log campaign cancellation
+    this.logger.logStructured({
+      level: 'info',
+      message: 'Campaign cancelled',
+      workspaceId,
+      campaignId: id,
+      action: 'campaign.cancel',
+      metadata: {
+        campaignName: campaign.name,
+        cancelledMessages: cancelledMessages.count,
+      },
+    });
+
+    // Emit WebSocket event
+    this.wsService.emitCampaignStatusUpdate(workspaceId, id, 'CANCELLED', {
+      cancelledMessages: cancelledMessages.count,
+    });
+
+    return {
+      success: true,
+      message: `Campaign cancelled. ${cancelledMessages.count} message(s) will not be sent.`,
     };
   }
 
@@ -839,20 +1153,23 @@ export class CampaignsService {
       throw new NotFoundException('Campaign not found');
     }
 
-    // Campaign must be sent
-    if (campaign.status !== 'SENT' && campaign.status !== 'FAILED') {
+    // Campaign must be sent or previously sent (SENDING status means it was sent before)
+    if (!['SENT', 'FAILED', 'SENDING'].includes(campaign.status)) {
       throw new BadRequestException('Can only resend campaigns that have been sent');
     }
 
-    // Check minimum time since last send
-    const minHours = dto.minHoursSinceLastSend || 24;
-    const minTime = new Date(Date.now() - minHours * 60 * 60 * 1000);
-    
-    if (campaign.sentAt && campaign.sentAt > minTime) {
-      const hoursAgo = Math.floor((Date.now() - campaign.sentAt.getTime()) / (1000 * 60 * 60));
-      throw new BadRequestException(
-        `Campaign was sent ${hoursAgo} hours ago. Must wait at least ${minHours} hours before resending.`
-      );
+    // Check minimum time since last send (only if minHoursSinceLastSend is provided)
+    // If not provided, allow immediate resend (useful for testing)
+    if (dto.minHoursSinceLastSend !== undefined && dto.minHoursSinceLastSend > 0) {
+      const minHours = dto.minHoursSinceLastSend;
+      const minTime = new Date(Date.now() - minHours * 60 * 60 * 1000);
+      
+      if (campaign.sentAt && campaign.sentAt > minTime) {
+        const hoursAgo = Math.floor((Date.now() - campaign.sentAt.getTime()) / (1000 * 60 * 60));
+        throw new BadRequestException(
+          `Campaign was sent ${hoursAgo} hours ago. Must wait at least ${minHours} hours before resending.`
+        );
+      }
     }
 
     // Get contacts based on filter
@@ -971,19 +1288,133 @@ export class CampaignsService {
       });
     }
 
-    // Update campaign status and counts
+    // Update campaign status - only change to SENDING if it was SENT or FAILED
+    // If already SENDING, keep it as SENDING (don't reset sentAt)
+    const updateData: any = {
+      status: 'SENDING',
+    };
+    
+    // Only update sentAt if campaign was previously SENT or FAILED
+    // This allows multiple resends without resetting the original sentAt
+    if (campaign.status === 'SENT' || campaign.status === 'FAILED') {
+      updateData.sentAt = new Date();
+    }
+    
     await this.db.campaign.update({
       where: { id },
-      data: {
-        status: 'SENDING',
-        sentAt: new Date(), // Update last sent time
-      },
+      data: updateData,
     });
 
     return {
       message: `Campaign resending to ${contacts.length} contacts (${dto.filter})`,
       recipientCount: contacts.length,
     };
+  }
+
+  /**
+   * Check and update campaign status based on message states
+   * This can be called manually or scheduled to fix stuck campaigns
+   */
+  async checkAndUpdateCampaignStatus(campaignId: string): Promise<{ updated: boolean; status?: string }> {
+    try {
+      const campaign = await this.db.campaign.findUnique({
+        where: { id: campaignId },
+        select: { id: true, status: true },
+      });
+
+      if (!campaign) {
+        throw new NotFoundException('Campaign not found');
+      }
+
+      // Only check campaigns that are in SENDING status
+      if (campaign.status !== 'SENDING') {
+        return { updated: false };
+      }
+
+      // Get all messages for this campaign
+      const messages = await this.db.message.findMany({
+        where: { campaignId },
+        select: { status: true },
+      });
+
+      if (messages.length === 0) {
+        return { updated: false };
+      }
+
+      // Count messages by status
+      const statusCounts = messages.reduce((acc: Record<string, number>, m: Message) => {
+        acc[m.status] = (acc[m.status] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      // Check if all messages are in a final state (no QUEUED, PAUSED, SENDING, or CANCELLED)
+      const activeStatuses: MessageStatus[] = [
+        MessageStatus.QUEUED,
+        MessageStatus.PAUSED,
+        MessageStatus.SENDING,
+        MessageStatus.CANCELLED,
+      ];
+      
+      const hasActiveMessages = messages.some((m: Message) => 
+        activeStatuses.includes(m.status as MessageStatus)
+      );
+
+      // If no active messages, all are complete
+      if (!hasActiveMessages) {
+        // Update campaign status to SENT
+        await this.db.campaign.update({
+          where: { id: campaignId },
+          data: {
+            status: 'SENT',
+            // Don't update sentAt if it already exists (preserve original send time)
+            ...(campaign.status === 'SENDING' && !campaign.sentAt ? { sentAt: new Date() } : {}),
+            completedAt: new Date(),
+          },
+        });
+
+        this.logger.log(`Campaign ${campaignId} status updated to SENT (all messages complete)`);
+        return { updated: true, status: 'SENT' };
+      }
+
+      return { updated: false };
+    } catch (error: any) {
+      this.logger.error(`Failed to update campaign status for ${campaignId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Fix stuck campaigns (SENDING status but all messages are complete)
+   * Can be called manually or via a scheduled job
+   */
+  async fixStuckCampaigns(workspaceId?: string): Promise<{ fixed: number; campaigns: string[] }> {
+    try {
+      // Find campaigns in SENDING status
+      const where: any = { status: 'SENDING' };
+      if (workspaceId) {
+        where.workspaceId = workspaceId;
+      }
+
+      const stuckCampaigns = await this.db.campaign.findMany({
+        where,
+        select: { id: true },
+      });
+
+      const fixedCampaigns: string[] = [];
+
+      for (const campaign of stuckCampaigns) {
+        const result = await this.checkAndUpdateCampaignStatus(campaign.id);
+        if (result.updated) {
+          fixedCampaigns.push(campaign.id);
+        }
+      }
+
+      this.logger.log(`Fixed ${fixedCampaigns.length} stuck campaigns`);
+      return { fixed: fixedCampaigns.length, campaigns: fixedCampaigns };
+    } catch (error: any) {
+      this.logger.error('Failed to fix stuck campaigns:', error);
+      throw error;
+    }
   }
 
   /**

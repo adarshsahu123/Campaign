@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  Header,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { CampaignsService } from './campaigns.service';
@@ -64,6 +65,7 @@ export class CampaignsController {
   }
 
   @Get('stats')
+  @Header('Cache-Control', 'private, max-age=10, stale-while-revalidate=30')
   @ApiOperation({ summary: 'Get campaign statistics' })
   async getStats(@Query('workspaceId') workspaceId: string): Promise<any> {
     return this.campaignsService.getStats(workspaceId);
@@ -182,6 +184,15 @@ export class CampaignsController {
     return this.campaignsService.resend(id, workspaceId, dto);
   }
 
+  @Post('fix-stuck')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Fix stuck campaigns (SENDING status but all messages complete)' })
+  async fixStuckCampaigns(
+    @Query('workspaceId') workspaceId?: string,
+  ): Promise<any> {
+    return this.campaignsService.fixStuckCampaigns(workspaceId);
+  }
+
   @Get(':id/recipients')
   @ApiOperation({ summary: 'Get campaign recipients with delivery status' })
   async getRecipients(
@@ -226,6 +237,48 @@ export class CampaignsController {
       throw new BadRequestException('Invalid campaign ID');
     }
     return this.campaignsService.exportReport(id, workspaceId, format || 'csv');
+  }
+
+  @Post(':id/pause')
+  @RateLimits.UPDATE_RESOURCE() // 20 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Pause a sending campaign' })
+  async pause(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+  ): Promise<any> {
+    if (!this.db.isValidCuid(id)) {
+      throw new BadRequestException('Invalid campaign ID');
+    }
+    return this.campaignsService.pause(id, workspaceId);
+  }
+
+  @Post(':id/resume')
+  @RateLimits.UPDATE_RESOURCE() // 20 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resume a paused campaign' })
+  async resume(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+  ): Promise<any> {
+    if (!this.db.isValidCuid(id)) {
+      throw new BadRequestException('Invalid campaign ID');
+    }
+    return this.campaignsService.resume(id, workspaceId);
+  }
+
+  @Post(':id/cancel')
+  @RateLimits.UPDATE_RESOURCE() // 20 per minute
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel a campaign (stop sending completely)' })
+  async cancel(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+  ): Promise<any> {
+    if (!this.db.isValidCuid(id)) {
+      throw new BadRequestException('Invalid campaign ID');
+    }
+    return this.campaignsService.cancel(id, workspaceId);
   }
 
   @Delete(':id')

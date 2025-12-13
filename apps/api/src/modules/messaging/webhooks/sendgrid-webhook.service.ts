@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
 import { MessageStatus } from '@viziqo/database';
+import { WebSocketService } from '@/common/websocket/websocket.service';
 
 /**
  * SendGrid Event Webhook Handler
@@ -51,7 +52,10 @@ interface SendGridEvent {
 export class SendGridWebhookService {
   private readonly logger = new Logger(SendGridWebhookService.name);
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly wsService: WebSocketService,
+  ) {}
 
   /**
    * Main webhook handler - processes SendGrid event array
@@ -560,6 +564,295 @@ export class SendGridWebhookService {
     ];
 
     return botPatterns.some(pattern => pattern.test(useragent));
+  }
+
+  /**
+   * Handle inbound email (SendGrid Inbound Parse webhook)
+   * This is called when someone replies to an email
+   */
+  async handleInboundEmail(payload: any): Promise<void> {
+    try {
+      this.logger.log('📧 Processing inbound email from SendGrid');
+      
+      // SendGrid Inbound Parse webhook format
+      const from = payload.from || payload.envelope?.from || '';
+      const to = payload.to || payload.envelope?.to || '';
+      const subject = payload.subject || '';
+      const text = payload.text || '';
+      const html = payload.html || '';
+      const headers = payload.headers || '';
+      const messageId = payload['message-id'] || '';
+      const timestamp = payload.timestamp || Date.now();
+      
+      // Extract In-Reply-To or References header to link to original campaign message
+      const inReplyTo = this.extractHeader(headers, 'In-Reply-To') || 
+                       this.extractHeader(headers, 'References') || 
+                       '';
+      
+      this.logger.log(`Inbound email from: ${from}, to: ${to}, subject: ${subject}`);
+      this.logger.log(`In-Reply-To: ${inReplyTo}`);
+      
+      // Find workspace and contact from the "from" email address (sender is replying)
+      // "to" is our email address, "from" is the customer replying
+      let workspaceId: string | null = null;
+      let contact = null;
+      
+      // Try to find contact by email (sender's email)
+      this.logger.log(`Looking for contact with email: ${from}`);
+      contact = await this.db.contact.findFirst({
+        where: {
+          email: from,
+        },
+      });
+      
+      if (contact) {
+        workspaceId = contact.workspaceId;
+        this.logger.log(`✅ Found existing contact ${contact.id} for email ${from}, workspace: ${workspaceId}`);
+      } else {
+        this.logger.log(`❌ No contact found with email ${from}, searching for messages...`);
+        // Try to find workspace from messages sent to this email (from this contact)
+        const messageFromEmail = await this.db.message.findFirst({
+          where: {
+            channel: 'EMAIL',
+            contact: {
+              email: from,
+            },
+          },
+          include: {
+            contact: true,
+            campaign: {
+              select: {
+                workspaceId: true,
+              },
+            },
+          },
+          orderBy: {
+            sentAt: 'desc',
+          },
+        });
+        
+        if (messageFromEmail) {
+          workspaceId = messageFromEmail.campaign?.workspaceId || messageFromEmail.contact.workspaceId;
+          contact = messageFromEmail.contact;
+          this.logger.log(`✅ Found workspace ${workspaceId} from message from ${from}, contact: ${contact.id}`);
+        } else {
+          this.logger.log(`❌ No messages found sent to ${from}`);
+        }
+      }
+      
+      // If still no contact found, try to find by In-Reply-To message ID
+      if (!contact && inReplyTo) {
+        this.logger.log(`Trying to find contact via In-Reply-To: ${inReplyTo}`);
+        const originalMessage = await this.db.message.findFirst({
+          where: {
+            channel: 'EMAIL',
+            providerMsgId: { contains: inReplyTo.replace(/[<>]/g, '') },
+          },
+          include: {
+            contact: true,
+            campaign: {
+              select: {
+                workspaceId: true,
+              },
+            },
+          },
+        });
+        
+        if (originalMessage) {
+          workspaceId = originalMessage.campaign?.workspaceId || originalMessage.contact.workspaceId;
+          contact = originalMessage.contact;
+          this.logger.log(`Found contact via In-Reply-To: ${contact.id}`);
+        }
+      }
+      
+      // Create contact if not found and we have workspace context
+      if (!contact && workspaceId) {
+        contact = await this.db.contact.create({
+          data: {
+            workspaceId,
+            email: from,
+            consentEmail: true, // User is replying, so they consent
+            status: 'ACTIVE',
+          },
+        });
+        this.logger.log(`Created new contact ${contact.id} for email ${from}`);
+      } else if (!contact) {
+        this.logger.warn(`Cannot create contact without workspace context for email: ${from}`);
+        this.logger.warn(`No contact found, no messages found, and no In-Reply-To header. Email will be ignored.`);
+        this.logger.warn(`To fix: Send a campaign email to ${from} first, or ensure In-Reply-To header is present.`);
+        return;
+      }
+      
+      this.logger.log(`Using contact: ${contact.id}, workspace: ${contact.workspaceId}`);
+      
+      // Find or create conversation
+      const conversation = await this.findOrCreateEmailConversation(
+        contact.id,
+        contact.workspaceId,
+        from,
+        inReplyTo,
+      );
+      
+      if (!conversation) {
+        this.logger.error(`Failed to find or create conversation for contact ${contact.id}`);
+        return;
+      }
+      
+      // Store the inbound email message
+      const messageContent = text || this.stripHtml(html) || subject || 'Empty email';
+      
+      const inboxMessage = await this.db.inboxMessage.create({
+        data: {
+          conversationId: conversation.id,
+          direction: 'INBOUND',
+          messageType: html ? 'html' : 'text',
+          content: messageContent,
+          providerMsgId: messageId,
+          status: 'SENT',
+        },
+      });
+      
+      this.logger.log(`Inbound email stored: conversation ${conversation.id}, message ${inboxMessage.id}`);
+      
+      // Update conversation
+      await this.db.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          lastMessageAt: new Date(timestamp * 1000),
+          lastMessagePreview: messageContent.substring(0, 100),
+          unreadCount: { increment: 1 },
+          status: conversation.status === 'CLOSED' ? 'OPEN' : conversation.status,
+        },
+      });
+      
+      // Emit WebSocket event for real-time update
+      this.wsService.emitInboxMessage(
+        contact.workspaceId,
+        conversation.id,
+        {
+          id: inboxMessage.id,
+          direction: 'INBOUND',
+          content: messageContent,
+          createdAt: new Date(timestamp * 1000).toISOString(),
+        }
+      );
+      
+      this.logger.log(`✅ Inbound email processed successfully`);
+    } catch (error: any) {
+      this.logger.error(`Error handling inbound email: ${error.message}`);
+      this.logger.error(`Error stack: ${error.stack}`);
+      throw error;
+    }
+  }
+  
+  /**
+   * Extract header value from headers string
+   */
+  private extractHeader(headers: string, headerName: string): string | null {
+    if (!headers) return null;
+    const regex = new RegExp(`${headerName}:\\s*([^\\r\\n]+)`, 'i');
+    const match = headers.match(regex);
+    return match ? match[1].trim() : null;
+  }
+  
+  /**
+   * Strip HTML tags from email content
+   */
+  private stripHtml(html: string): string {
+    if (!html) return '';
+    return html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  }
+  
+  /**
+   * Find or create email conversation
+   */
+  private async findOrCreateEmailConversation(
+    contactId: string,
+    workspaceId: string,
+    fromEmail: string,
+    inReplyTo?: string,
+  ): Promise<any> {
+    // Try to find existing conversation
+    let conversation = await this.db.conversation.findFirst({
+      where: {
+        contactId,
+        workspaceId,
+        channel: 'EMAIL',
+      },
+    });
+    
+    if (!conversation) {
+      // Try to find campaign from In-Reply-To
+      let campaignId: string | null = null;
+      
+      if (inReplyTo) {
+        const originalMessage = await this.db.message.findFirst({
+          where: {
+            channel: 'EMAIL',
+            providerMsgId: { contains: inReplyTo.replace(/[<>]/g, '') },
+          },
+          include: {
+            campaign: {
+              select: {
+                id: true,
+                workspaceId: true,
+              },
+            },
+          },
+          orderBy: {
+            sentAt: 'desc',
+          },
+        });
+        
+        if (originalMessage?.campaign && originalMessage.campaign.workspaceId === workspaceId) {
+          campaignId = originalMessage.campaign.id;
+          this.logger.log(`Linking email conversation to campaign ${campaignId}`);
+        }
+      }
+      
+      // If no campaign found via In-Reply-To, try to find most recent campaign message
+      if (!campaignId) {
+        const recentMessage = await this.db.message.findFirst({
+          where: {
+            contactId,
+            channel: 'EMAIL',
+            status: {
+              in: ['SENT', 'DELIVERED'],
+            },
+          },
+          include: {
+            campaign: {
+              select: {
+                id: true,
+                workspaceId: true,
+              },
+            },
+          },
+          orderBy: {
+            sentAt: 'desc',
+          },
+        });
+        
+        if (recentMessage?.campaign && recentMessage.campaign.workspaceId === workspaceId) {
+          campaignId = recentMessage.campaign.id;
+        }
+      }
+      
+      // Create new conversation
+      conversation = await this.db.conversation.create({
+        data: {
+          workspaceId,
+          contactId,
+          channel: 'EMAIL',
+          campaignId,
+          status: 'OPEN',
+          tags: [],
+          unreadCount: 0,
+        },
+      });
+    }
+    
+    return conversation;
   }
 }
 

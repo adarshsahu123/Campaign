@@ -1,7 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+
+// Mark page as dynamic to prevent static generation
+export const dynamic = 'force-dynamic';
 import { motion } from 'framer-motion';
 import {
   Plus,
@@ -20,16 +23,21 @@ import {
   TrendingUp,
   Send,
   RefreshCw,
+  MousePointerClick,
+  MailOpen,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
+import { useWebSocket } from '@/hooks/use-websocket';
 import { formatNumber, formatDate, formatPercentage } from '@/lib/utils';
+import type { CampaignsResponse, CampaignStats } from '@/types/api';
 
 const channelIcons = {
   EMAIL: Mail,
@@ -52,13 +60,14 @@ const statusColors = {
   CANCELLED: 'bg-destructive/10 text-destructive',
 };
 
-export default function CampaignsPage() {
+function CampaignsPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { workspace } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { isConnected } = useWebSocket();
 
   // Determine channel from URL path or search params
   const getChannelFromPath = (path: string) => {
@@ -81,7 +90,8 @@ export default function CampaignsPage() {
   }, [pathname, searchParams]);
 
   // Fetch campaigns
-  const { data, isLoading } = useQuery({
+  // WebSocket will handle real-time updates, so we can reduce polling frequency
+  const { data, isLoading } = useQuery<CampaignsResponse>({
     queryKey: ['campaigns', workspace?.id, page, selectedChannel, selectedStatus],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -91,18 +101,25 @@ export default function CampaignsPage() {
         ...(selectedChannel && { channel: selectedChannel }),
         ...(selectedStatus && { status: selectedStatus }),
       });
-      return api.get(`/campaigns?${params}`);
+      return api.get<CampaignsResponse>(`/campaigns?${params}`);
     },
     enabled: !!workspace?.id,
+    // Only poll if WebSocket is disconnected (fallback)
+    refetchInterval: isConnected ? false : 30000,
+    refetchIntervalInBackground: true,
   });
 
   // Fetch stats
-  const { data: stats } = useQuery({
+  // WebSocket will handle real-time updates, so we can reduce polling frequency
+  const { data: stats } = useQuery<CampaignStats>({
     queryKey: ['campaigns-stats', workspace?.id],
     queryFn: async () => {
-      return api.get(`/campaigns/stats?workspaceId=${workspace?.id}`);
+      return api.get<CampaignStats>(`/campaigns/stats?workspaceId=${workspace?.id}`);
     },
     enabled: !!workspace?.id,
+    // Only poll if WebSocket is disconnected (fallback)
+    refetchInterval: isConnected ? false : 30000,
+    refetchIntervalInBackground: true,
   });
 
   // Delete mutation
@@ -214,6 +231,118 @@ export default function CampaignsPage() {
     }
   };
 
+  // Fix stuck campaigns mutation
+  const fixStuckMutation = useMutation<{ fixed: number; campaigns: string[] }, Error, string | undefined>({
+    mutationFn: async (workspaceId?: string) => {
+      const params = workspaceId ? `?workspaceId=${workspaceId}` : '';
+      return api.post(`/campaigns/fix-stuck${params}`, {});
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      toast({
+        title: 'Stuck campaigns fixed',
+        description: `Fixed ${data.fixed} campaign(s) that were stuck in SENDING status`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to fix stuck campaigns',
+        description: error.message || 'Could not fix stuck campaigns',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleFixStuck = () => {
+    if (confirm('This will check and fix any campaigns stuck in SENDING status. Continue?')) {
+      fixStuckMutation.mutate(workspace?.id);
+    }
+  };
+
+  // Pause mutation
+  const pauseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return api.post(`/campaigns/${id}/pause?workspaceId=${workspace?.id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      toast({
+        title: 'Campaign paused',
+        description: 'Campaign has been paused successfully',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to pause',
+        description: error.message || 'Could not pause campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Resume mutation
+  const resumeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return api.post(`/campaigns/${id}/resume?workspaceId=${workspace?.id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      toast({
+        title: 'Campaign resumed',
+        description: 'Campaign has been resumed successfully',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to resume',
+        description: error.message || 'Could not resume campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Cancel mutation
+  const cancelMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return api.post(`/campaigns/${id}/cancel?workspaceId=${workspace?.id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns-stats'] });
+      toast({
+        title: 'Campaign cancelled',
+        description: 'Campaign has been cancelled successfully',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to cancel',
+        description: error.message || 'Could not cancel campaign',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handlePause = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to pause "${name}"?`)) {
+      pauseMutation.mutate(id);
+    }
+  };
+
+  const handleResume = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to resume "${name}"?`)) {
+      resumeMutation.mutate(id);
+    }
+  };
+
+  const handleCancel = (id: string, name: string) => {
+    if (confirm(`Are you sure you want to cancel "${name}"? This action cannot be undone.`)) {
+      cancelMutation.mutate(id);
+    }
+  };
+
   const toggleDropdown = (campaignId: string) => {
     setOpenDropdown(openDropdown === campaignId ? null : campaignId);
   };
@@ -237,9 +366,9 @@ export default function CampaignsPage() {
         description="Create and manage your marketing campaigns"
       />
 
-      <div className="p-6 space-y-6">
+      <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           <Card>
             <CardContent className="p-4">
               <div className="text-sm text-muted-foreground mb-1">Total Campaigns</div>
@@ -333,6 +462,16 @@ export default function CampaignsPage() {
                   <option value="PAUSED">Paused</option>
                 </select>
                 <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleFixStuck}
+                  disabled={fixStuckMutation.isPending}
+                  title="Fix campaigns stuck in SENDING status"
+                >
+                  <RefreshCw className={`w-4 h-4 mr-2 ${fixStuckMutation.isPending ? 'animate-spin' : ''}`} />
+                  Fix Stuck
+                </Button>
+                <Button
                   variant="gradient"
                   size="sm"
                   onClick={() => router.push('/campaigns/new')}
@@ -371,20 +510,21 @@ export default function CampaignsPage() {
                 </Button>
               </div>
             ) : (
-              <>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="text-left text-sm text-muted-foreground border-b">
-                        <th className="pb-3 px-4 font-medium">Campaign</th>
-                        <th className="pb-3 px-4 font-medium">Channel</th>
-                        <th className="pb-3 px-4 font-medium">Status</th>
-                        <th className="pb-3 px-4 font-medium">Recipients</th>
-                        <th className="pb-3 px-4 font-medium">Performance</th>
-                        <th className="pb-3 px-4 font-medium">Created</th>
-                        <th className="pb-3 px-4 font-medium text-right">Actions</th>
-                      </tr>
-                    </thead>
+              <TooltipProvider>
+                <div className="w-full overflow-x-auto -mx-4 sm:mx-0">
+                  <div className="inline-block min-w-full align-middle px-4 sm:px-0">
+                    <table className="w-full table-auto min-w-[900px] sm:min-w-0 table-fixed">
+                      <thead>
+                        <tr className="text-left text-xs sm:text-sm text-muted-foreground border-b">
+                          <th className="pb-3 px-2 sm:px-3 font-medium w-[30%] max-w-[300px]">Campaign</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium hidden sm:table-cell w-[10%]">Channel</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium w-[12%]">Status</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium hidden md:table-cell w-[12%]">Recipients</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium hidden lg:table-cell w-[15%]">Performance</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium hidden xl:table-cell w-[10%]">Created</th>
+                          <th className="pb-3 px-2 sm:px-3 font-medium text-right w-[11%]">Actions</th>
+                        </tr>
+                      </thead>
                     <tbody className="divide-y divide-border">
                       {campaigns.map((campaign: any) => {
                         const ChannelIcon = channelIcons[campaign.channel as keyof typeof channelIcons] || Mail;
@@ -403,82 +543,137 @@ export default function CampaignsPage() {
                             className="table-row-hover cursor-pointer"
                             onClick={() => router.push(`/campaigns/${campaign.id}`)}
                           >
-                            <td className="py-3 px-4">
-                              <div className="font-medium">{campaign.name}</div>
-                              {campaign.subject && (
-                                <div className="text-xs text-muted-foreground mt-1">
-                                  {campaign.subject}
-                                </div>
-                              )}
+                            <td className="py-3 px-2 sm:px-3 w-[30%] max-w-[300px]">
+                              <div className="min-w-0">
+                                <Tooltip delayDuration={200}>
+                                  <TooltipTrigger asChild>
+                                    <div 
+                                      className="font-medium truncate text-sm cursor-pointer hover:text-primary transition-colors block"
+                                    >
+                                      {campaign.name}
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="right" className="max-w-sm">
+                                    <p className="break-words font-medium">{campaign.name}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                                {campaign.subject && (
+                                  <Tooltip delayDuration={200}>
+                                    <TooltipTrigger asChild>
+                                      <div 
+                                        className="text-xs text-muted-foreground mt-1 truncate cursor-pointer hover:text-foreground transition-colors block"
+                                      >
+                                        {campaign.subject}
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="right" className="max-w-sm">
+                                      <p className="break-words text-xs">{campaign.subject}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </div>
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3 px-2 sm:px-3 hidden sm:table-cell">
                               <Badge
                                 variant="outline"
                                 className={channelColors[campaign.channel as keyof typeof channelColors]}
                               >
                                 <ChannelIcon className="w-3 h-3 mr-1" />
-                                {campaign.channel}
+                                <span className="hidden md:inline">{campaign.channel}</span>
                               </Badge>
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3 px-2 sm:px-3">
                               <Badge
                                 variant="outline"
                                 className={statusColors[campaign.status as keyof typeof statusColors]}
                               >
-                                {campaign.status}
+                                <span className="text-xs">{campaign.status}</span>
                               </Badge>
                             </td>
-                            <td className="py-3 px-4">
-                              <div className="flex items-center gap-1 text-sm">
-                                <Users className="w-4 h-4 text-muted-foreground" />
+                            <td className="py-3 px-2 sm:px-3 hidden md:table-cell">
+                              <div className="flex items-center gap-1 text-xs sm:text-sm">
+                                <Users className="w-3 h-3 sm:w-4 sm:h-4 text-muted-foreground" />
                                 {formatNumber(campaign.totalRecipients || 0)}
                               </div>
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3 px-2 sm:px-3 hidden lg:table-cell">
                               {campaign.status === 'SENT' ? (
-                                <div className="text-sm space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <TrendingUp className="w-3 h-3 text-muted-foreground" />
-                                    <span>Open: {formatPercentage(openRate)}</span>
+                                <div className="flex flex-col gap-1.5">
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div className="flex items-center gap-1.5 text-xs">
+                                        <MailOpen className="w-3.5 h-3.5 text-blue-500" />
+                                        <span className="font-medium">{formatPercentage(openRate)}</span>
+                                        <span className="text-muted-foreground">open</span>
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Open Rate: {formatPercentage(openRate)}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <div className="flex items-center gap-1.5 text-xs">
+                                        <MousePointerClick className="w-3.5 h-3.5 text-purple-500" />
+                                        <span className="font-medium">{formatPercentage(clickRate)}</span>
+                                        <span className="text-muted-foreground">click</span>
+                                      </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      <p>Click Rate: {formatPercentage(clickRate)}</p>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </div>
+                              ) : (campaign.status === 'SENDING' || campaign.status === 'PAUSED') && (campaign.sentCount || 0) + (campaign.queuedCount || 0) > 0 ? (
+                                <div className="flex flex-col gap-1.5">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="text-muted-foreground">
+                                      {formatNumber(campaign.sentCount || 0)} / {formatNumber((campaign.sentCount || 0) + (campaign.queuedCount || 0))}
+                                    </span>
+                                    <span className="font-medium text-foreground">
+                                      {Math.min(campaign.progressPercentage || 0, 100)}%
+                                    </span>
                                   </div>
-                                  <div className="flex items-center gap-2">
-                                    <TrendingUp className="w-3 h-3 text-muted-foreground" />
-                                    <span>Click: {formatPercentage(clickRate)}</span>
+                                  <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                                    <div
+                                      className="bg-primary h-full rounded-full transition-all duration-300"
+                                      style={{ width: `${Math.min(campaign.progressPercentage || 0, 100)}%` }}
+                                    />
                                   </div>
                                 </div>
                               ) : (
                                 <span className="text-muted-foreground text-sm">—</span>
                               )}
                             </td>
-                            <td className="py-3 px-4">
-                              <div className="text-sm text-muted-foreground">
+                            <td className="py-3 px-2 sm:px-3 hidden xl:table-cell">
+                              <div className="text-xs sm:text-sm text-muted-foreground">
                                 {formatDate(campaign.createdAt)}
                               </div>
                             </td>
-                            <td className="py-3 px-4">
+                            <td className="py-3 px-2 sm:px-3">
                               <div
-                                className="flex items-center justify-end gap-2"
+                                className="flex items-center justify-end gap-1 sm:gap-2"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-8 w-8"
+                                  className="h-7 w-7 sm:h-8 sm:w-8"
                                   onClick={() => router.push(`/campaigns/${campaign.id}`)}
                                   title="View Details"
                                 >
-                                  <Eye className="w-4 h-4" />
+                                  <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                 </Button>
                                 
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-8 w-8"
+                                  className="h-7 w-7 sm:h-8 sm:w-8 hidden sm:flex"
                                   onClick={() => handleDuplicate(campaign.id)}
                                   disabled={duplicateMutation.isPending}
                                   title="Duplicate Campaign"
                                 >
-                                  <Copy className="w-4 h-4" />
+                                  <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                 </Button>
 
                                 {campaign.status === 'DRAFT' && (
@@ -492,6 +687,56 @@ export default function CampaignsPage() {
                                   >
                                     <Send className="w-4 h-4" />
                                   </Button>
+                                )}
+
+                                {(campaign.status === 'SENDING' || campaign.status === 'SCHEDULED') && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-orange-500 hover:text-orange-600"
+                                      onClick={() => handlePause(campaign.id, campaign.name)}
+                                      disabled={pauseMutation.isPending}
+                                      title="Pause Campaign"
+                                    >
+                                      <Pause className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:text-destructive"
+                                      onClick={() => handleCancel(campaign.id, campaign.name)}
+                                      disabled={cancelMutation.isPending}
+                                      title="Cancel Campaign"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </>
+                                )}
+
+                                {campaign.status === 'PAUSED' && (
+                                  <>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-emerald-500 hover:text-emerald-600"
+                                      onClick={() => handleResume(campaign.id, campaign.name)}
+                                      disabled={resumeMutation.isPending}
+                                      title="Resume Campaign"
+                                    >
+                                      <Play className="w-4 h-4" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:text-destructive"
+                                      onClick={() => handleCancel(campaign.id, campaign.name)}
+                                      disabled={cancelMutation.isPending}
+                                      title="Cancel Campaign"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </Button>
+                                  </>
                                 )}
 
                                 {campaign.status === 'SENT' && (
@@ -576,6 +821,7 @@ export default function CampaignsPage() {
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
 
                 {/* Pagination */}
@@ -609,12 +855,27 @@ export default function CampaignsPage() {
                     </div>
                   </div>
                 )}
-              </>
+              </TooltipProvider>
             )}
           </CardContent>
         </Card>
       </div>
     </>
+  );
+}
+
+export default function CampaignsPage() {
+  return (
+    <Suspense fallback={
+      <div className="p-6">
+        <div className="text-center py-12">
+          <div className="w-8 h-8 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin mb-4" />
+          <p className="text-muted-foreground">Loading campaigns...</p>
+        </div>
+      </div>
+    }>
+      <CampaignsPageContent />
+    </Suspense>
   );
 }
 
