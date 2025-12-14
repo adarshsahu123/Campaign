@@ -27,7 +27,7 @@ export function useAuth() {
   const { toast } = useToast();
 
   const loginMutation = useMutation({
-    mutationFn: async (data: LoginDto) => {
+    mutationFn: async ({ data, inviteToken }: { data: LoginDto; inviteToken?: string }) => {
       return api.post<{
         user: any;
         tenant: any;
@@ -35,7 +35,7 @@ export function useAuth() {
         tokens: { accessToken: string; refreshToken: string };
       }>('/auth/login', data);
     },
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       setAuth({
         user: data.user,
         tenant: data.tenant,
@@ -46,7 +46,14 @@ export function useAuth() {
         title: 'Welcome back!',
         description: `Logged in as ${data.user.email}`,
       });
-      router.push('/dashboard');
+      
+      // Check if there's an invite token
+      if (variables.inviteToken) {
+        // Redirect to accept invitation page
+        router.push(`/accept-invitation?invite=${encodeURIComponent(variables.inviteToken)}`);
+      } else {
+        router.push('/dashboard');
+      }
     },
     onError: (error: any) => {
       // Handle enhanced error responses from backend
@@ -91,13 +98,17 @@ export function useAuth() {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async (data: RegisterDto) => {
+    mutationFn: async ({ data, inviteToken }: { data: RegisterDto; inviteToken?: string }) => {
+      const url = inviteToken 
+        ? `/auth/register?invite=${encodeURIComponent(inviteToken)}`
+        : '/auth/register';
       return api.post<{
         user: any;
         tenant: any;
         workspace: any;
         tokens: { accessToken: string; refreshToken: string };
-      }>('/auth/register', data);
+        isInvited?: boolean;
+      }>(url, data);
     },
     onSuccess: (data) => {
       // Store full registration data temporarily for auto-login after email verification
@@ -121,9 +132,34 @@ export function useAuth() {
       router.push(`/check-email?email=${encodeURIComponent(data.user.email)}`);
     },
     onError: (error: any) => {
+      const errorData = error.response?.data || error;
+      
+      // If user exists and has invite token, redirect to login immediately
+      if (errorData?.action === 'LOGIN' && errorData?.inviteToken) {
+        toast({
+          title: 'Account already exists',
+          description: errorData.hint || 'Please log in to accept the invitation',
+          variant: 'default',
+        });
+        // Redirect to login with invite token immediately
+        router.replace(`/login?invite=${encodeURIComponent(errorData.inviteToken)}`);
+        return;
+      }
+      
+      // Handle other conflict errors (email/phone already exists)
+      if (error.response?.status === 409) {
+        const message = errorData?.message || 'An account with this email or phone already exists';
+        toast({
+          title: 'Registration failed',
+          description: message,
+          variant: 'destructive',
+        });
+        return;
+      }
+      
       toast({
         title: 'Registration failed',
-        description: error.message || 'Could not create account',
+        description: errorData?.message || error.message || 'Could not create account',
         variant: 'destructive',
       });
     },
@@ -140,8 +176,51 @@ export function useAuth() {
   };
 
   return {
-    login: loginMutation.mutate,
-    register: registerMutation.mutate,
+    login: (data: LoginDto, inviteToken?: string) => {
+      loginMutation.mutate({ data, inviteToken });
+    },
+    register: (data: RegisterDto, inviteToken?: string) => {
+      registerMutation.mutate(
+        { data, inviteToken },
+        {
+          onSuccess: (result) => {
+            // Handle success with inviteToken context
+            if (result.isInvited) {
+              toast({
+                title: 'Welcome to the team!',
+                description: 'Your account has been created and you\'ve been added to the workspace.',
+              });
+              // Auto-login for invited users
+              setAuth({
+                user: result.user,
+                tenant: result.tenant,
+                workspace: result.workspace,
+                tokens: result.tokens,
+              });
+              router.push('/dashboard');
+            } else {
+              // Original flow for regular registration
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('accessToken', result.tokens.accessToken);
+                localStorage.setItem('refreshToken', result.tokens.refreshToken);
+                localStorage.setItem('pendingAuth', JSON.stringify({
+                  user: result.user,
+                  tenant: result.tenant,
+                  workspace: result.workspace,
+                }));
+              }
+              
+              toast({
+                title: 'Account created!',
+                description: 'Please check your email to verify your account.',
+              });
+              
+              router.push(`/check-email?email=${encodeURIComponent(result.user.email)}`);
+            }
+          },
+        }
+      );
+    },
     logout,
     isLoading: loginMutation.isPending || registerMutation.isPending,
   };

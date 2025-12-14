@@ -14,7 +14,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this.prisma = new PrismaClient({
       log:
         process.env.NODE_ENV === 'development'
-          ? ['query', 'error', 'warn']
+          ? ['error']//['query', 'error', 'warn']
           : ['error'],
     });
   }
@@ -142,6 +142,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return this.prisma.rateLimitConfig;
   }
 
+  get workspaceInvitation(): any {
+    return this.prisma.workspaceInvitation;
+  }
+
+  get workspaceMember(): any {
+    return this.prisma.workspaceMember;
+  }
+
+  get attachment(): any {
+    return this.prisma.attachment;
+  }
+
   // Expose Prisma utility methods
   async $queryRaw(query: TemplateStringsArray, ...values: any[]): Promise<any> {
     return (this.prisma as any).$queryRaw(query, ...values);
@@ -151,8 +163,14 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     return (this.prisma as any).$executeRaw(query, ...values);
   }
 
-  async $transaction(queries: any[]): Promise<any> {
-    return this.prisma.$transaction(queries);
+  // Transaction with callback (interactive transaction)
+  async $transaction<T>(fn: (tx: PrismaClient) => Promise<T>): Promise<T>;
+  // Transaction with array of queries
+  async $transaction<T extends readonly unknown[]>(queries: [...T]): Promise<T>;
+  async $transaction<T>(
+    queriesOrFn: readonly unknown[] | ((tx: PrismaClient) => Promise<T>),
+  ): Promise<T> {
+    return this.prisma.$transaction(queriesOrFn as any) as Promise<T>;
   }
 
   // Helper to check if ID is valid CUID

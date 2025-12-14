@@ -91,6 +91,8 @@ export class SendGridProvider implements IEmailProvider {
         ...(textBody && { text: textBody }),
         // Add Reply-To header for inbound email handling
         ...(this.replyToEmail && { replyTo: this.replyToEmail }),
+        // Attachments (if provided)
+        ...(options.attachments && { attachments: options.attachments }),
         trackingSettings: {
           clickTracking: {
             enable: true,

@@ -10,6 +10,13 @@ export interface SendMessageOptions {
   content: string | Record<string, any>;
   metadata?: Record<string, any>;
   variables?: Record<string, string>;
+  attachments?: Array<{
+    content: string; // Base64 encoded
+    filename: string;
+    type?: string;
+    disposition?: string;
+    contentId?: string;
+  }>;
 }
 
 export interface SendMessageResult {

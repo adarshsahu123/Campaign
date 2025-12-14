@@ -1,6 +1,6 @@
 # VIZIQO – Project Status & Progress Tracker
 
-_Last updated: December 13, 2025_
+_Last updated: December 14, 2025 (Multi-Workspace & Invitation System Complete)_
 
 This document tracks the development progress of the VIZIQO platform across all modules and features.
 
@@ -13,7 +13,7 @@ This document tracks the development progress of the VIZIQO platform across all 
 | Foundation | Project Setup | 100% | ✅ Complete |
 | Foundation | Configuration System | 100% | ✅ Complete |
 | Foundation | Database Schema | 100% | ✅ Complete |
-| Phase 1 | Authentication | 80% | 🟡 In Progress |
+| Phase 1 | Authentication | 95% | ✅ Near Complete |
 | Phase 2 | Contacts | 100% | ✅ Complete |
 | Phase 2.5 | Unsubscribe System | 100% | ✅ Complete 🆕 |
 | Phase 3 | Campaigns | 100% | ✅ Complete 🎉 |
@@ -23,9 +23,9 @@ This document tracks the development progress of the VIZIQO platform across all 
 | Phase 7 | Forms | 0% | ⏳ Pending |
 | Phase 8 | Billing | 0% | ⏳ Pending |
 | Phase 9 | Analytics | 0% | ⏳ Pending |
-| Phase 10 | Settings | 10% | 🟡 In Progress |
+| Phase 10 | Settings | 60% | 🟡 In Progress |
 
-**Overall Completion: ~78%** (up from 73% - Inbox & Conversations in progress!)
+**Overall Completion: ~82%** (up from 80% - Team Management complete, Multi-workspace system implemented!)
 
 ---
 
@@ -125,6 +125,8 @@ This document tracks the development progress of the VIZIQO platform across all 
 - [x] Templates page (`/templates`) ✅
 - [x] Settings page (`/settings`) ✅
 - [x] Settings/domains page (`/settings/domains`) ✅
+- [x] Settings/team page (`/settings/team`) ✅
+- [x] Accept invitation page (`/accept-invitation`) ✅
 - [x] Unsubscribe page (`/unsubscribe` - public) ✅
 
 ### Backend App (NestJS) ✅
@@ -165,25 +167,33 @@ This document tracks the development progress of the VIZIQO platform across all 
 
 ---
 
-## 🔴 Phase 1: Authentication (In Progress - 80% Complete)
+## ✅ Phase 1: Authentication (Near Complete - 95% Complete)
 
 ### Frontend Auth Pages
 - [x] Login page ✅
 - [x] Register page ✅
-- [ ] Forgot password page
-- [ ] Reset password page
-- [ ] Email verification page
+- [x] Forgot password page ✅
+- [x] Reset password page ✅
+- [x] Email verification page ✅
+- [x] WhatsApp OTP login page ✅
+- [x] Check email page (after registration) ✅
 - [x] Auth layout with branding ✅
 
 ### Frontend Auth Features
 - [x] Auth context/store (Zustand) ✅
 - [x] Protected route wrapper ✅
 - [x] Token management ✅
-- [ ] Auto-refresh tokens
+- [x] Auto-refresh tokens ✅
 - [x] Redirect logic ✅
 - [x] API client setup ✅
 - [x] Form validation (Zod) ✅
 - [x] Toast notifications ✅
+- [x] Mobile number mandatory in registration ✅
+- [x] OTP input component (6-digit boxes) ✅
+- [x] Auto-login after email verification ✅
+- [x] Session state management fixes ✅
+- [x] Change password form (Settings → Security) ✅
+- [x] Responsive design for all auth pages ✅
 
 ### Backend Auth Features
 - [x] Register with tenant creation (`POST /auth/register`) ✅
@@ -194,16 +204,20 @@ This document tracks the development progress of the VIZIQO platform across all 
 - [x] Account lockout on failed attempts ✅
 - [x] Rate limiting (register: 3/min, login: 5/min, refresh: 10/min) ✅
 - [x] TypeScript type fixes ✅
-- [ ] Forgot password endpoint
-- [ ] Reset password endpoint
-- [ ] Email verification endpoint
-- [ ] Change password endpoint
+- [x] Forgot password endpoint (`POST /auth/forgot-password`) ✅
+- [x] Reset password endpoint (`POST /auth/reset-password`) ✅
+- [x] Email verification endpoint (`POST /auth/verify-email`) ✅
+- [x] Resend verification email (`POST /auth/resend-verification`) ✅
+- [x] Change password endpoint (`POST /auth/change-password`) ✅
+- [x] WhatsApp OTP send (`POST /auth/whatsapp/send-otp`) ✅
+- [x] WhatsApp OTP verify (`POST /auth/whatsapp/verify-otp`) ✅
+- [x] Phone number normalization and lookup ✅
 - [ ] 2FA setup endpoints
 
 ### Email Templates
-- [ ] Welcome email
-- [ ] Email verification
-- [ ] Password reset
+- [x] Welcome email ✅
+- [x] Email verification ✅
+- [x] Password reset ✅
 - [ ] Login alert
 
 ---
@@ -774,10 +788,21 @@ This document tracks the development progress of the VIZIQO platform across all 
   - [ ] Modify providers to use workspace config
   - [ ] Fallback to .env if no workspace config
 
-### Team Management
-- [ ] Invite team members
-- [ ] Role management
-- [ ] Remove members
+### Team Management ✅ **COMPLETE!**
+- [x] Invite team members (by email) ✅
+- [x] Role management (OWNER, ADMIN, MEMBER) ✅
+- [x] Remove members ✅
+- [x] Workspace member invitation system ✅
+- [x] Invitation acceptance flow (for new and existing users) ✅
+- [x] Multi-workspace membership (primary + guest workspaces) ✅
+- [x] Cross-tenant invitations ✅
+- [x] Workspace switching UI (header dropdown) ✅
+- [x] Create new workspace (for invited users) ✅
+- [x] Team page with primary/guest member sections ✅
+- [x] Resend invitation functionality ✅
+- [x] Invitation validation endpoint (public) ✅
+- [x] Accept invitation page (`/accept-invitation`) ✅
+- [x] Pending invitations filtering ✅
 - [ ] Activity log
 
 ### API & Integrations
@@ -832,6 +857,55 @@ This document tracks the development progress of the VIZIQO platform across all 
 
 ### Recent Updates
 
+**Multi-Workspace & Invitation System (December 14, 2025):**
+- ✅ **Complete Multi-Workspace Membership**:
+  - WorkspaceMember table for many-to-many user-workspace relationships
+  - Primary workspace (where user registered) vs guest workspaces (invited)
+  - Cross-tenant invitations (users can join workspaces in different tenants)
+  - Workspace switching UI in header dropdown
+  - Create new workspace feature (for invited users to create their own)
+  - Team page displays primary and guest members separately
+  - Guest members marked with "(External)" badge for cross-tenant members
+- ✅ **Invitation System Complete**:
+  - Invite team members by email with role assignment
+  - Invitation validation endpoint (checks if user exists, validates token)
+  - Accept invitation page (`/accept-invitation`) for logged-in users
+  - Automatic redirect from register/login pages to accept-invitation if authenticated
+  - Resend invitation functionality with token renewal
+  - Pending invitations filtering (only shows non-accepted)
+  - Invitation email with correct URL (accept-invitation for existing users, register for new)
+  - Cross-tenant user detection (checks across all tenants, not just same tenant)
+- ✅ **Workspace Management**:
+  - Workspace switcher in header (shows primary + guest workspaces)
+  - Workspace switching API endpoint
+  - Create new workspace API endpoint
+  - Proper workspace context switching (updates user's active workspace)
+  - Guest membership preservation when creating new workspace
+- 🐛 **Fixes Applied**:
+  - Fixed invitation email URL (now sends accept-invitation link for existing users)
+  - Fixed pending invitations display (filters out accepted invitations)
+  - Fixed workspace display after switching (correctly identifies primary workspace)
+  - Fixed cross-tenant invitation detection
+  - Enhanced logging for invitation acceptance debugging
+
+**Authentication Flow Completion (December 13, 2025):**
+- ✅ **Complete Authentication Features**:
+  - Forgot password page and endpoint
+  - Reset password page and endpoint
+  - Change password endpoint and UI (Settings → Security)
+  - Welcome email after registration
+  - Email verification flow with auto-login
+  - WhatsApp OTP login (send OTP, verify OTP)
+  - Mobile number mandatory in registration
+  - OTP input component with 6-digit boxes
+  - Auto-refresh token mechanism
+  - Session state management and corrupted state cleanup
+  - Responsive design for all auth pages
+  - Auth state hydration fixes
+- 🟡 **Remaining**:
+  - 2FA setup endpoints and UI
+  - Login alert email
+
 **Backend Audit & Status File Update (December 2025):**
 - ✅ **Comprehensive Backend Audit Completed**:
   - Audited all backend modules and controllers
@@ -874,6 +948,37 @@ This document tracks the development progress of the VIZIQO platform across all 
   - Double opt-in for email
   - Consent management UI
   - SMS conversation support (backend ready, UI pending)
+
+**Multi-Workspace & Invitation System (December 14, 2025):**
+- ✅ **Complete Multi-Workspace Membership**:
+  - WorkspaceMember table for many-to-many user-workspace relationships
+  - Primary workspace (where user registered) vs guest workspaces (invited)
+  - Cross-tenant invitations (users can join workspaces in different tenants)
+  - Workspace switching UI in header dropdown
+  - Create new workspace feature (for invited users to create their own)
+  - Team page displays primary and guest members separately
+  - Guest members marked with "(External)" badge for cross-tenant members
+- ✅ **Invitation System Complete**:
+  - Invite team members by email with role assignment
+  - Invitation validation endpoint (checks if user exists, validates token)
+  - Accept invitation page (`/accept-invitation`) for logged-in users
+  - Automatic redirect from register/login pages to accept-invitation if authenticated
+  - Resend invitation functionality with token renewal
+  - Pending invitations filtering (only shows non-accepted)
+  - Invitation email with correct URL (accept-invitation for existing users, register for new)
+  - Cross-tenant user detection (checks across all tenants, not just same tenant)
+- ✅ **Workspace Management**:
+  - Workspace switcher in header (shows primary + guest workspaces)
+  - Workspace switching API endpoint
+  - Create new workspace API endpoint
+  - Proper workspace context switching (updates user's active workspace)
+  - Guest membership preservation when creating new workspace
+- 🐛 **Fixes Applied**:
+  - Fixed invitation email URL (now sends accept-invitation link for existing users)
+  - Fixed pending invitations display (filters out accepted invitations)
+  - Fixed workspace display after switching (correctly identifies primary workspace)
+  - Fixed cross-tenant invitation detection
+  - Enhanced logging for invitation acceptance debugging
 
 **Latest Achievements:**
 - ✅ **TypeScript Type System Complete**:
@@ -1086,10 +1191,9 @@ This document tracks the development progress of the VIZIQO platform across all 
   - Saves email blocks and subject to backend
   - Integrated into campaign creation wizard
 
-**Phase 0 Status:** ✅ **~90% COMPLETE!** 
+**Phase 0 Status:** ✅ **~95% COMPLETE!** 
 
 **Remaining:**
-- [ ] Save custom templates UI (backend ready)
 - [ ] Verification troubleshooting guide (documentation)
 - [ ] Global suppression list (optional)
 

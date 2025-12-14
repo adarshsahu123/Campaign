@@ -1,16 +1,20 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Mail, Lock, User, Building, Phone, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Mail, Lock, User, Building, Phone, Eye, EyeOff, ArrowRight, Users, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth-store';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { api } from '@/lib/api-client';
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -32,39 +36,123 @@ const registerSchema = z.object({
 
 type RegisterForm = z.infer<typeof registerSchema>;
 
-export default function RegisterPage() {
+function RegisterPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated, hasHydrated } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const { register: registerUser, isLoading } = useAuth();
-
-  // Redirect if already authenticated
-  useEffect(() => {
-    if (hasHydrated && isAuthenticated) {
-      router.replace('/dashboard');
-    }
-  }, [isAuthenticated, hasHydrated, router]);
+  
+  // Get invite token from URL (support both 'inviteToken' and 'invite' for compatibility)
+  const inviteToken = searchParams.get('invite') || searchParams.get('inviteToken');
+  const isInvited = !!inviteToken;
 
   const {
     register,
     handleSubmit,
     formState: { errors },
+    setValue,
   } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
   });
 
+  // Validate invitation token and check if user exists
+  const { data: invitationData, isLoading: isValidatingInvitation } = useQuery({
+    queryKey: ['validate-invitation', inviteToken],
+    queryFn: async () => {
+      if (!inviteToken) return null;
+      const response = await api.get<{
+        valid: boolean;
+        email: string;
+        workspace: { id: string; name: string };
+        userExists: boolean;
+        role: string;
+      }>(`/workspaces/invitations/validate?token=${encodeURIComponent(inviteToken)}`);
+      return response;
+    },
+    enabled: !!inviteToken && hasHydrated && !isAuthenticated,
+    retry: false,
+  });
+
+  // Redirect if user already exists
+  useEffect(() => {
+    if (invitationData?.userExists && inviteToken) {
+      router.replace(`/login?invite=${encodeURIComponent(inviteToken)}`);
+    }
+  }, [invitationData, inviteToken, router]);
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (hasHydrated && isAuthenticated) {
+      // If there's an invite token, redirect to accept-invitation page
+      if (inviteToken) {
+        router.replace(`/accept-invitation?invite=${encodeURIComponent(inviteToken)}`);
+      } else {
+        router.replace('/dashboard');
+      }
+    }
+  }, [isAuthenticated, hasHydrated, inviteToken, router]);
+
+  // Pre-fill email if invitation data is available
+  useEffect(() => {
+    if (invitationData?.email) {
+      setValue('email', invitationData.email);
+    }
+  }, [invitationData, setValue]);
+
   const onSubmit = (data: RegisterForm) => {
-    registerUser(data);
+    // Pass inviteToken to the register function
+    registerUser(data, inviteToken || undefined);
   };
+
+  // Show loading while validating invitation
+  if (isInvited && isValidatingInvitation) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+          <p className="text-sm text-muted-foreground">Validating invitation...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Don't show form if user exists (will redirect)
+  if (isInvited && invitationData?.userExists) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
+          <p className="text-sm text-muted-foreground">Redirecting to login...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      {isInvited && (
+        <Card className="border-primary/50 bg-primary/5">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary" />
+              <CardTitle className="text-lg">You've been invited!</CardTitle>
+            </div>
+            <CardDescription>
+              Complete your registration to join the workspace
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+      
       <div>
         <h1 className="text-2xl sm:text-3xl font-heading font-bold mb-2">
-          Create your account
+          {isInvited ? 'Accept invitation' : 'Create your account'}
         </h1>
         <p className="text-sm sm:text-base text-muted-foreground">
-          Start your 14-day free trial. No credit card required.
+          {isInvited 
+            ? 'Complete your registration to join the team workspace.'
+            : 'Start your 14-day free trial. No credit card required.'}
         </p>
       </div>
 
@@ -108,7 +196,14 @@ export default function RegisterPage() {
             icon={<Mail className="w-4 h-4" />}
             {...register('email')}
             error={errors.email?.message}
+            disabled={!!invitationData?.email}
+            className={invitationData?.email ? 'bg-muted' : ''}
           />
+          {invitationData?.email && (
+            <p className="text-xs text-muted-foreground mt-1">
+              Email is pre-filled from your invitation
+            </p>
+          )}
         </div>
 
         <div>
@@ -196,10 +291,10 @@ export default function RegisterPage() {
           disabled={isLoading}
         >
           {isLoading ? (
-            'Creating account...'
+            isInvited ? 'Accepting invitation...' : 'Creating account...'
           ) : (
             <>
-              Start free trial
+              {isInvited ? 'Accept invitation' : 'Start free trial'}
               <ArrowRight className="w-4 h-4" />
             </>
           )}
@@ -213,6 +308,14 @@ export default function RegisterPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <RegisterPageContent />
+    </Suspense>
   );
 }
 

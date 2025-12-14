@@ -17,6 +17,7 @@ import {
   Archive,
   Trash2,
   MessageSquare,
+  PhoneCall,
 } from 'lucide-react';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,12 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWebSocket } from '@/hooks/use-websocket';
 import { formatTime } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { X, User, Building, MapPin, Tag, CheckCircle2, XCircle, AlertCircle, Image as ImageIcon, FileText, Video, Download } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { EmailComposer } from '@/components/inbox/email-composer';
+import type { Contact } from '@/types/api';
 
 interface Conversation {
   id: string;
@@ -42,6 +49,7 @@ interface Conversation {
   };
   channel: string;
   status: string;
+  assignedTo?: string | null;
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   unreadCount: number;
@@ -75,6 +83,7 @@ interface Conversation {
     direction: string;
     content: string;
     createdAt: string;
+    mediaUrl?: string | null;
   }>;
 }
 
@@ -91,7 +100,7 @@ interface ConversationsResponse {
 function InboxPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { workspace } = useAuthStore();
+  const { workspace, user } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isConnected } = useWebSocket();
@@ -100,20 +109,33 @@ function InboxPageContent() {
     searchParams.get('id') || null
   );
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [replyText, setReplyText] = useState('');
   const [selectedChannel, setSelectedChannel] = useState<'WHATSAPP' | 'SMS' | 'EMAIL'>('WHATSAPP');
+  const [selectedMedia, setSelectedMedia] = useState<string | null>(null);
+  const [showContactSidebar, setShowContactSidebar] = useState(true);
+  const [replyChannel, setReplyChannel] = useState<'WHATSAPP' | 'SMS' | 'EMAIL' | null>(null); // Channel for reply input
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Fetch conversations
   const { data: conversationsData, isLoading } = useQuery<ConversationsResponse>({
-    queryKey: ['conversations', workspace?.id, page, search, selectedChannel],
+    queryKey: ['conversations', workspace?.id, page, debouncedSearch, selectedChannel],
     queryFn: async () => {
       const params = new URLSearchParams({
         workspaceId: workspace?.id || '',
         page: page.toString(),
         limit: '25',
         channel: selectedChannel,
-        ...(search && { search }),
+        ...(debouncedSearch && { search: debouncedSearch }),
       });
       return api.get<ConversationsResponse>(`/conversations?${params}`);
     },
@@ -123,12 +145,12 @@ function InboxPageContent() {
   });
 
   // Fetch selected conversation details
-  const { data: conversationDetails, isLoading: isLoadingConversation, error: conversationError } = useQuery({
+  const { data: conversationDetails, isLoading: isLoadingConversation, error: conversationError } = useQuery<Conversation | null>({
     queryKey: ['conversation', selectedConversationId, workspace?.id],
     queryFn: async () => {
       if (!selectedConversationId || !workspace?.id) return null;
       console.log('Fetching conversation:', selectedConversationId);
-      const response = await api.get(`/conversations/${selectedConversationId}?workspaceId=${workspace?.id}`);
+      const response = await api.get<Conversation>(`/conversations/${selectedConversationId}?workspaceId=${workspace?.id}`);
       console.log('Conversation API response:', response);
       return response;
     },
@@ -147,18 +169,19 @@ function InboxPageContent() {
     console.log('Workspace ID:', workspace?.id);
   }, [selectedConversationId, conversationDetails, isLoadingConversation, conversationError, workspace?.id]);
 
-  // Send reply mutation
+  // Send reply mutation (via conversation's channel)
   const replyMutation = useMutation({
-    mutationFn: async (content: string) => {
+    mutationFn: async ({ content, attachmentIds }: { content: string; attachmentIds?: string[] }) => {
       return api.post(
         `/conversations/${selectedConversationId}/reply?workspaceId=${workspace?.id}`,
-        { content }
+        { content, attachmentIds }
       );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
       queryClient.invalidateQueries({ queryKey: ['conversation', selectedConversationId] });
       setReplyText('');
+      setReplyChannel(null);
       toast({
         title: 'Message sent',
         description: 'Your reply has been sent successfully',
@@ -173,18 +196,115 @@ function InboxPageContent() {
     },
   });
 
-  const handleReply = () => {
-    if (!replyText.trim() || !selectedConversationId) return;
-    replyMutation.mutate(replyText);
+  // Send message via any channel mutation
+  const sendMessageViaChannelMutation = useMutation({
+    mutationFn: async ({ channel, content }: { channel: 'WHATSAPP' | 'SMS' | 'EMAIL'; content: string }) => {
+      return api.post(
+        `/conversations/${selectedConversationId}/send-message?workspaceId=${workspace?.id}`,
+        { channel, content }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['conversation', selectedConversationId] });
+      setReplyText('');
+      setReplyChannel(null);
+      toast({
+        title: 'Message sent',
+        description: 'Your message has been sent successfully',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to send',
+        description: error.message || 'Could not send message',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleReply = async (content: string, attachmentIds: string[] = []) => {
+    if (!content.trim() && attachmentIds.length === 0 || !selectedConversationId) return;
+    
+    // If replyChannel is set, use sendMessageViaChannel, otherwise use normal reply
+    if (replyChannel && replyChannel !== selectedConversation?.channel) {
+      sendMessageViaChannelMutation.mutate({ channel: replyChannel, content });
+    } else {
+      replyMutation.mutate({ content, attachmentIds });
+    }
   };
+
+  const handleQuickAction = (channel: 'WHATSAPP' | 'SMS' | 'EMAIL') => {
+    setReplyChannel(channel);
+    // Focus on reply input (will be handled by UI)
+  };
+
+  // Assign conversation mutation
+  // Fetch workspace members for assignment dropdown
+  const { data: workspaceMembers } = useQuery<Array<{ id: string; userId: string; email: string; firstName?: string; lastName?: string; avatar?: string }>>({
+    queryKey: ['workspace-members', workspace?.id],
+    queryFn: async () => {
+      if (!workspace?.id) return [];
+      const response = await api.get(`/workspaces/${workspace.id}/members`);
+      // API might return array directly or wrapped in data
+      if (Array.isArray(response)) return response;
+      if (response && typeof response === 'object' && 'data' in response) {
+        return (response as { data: Array<{ id: string; userId: string; email: string; firstName?: string; lastName?: string; avatar?: string }> }).data || [];
+      }
+      return [];
+    },
+    enabled: !!workspace?.id,
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: async (assignedTo: string | null) => {
+      // Convert "me" to actual user ID, "unassigned" to null
+      const userId = assignedTo === 'unassigned' ? null : (assignedTo === 'me' ? user?.id || null : assignedTo);
+      return api.put(
+        `/conversations/${selectedConversationId}/assign?workspaceId=${workspace?.id}`,
+        { assignedTo: userId }
+      );
+    },
+    onSuccess: (_, assignedTo) => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      queryClient.invalidateQueries({ queryKey: ['conversation', selectedConversationId] });
+      toast({
+        title: 'Conversation assigned',
+        description: assignedTo === 'unassigned' ? 'Conversation unassigned' : 'Conversation assigned successfully',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to assign',
+        description: error.message || 'Could not assign conversation',
+        variant: 'destructive',
+      });
+    },
+  });
 
   const conversations = conversationsData?.data || [];
   // API returns the conversation object directly, not wrapped in data
   const selectedConversation = conversationDetails || null;
 
+  // Fetch contact details for selected conversation
+  const contactId = selectedConversation?.contact?.id;
+  const { data: contactDetails } = useQuery<Contact | null>({
+    queryKey: ['contact', contactId, workspace?.id],
+    queryFn: async () => {
+      if (!contactId || !workspace?.id) return null;
+      const response = await api.get<Contact | { data: Contact }>(`/contacts/${contactId}?workspaceId=${workspace.id}`);
+      // Handle both direct Contact and wrapped { data: Contact } responses
+      if (response && typeof response === 'object' && 'data' in response) {
+        return (response as { data: Contact }).data || null;
+      }
+      return (response as Contact) || null;
+    },
+    enabled: !!contactId && !!workspace?.id,
+  });
+
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header title="Inbox" />
       <div className="container mx-auto px-4 py-8">
         <Tabs value={selectedChannel} onValueChange={(value) => setSelectedChannel(value as 'WHATSAPP' | 'SMS' | 'EMAIL')} className="w-full">
           <TabsList className="grid w-full max-w-md grid-cols-3 mb-6">
@@ -203,9 +323,9 @@ function InboxPageContent() {
           </TabsList>
 
           <TabsContent value={selectedChannel} className="mt-0">
-            <div className="grid grid-cols-12 gap-6 h-[calc(100vh-200px)]">
+            <div className={`grid gap-6 h-[calc(100vh-200px)] ${showContactSidebar ? 'grid-cols-12' : 'grid-cols-12'}`}>
               {/* Conversations List */}
-          <Card className="col-span-4 flex flex-col overflow-hidden">
+          <Card className={`${showContactSidebar ? 'col-span-3' : 'col-span-4'} flex flex-col overflow-hidden`}>
             <CardHeader className="flex-shrink-0 border-b">
               <div className="flex items-center gap-2">
                 <Input
@@ -271,11 +391,18 @@ function InboxPageContent() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between mb-0.5">
-                            <h3 className="font-semibold text-base truncate">
-                              {conversation.contact.firstName || conversation.contact.lastName
-                                ? `${conversation.contact.firstName || ''} ${conversation.contact.lastName || ''}`.trim()
-                                : conversation.contact.phone || conversation.contact.email || 'Unknown'}
-                            </h3>
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <h3 className="font-semibold text-base truncate">
+                                {conversation.contact.firstName || conversation.contact.lastName
+                                  ? `${conversation.contact.firstName || ''} ${conversation.contact.lastName || ''}`.trim()
+                                  : conversation.contact.phone || conversation.contact.email || 'Unknown'}
+                              </h3>
+                              {conversation.assignedTo && (
+                                <Badge variant="outline" className="text-xs px-1.5 py-0 flex-shrink-0">
+                                  {conversation.assignedTo === user?.id ? 'Assigned to me' : 'Assigned'}
+                                </Badge>
+                              )}
+                            </div>
                             <div className="flex items-center gap-2 ml-2 flex-shrink-0">
                               {conversation.lastMessageAt && (
                                 <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -302,18 +429,29 @@ function InboxPageContent() {
           </Card>
 
           {/* Conversation View */}
-          <Card className="col-span-8 flex flex-col overflow-hidden">
+          <Card className={`${showContactSidebar ? 'col-span-5' : 'col-span-8'} flex flex-col overflow-hidden`}>
             {selectedConversation ? (
               <>
                 <CardHeader className="flex-shrink-0 border-b">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle>
-                        {selectedConversation.contact.firstName || selectedConversation.contact.lastName
-                          ? `${selectedConversation.contact.firstName || ''} ${selectedConversation.contact.lastName || ''}`.trim()
-                          : selectedConversation.contact.phone || selectedConversation.contact.email || 'Unknown'}
-                      </CardTitle>
-                      <p className="text-sm text-muted-foreground mt-1">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <CardTitle>
+                          {selectedConversation.contact.firstName || selectedConversation.contact.lastName
+                            ? `${selectedConversation.contact.firstName || ''} ${selectedConversation.contact.lastName || ''}`.trim()
+                            : selectedConversation.contact.phone || selectedConversation.contact.email || 'Unknown'}
+                        </CardTitle>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => setShowContactSidebar(!showContactSidebar)}
+                          title={showContactSidebar ? 'Hide contact info' : 'Show contact info'}
+                        >
+                          <User className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1 flex items-center gap-4">
                         {selectedConversation.contact.phone && (
                           <span 
                             className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors"
@@ -339,7 +477,116 @@ function InboxPageContent() {
                             {selectedConversation.contact.phone}
                           </span>
                         )}
+                        {selectedConversation.contact.email && (
+                          <span 
+                            className="flex items-center gap-1 cursor-pointer hover:text-primary transition-colors"
+                            onClick={async (e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              try {
+                                await navigator.clipboard.writeText(selectedConversation.contact.email || '');
+                                toast({
+                                  title: 'Email copied',
+                                  description: `${selectedConversation.contact.email} copied to clipboard`,
+                                });
+                              } catch (error) {
+                                toast({
+                                  title: 'Failed to copy',
+                                  description: 'Could not copy email to clipboard',
+                                  variant: 'destructive',
+                                });
+                              }
+                            }}
+                          >
+                            <Mail className="w-3 h-3" />
+                            {selectedConversation.contact.email}
+                          </span>
+                        )}
                       </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {/* Quick Action Buttons */}
+                      <div className="flex items-center gap-1 border-r pr-2 mr-2">
+                        {selectedConversation.contact.phone && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                window.location.href = `tel:${selectedConversation.contact.phone}`;
+                              }}
+                              title="Call"
+                            >
+                              <PhoneCall className="w-4 h-4 text-green-600" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => handleQuickAction('WHATSAPP')}
+                              title="Send WhatsApp"
+                              disabled={!selectedConversation.contact.phone}
+                            >
+                              <MessageCircle className="w-4 h-4 text-green-500" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => handleQuickAction('SMS')}
+                              title="Send SMS"
+                              disabled={!selectedConversation.contact.phone}
+                            >
+                              <MessageSquare className="w-4 h-4 text-blue-500" />
+                            </Button>
+                          </>
+                        )}
+                        {selectedConversation.contact.email && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => handleQuickAction('EMAIL')}
+                            title="Send Email"
+                            disabled={!selectedConversation.contact.email}
+                          >
+                            <Mail className="w-4 h-4 text-purple-500" />
+                          </Button>
+                        )}
+                      </div>
+                      <Select
+                        value={selectedConversation.assignedTo === user?.id ? 'me' : (selectedConversation.assignedTo || 'unassigned')}
+                        onValueChange={(value) => {
+                          assignMutation.mutate(value);
+                        }}
+                        disabled={assignMutation.isPending}
+                      >
+                        <SelectTrigger className="w-[180px]">
+                          <SelectValue placeholder="Assign to..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unassigned">Unassigned</SelectItem>
+                          <SelectItem value="me">Assign to me</SelectItem>
+                          {workspaceMembers?.map((member: any) => (
+                            <SelectItem key={member.id} value={member.userId}>
+                              <div className="flex items-center gap-2">
+                                <Avatar className="w-4 h-4">
+                                  <AvatarImage src={member.avatar || undefined} />
+                                  <AvatarFallback className="text-xs">
+                                    {member.firstName?.[0] || member.email[0].toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span>
+                                  {member.firstName && member.lastName
+                                    ? `${member.firstName} ${member.lastName}`
+                                    : member.firstName || member.email}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </CardHeader>
@@ -483,11 +730,33 @@ function InboxPageContent() {
                         >
                           <p className="text-sm">{message.content}</p>
                           {message.mediaUrl && (
-                            <img
-                              src={message.mediaUrl}
-                              alt="Media"
-                              className="mt-2 rounded max-w-full"
-                            />
+                            <div className="mt-2">
+                              {message.mediaUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+                                <img
+                                  src={message.mediaUrl}
+                                  alt="Media"
+                                  className="rounded max-w-full cursor-pointer hover:opacity-90 transition-opacity"
+                                  onClick={() => setSelectedMedia(message.mediaUrl)}
+                                />
+                              ) : message.mediaUrl.match(/\.(mp4|webm|ogg)$/i) ? (
+                                <video
+                                  src={message.mediaUrl}
+                                  controls
+                                  className="rounded max-w-full"
+                                />
+                              ) : (
+                                <a
+                                  href={message.mediaUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-2 p-2 rounded bg-muted hover:bg-muted/80 transition-colors"
+                                >
+                                  <FileText className="w-4 h-4" />
+                                  <span className="text-sm">Download file</span>
+                                  <Download className="w-3 h-3 ml-auto" />
+                                </a>
+                              )}
+                            </div>
                           )}
                           <div className="flex items-center gap-1 mt-1 text-xs opacity-70">
                             <span>{formatTime(message.createdAt)}</span>
@@ -501,65 +770,118 @@ function InboxPageContent() {
                   </div>
                 </CardContent>
                 <div className="flex-shrink-0 border-t p-4 bg-background">
-                  {selectedConversation.channel === 'WHATSAPP' ? (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        placeholder="Type your reply..."
-                        value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleReply();
+                  {/* Channel Selector */}
+                  <div className="mb-3">
+                    <Select
+                      value={replyChannel || selectedConversation?.channel || 'WHATSAPP'}
+                      onValueChange={(value) => {
+                        const channel = value as 'WHATSAPP' | 'SMS' | 'EMAIL';
+                        setReplyChannel(channel);
+                        // Check if contact has required info for selected channel
+                        if (channel === 'WHATSAPP' || channel === 'SMS') {
+                          if (!selectedConversation?.contact?.phone) {
+                            toast({
+                              title: 'Phone number required',
+                              description: 'This contact does not have a phone number',
+                              variant: 'destructive',
+                            });
+                            return;
                           }
-                        }}
-                        disabled={replyMutation.isPending}
-                      />
-                      <Button
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleReply();
-                        }}
-                        disabled={!replyText.trim() || replyMutation.isPending}
-                        type="button"
-                      >
-                        <Send className="w-4 h-4 mr-2" />
-                        Send
-                      </Button>
-                    </div>
-                  ) : selectedConversation.channel === 'EMAIL' ? (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        placeholder="Type your reply..."
-                        value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleReply();
+                        } else if (channel === 'EMAIL') {
+                          if (!selectedConversation.contact.email) {
+                            toast({
+                              title: 'Email required',
+                              description: 'This contact does not have an email address',
+                              variant: 'destructive',
+                            });
+                            return;
                           }
-                        }}
-                        disabled={replyMutation.isPending}
-                      />
-                      <Button
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleReply();
-                        }}
-                        disabled={!replyText.trim() || replyMutation.isPending}
-                        type="button"
-                      >
-                        <Send className="w-4 h-4 mr-2" />
-                        Send
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="text-center py-4">
-                      <p className="text-sm text-muted-foreground">
-                        SMS replies are not yet supported.
+                        }
+                      }}
+                      disabled={replyMutation.isPending || sendMessageViaChannelMutation.isPending}
+                    >
+                      <SelectTrigger className="w-[140px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {selectedConversation.contact.phone && (
+                          <>
+                            <SelectItem value="WHATSAPP">
+                              <div className="flex items-center gap-2">
+                                <MessageCircle className="w-4 h-4 text-green-500" />
+                                WhatsApp
+                              </div>
+                            </SelectItem>
+                            <SelectItem value="SMS">
+                              <div className="flex items-center gap-2">
+                                <MessageSquare className="w-4 h-4 text-blue-500" />
+                                SMS
+                              </div>
+                            </SelectItem>
+                          </>
+                        )}
+                        {selectedConversation.contact.email && (
+                          <SelectItem value="EMAIL">
+                            <div className="flex items-center gap-2">
+                              <Mail className="w-4 h-4 text-purple-500" />
+                              Email
+                            </div>
+                          </SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    {replyChannel && replyChannel !== selectedConversation?.channel && (
+                      <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        Sending via {replyChannel === 'WHATSAPP' ? 'WhatsApp' : replyChannel === 'SMS' ? 'SMS' : 'Email'} (different from conversation channel)
                       </p>
+                    )}
+                  </div>
+
+                  {/* Email Composer for EMAIL channel */}
+                  {(replyChannel || selectedConversation?.channel) === 'EMAIL' ? (
+                    <EmailComposer
+                      onSend={handleReply}
+                      placeholder="Type your email message..."
+                      disabled={replyMutation.isPending || sendMessageViaChannelMutation.isPending}
+                      workspaceId={workspace?.id}
+                    />
+                  ) : (
+                    /* Simple input for WhatsApp/SMS */
+                    <div className="flex items-center gap-2">
+                      <Input
+                        placeholder={
+                          replyChannel && replyChannel !== selectedConversation?.channel
+                            ? `Send ${replyChannel === 'WHATSAPP' ? 'WhatsApp' : 'SMS'} message...`
+                            : 'Type your reply...'
+                        }
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleReply(replyText, []);
+                          }
+                        }}
+                        disabled={replyMutation.isPending || sendMessageViaChannelMutation.isPending}
+                        className="flex-1"
+                      />
+                      <Button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleReply(replyText, []);
+                        }}
+                        disabled={
+                          !replyText.trim() ||
+                          replyMutation.isPending ||
+                          sendMessageViaChannelMutation.isPending
+                        }
+                        type="button"
+                      >
+                        <Send className="w-4 h-4 mr-2" />
+                        Send
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -576,10 +898,257 @@ function InboxPageContent() {
               </div>
             )}
           </Card>
+
+          {/* Contact Info Sidebar */}
+          {showContactSidebar && selectedConversation && (
+            <Card className="col-span-4 flex flex-col overflow-hidden">
+              <CardHeader className="flex-shrink-0 border-b">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Contact Info</CardTitle>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    onClick={() => setShowContactSidebar(false)}
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 overflow-y-auto p-6 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent hover:scrollbar-thumb-muted-foreground/30">
+                {contactDetails ? (
+                  <div className="space-y-6">
+                    {/* Avatar & Name */}
+                    <div className="flex flex-col items-center gap-3">
+                      <Avatar className="w-20 h-20">
+                        <AvatarImage src="" />
+                        <AvatarFallback className="text-2xl bg-gradient-to-br from-primary/30 to-primary/10">
+                          {(contactDetails.firstName?.[0] || '').toUpperCase()}
+                          {(contactDetails.lastName?.[0] || '').toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="text-center">
+                        <h3 className="font-semibold text-lg">
+                          {contactDetails.firstName || contactDetails.lastName
+                            ? `${contactDetails.firstName || ''} ${contactDetails.lastName || ''}`.trim()
+                            : 'No name'}
+                        </h3>
+                        {contactDetails.company && (
+                          <p className="text-sm text-muted-foreground flex items-center justify-center gap-1 mt-1">
+                            <Building className="w-3 h-3" />
+                            {contactDetails.company}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Contact Details */}
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Email</label>
+                        <p className="text-sm mt-1 flex items-center gap-2">
+                          {contactDetails?.email ? (
+                            <a
+                              href={`mailto:${contactDetails.email}`}
+                              className="text-primary hover:underline flex items-center gap-1"
+                            >
+                              <Mail className="w-3 h-3" />
+                              {contactDetails.email}
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">No email</span>
+                          )}
+                        </p>
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Phone</label>
+                        <p className="text-sm mt-1 flex items-center gap-2">
+                          {contactDetails?.phone ? (
+                            <a
+                              href={`tel:${contactDetails.phone}`}
+                              className="text-primary hover:underline flex items-center gap-1"
+                            >
+                              <Phone className="w-3 h-3" />
+                              {contactDetails.phone}
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">No phone</span>
+                          )}
+                        </p>
+                      </div>
+                      {(contactDetails?.city || contactDetails?.state || contactDetails?.country) && (
+                        <div>
+                          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Location</label>
+                          <p className="text-sm mt-1 flex items-center gap-1 text-muted-foreground">
+                            <MapPin className="w-3 h-3" />
+                            {[contactDetails.city, contactDetails.state, contactDetails.country].filter(Boolean).join(', ') || 'No location'}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Tags */}
+                    {contactDetails?.tags && contactDetails.tags.length > 0 && (
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Tags</label>
+                        <div className="flex flex-wrap gap-2">
+                          {contactDetails.tags.map((tag: string) => (
+                            <Badge key={tag} variant="secondary" className="text-xs">
+                              <Tag className="w-3 h-3 mr-1" />
+                              {tag}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Consent Status */}
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Consent</label>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <Mail className="w-3 h-3" />
+                            Email
+                          </span>
+                          {contactDetails?.consentEmail ? (
+                            <CheckCircle2 className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <MessageSquare className="w-3 h-3" />
+                            SMS
+                          </span>
+                          {contactDetails?.consentSMS ? (
+                            <CheckCircle2 className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <MessageCircle className="w-3 h-3" />
+                            WhatsApp
+                          </span>
+                          {contactDetails?.consentWA ? (
+                            <CheckCircle2 className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-muted-foreground" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Status */}
+                    <div>
+                      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Status</label>
+                      <Badge
+                        variant={
+                          contactDetails?.status === 'ACTIVE' ? 'default' :
+                          contactDetails?.status === 'UNSUBSCRIBED' ? 'destructive' :
+                          'secondary'
+                        }
+                      >
+                        {contactDetails?.status}
+                      </Badge>
+                    </div>
+
+                    {/* Engagement Scores */}
+                    {(contactDetails?.emailScore || contactDetails?.smsScore || contactDetails?.waScore) && (
+                      <div>
+                        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">Engagement</label>
+                        <div className="space-y-2">
+                          {contactDetails?.emailScore !== null && contactDetails?.emailScore !== undefined && (
+                            <div>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span>Email</span>
+                                <span>{Math.round(contactDetails?.emailScore || 0 * 100)}%</span>
+                              </div>
+                              <div className="w-full bg-muted rounded-full h-1.5">
+                                <div
+                                  className="bg-primary h-1.5 rounded-full"
+                                  style={{ width: `${Math.min((contactDetails?.emailScore || 0) * 100, 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                          {contactDetails?.smsScore !== null && contactDetails?.smsScore !== undefined && (
+                            <div>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span>SMS</span>
+                                <span>{Math.round((contactDetails?.smsScore || 0) * 100)}%</span>
+                              </div>
+                              <div className="w-full bg-muted rounded-full h-1.5">
+                                <div
+                                  className="bg-primary h-1.5 rounded-full"
+                                  style={{ width: `${Math.min((contactDetails?.smsScore || 0) * 100, 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                          {contactDetails?.waScore !== null && contactDetails?.waScore !== undefined && (
+                            <div>
+                              <div className="flex justify-between text-xs mb-1">
+                                <span>WhatsApp</span>
+                                <span>{Math.round((contactDetails?.waScore || 0) * 100)}%</span>
+                              </div>
+                              <div className="w-full bg-muted rounded-full h-1.5">
+                                <div
+                                  className="bg-primary h-1.5 rounded-full"
+                                  style={{ width: `${Math.min((contactDetails?.waScore || 0) * 100, 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <div className="w-8 h-8 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin mb-4" />
+                      <p className="text-muted-foreground">Loading contact details...</p>
+                    </div>
+                  )}
+              </CardContent>
+            </Card>
+          )}
             </div>
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Media Preview Dialog */}
+      <Dialog open={!!selectedMedia} onOpenChange={(open) => !open && setSelectedMedia(null)}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Media Preview</DialogTitle>
+          </DialogHeader>
+          {selectedMedia && (
+            <div className="mt-4">
+              {selectedMedia.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+                <img
+                  src={selectedMedia}
+                  alt="Preview"
+                  className="w-full h-auto rounded-lg"
+                />
+              ) : (
+                <a
+                  href={selectedMedia}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center p-8 border rounded-lg hover:bg-muted transition-colors"
+                >
+                  <FileText className="w-12 h-12 text-muted-foreground" />
+                </a>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

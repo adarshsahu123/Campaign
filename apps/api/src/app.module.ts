@@ -19,6 +19,9 @@ import { AdminModule } from './modules/admin/admin.module';
 import { DomainsModule } from './modules/domains/domains.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { WATemplatesModule } from './modules/wa-templates/wa-templates.module';
+import { WorkspacesModule } from './modules/workspaces/workspaces.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
+import { StorageModule } from './common/storage/storage.module';
 import { DatabaseModule } from './common/database/database.module';
 import { LoggerModule } from './common/logger/logger.module';
 import { WebSocketModule } from './common/websocket/websocket.module';
@@ -116,6 +119,9 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     DomainsModule,
     ConversationsModule,
     WATemplatesModule,
+    WorkspacesModule,
+    UploadsModule,
+    StorageModule,
   ],
   controllers: [HealthController, AuthDebugController],
   providers: [

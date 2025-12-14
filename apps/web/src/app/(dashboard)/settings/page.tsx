@@ -53,7 +53,6 @@ const settingsCategories = [
     description: 'Invite and manage team members and their permissions',
     icon: Users,
     href: '/settings/team',
-    available: false,
   },
   {
     id: 'security',

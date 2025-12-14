@@ -1,10 +1,13 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
-import { Prisma, ConversationStatus, MessageDirection } from '@viziqo/database';
+import { Prisma, ConversationStatus, MessageDirection, Channel } from '@viziqo/database';
 import { LoggerService } from '@/common/logger/logger.service';
 import { MetaProvider } from '../messaging/providers/whatsapp/meta.provider';
 import { SendGridProvider } from '../messaging/providers/email/sendgrid.provider';
+import { MSG91Provider } from '../messaging/providers/sms/msg91.provider';
 import { WebSocketService } from '@/common/websocket/websocket.service';
+import { S3StorageService } from '@/common/storage/s3-storage.service';
+import axios from 'axios';
 
 @Injectable()
 export class ConversationsService {
@@ -13,7 +16,9 @@ export class ConversationsService {
     private readonly logger: LoggerService,
     private readonly metaProvider: MetaProvider,
     private readonly sendGridProvider: SendGridProvider,
+    private readonly msg91Provider: MSG91Provider,
     private readonly wsService: WebSocketService,
+    private readonly s3Storage: S3StorageService,
   ) {
     this.logger.setContext('ConversationsService');
   }
@@ -203,6 +208,7 @@ export class ConversationsService {
     userId: string,
     content: string,
     mediaUrl?: string,
+    attachmentIds?: string[],
   ): Promise<any> {
     const conversation = await this.db.conversation.findFirst({
       where: { id: conversationId, workspaceId },
@@ -264,12 +270,42 @@ export class ConversationsService {
         </div>`,
         text: content,
       };
+
+      // Fetch and prepare attachments if provided
+      let attachments: any[] = [];
+      if (attachmentIds && attachmentIds.length > 0) {
+        const attachmentRecords = await this.db.attachment.findMany({
+          where: {
+            id: { in: attachmentIds },
+            workspaceId,
+          },
+        });
+
+        // Download files from S3 and convert to base64 for SendGrid
+        for (const attachment of attachmentRecords) {
+          try {
+            const presignedUrl = await this.s3Storage.getPresignedUrl(attachment.filename, 3600);
+            const response = await axios.get(presignedUrl, { responseType: 'arraybuffer' });
+            const base64Content = Buffer.from(response.data).toString('base64');
+
+            attachments.push({
+              content: base64Content,
+              filename: attachment.originalName,
+              type: attachment.mimeType,
+              disposition: 'attachment',
+            });
+          } catch (error: any) {
+            this.logger.error(`Failed to fetch attachment ${attachment.id}: ${error.message}`);
+          }
+        }
+      }
       
       // Send email reply via SendGrid
       result = await this.sendGridProvider.send({
         to: conversation.contact.email,
         subject: replySubject,
         content: emailContent,
+        attachments: attachments.length > 0 ? attachments : undefined,
         metadata: {
           conversationId: conversation.id,
           workspaceId: conversation.workspaceId,
@@ -299,6 +335,19 @@ export class ConversationsService {
         sentBy: userId,
       },
     });
+
+    // Link attachments to the message if provided
+    if (attachmentIds && attachmentIds.length > 0) {
+      await this.db.attachment.updateMany({
+        where: {
+          id: { in: attachmentIds },
+          workspaceId,
+        },
+        data: {
+          inboxMessageId: inboxMessage.id,
+        },
+      });
+    }
 
     // Update conversation
     await this.db.conversation.update({
@@ -348,6 +397,276 @@ export class ConversationsService {
       where: { id },
       data: { status },
     });
+  }
+
+  /**
+   * Assign conversation to a user
+   */
+  async assignConversation(
+    id: string,
+    workspaceId: string,
+    assignedTo: string | null,
+  ): Promise<any> {
+    const conversation = await this.db.conversation.findFirst({
+      where: { id, workspaceId },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    const updated = await this.db.conversation.update({
+      where: { id },
+      data: { assignedTo },
+    });
+
+    // Emit WebSocket event
+    this.wsService.emitConversationAssigned(workspaceId, id, assignedTo);
+
+    return updated;
+  }
+
+  /**
+   * Send a message via any channel (not just the conversation's channel)
+   */
+  async sendMessageViaChannel(
+    conversationId: string,
+    workspaceId: string,
+    userId: string,
+    channel: Channel,
+    content: string,
+    mediaUrl?: string,
+  ): Promise<any> {
+    const conversation = await this.db.conversation.findFirst({
+      where: { id: conversationId, workspaceId },
+      include: { contact: true },
+    });
+
+    if (!conversation) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    let result: any;
+    let inboxMessage: any;
+
+    // Send via the specified channel
+    if (channel === 'WHATSAPP') {
+      if (!conversation.contact.phone) {
+        throw new BadRequestException('Contact phone number is required for WhatsApp');
+      }
+      
+      result = await this.metaProvider.sendSessionMessage(
+        conversation.contact.phone,
+        content,
+        mediaUrl,
+      );
+
+      if (!result.success) {
+        throw new BadRequestException(result.error || 'Failed to send WhatsApp message');
+      }
+
+      // Create or find WhatsApp conversation
+      let waConversation = await this.db.conversation.findFirst({
+        where: {
+          workspaceId,
+          contactId: conversation.contactId,
+          channel: 'WHATSAPP',
+        },
+      });
+
+      if (!waConversation) {
+        waConversation = await this.db.conversation.create({
+          data: {
+            workspaceId,
+            contactId: conversation.contactId,
+            channel: 'WHATSAPP',
+            campaignId: conversation.campaignId,
+          },
+        });
+      }
+
+      inboxMessage = await this.db.inboxMessage.create({
+        data: {
+          conversationId: waConversation.id,
+          direction: 'OUTBOUND',
+          messageType: mediaUrl ? 'media' : 'text',
+          content: content,
+          mediaUrl: mediaUrl,
+          providerMsgId: result.providerMessageId,
+          status: 'SENT',
+          sentBy: userId,
+        },
+      });
+
+      // Update conversation
+      await this.db.conversation.update({
+        where: { id: waConversation.id },
+        data: {
+          lastMessageAt: new Date(),
+          lastMessagePreview: content.substring(0, 100),
+          status: waConversation.status === 'CLOSED' ? 'OPEN' : waConversation.status,
+        },
+      });
+
+      this.wsService.emitMessageSent(workspaceId, waConversation.id, {
+        id: inboxMessage.id,
+        direction: 'OUTBOUND',
+        content: content,
+        mediaUrl: mediaUrl,
+        createdAt: inboxMessage.createdAt.toISOString(),
+      });
+
+    } else if (channel === 'SMS') {
+      if (!conversation.contact.phone) {
+        throw new BadRequestException('Contact phone number is required for SMS');
+      }
+
+      result = await this.msg91Provider.send({
+        to: conversation.contact.phone,
+        content: content,
+        metadata: {
+          conversationId: conversation.id,
+          workspaceId: conversation.workspaceId,
+          contactId: conversation.contactId,
+        },
+      });
+
+      if (!result.success) {
+        throw new BadRequestException(result.error || 'Failed to send SMS');
+      }
+
+      // Create or find SMS conversation
+      let smsConversation = await this.db.conversation.findFirst({
+        where: {
+          workspaceId,
+          contactId: conversation.contactId,
+          channel: 'SMS',
+        },
+      });
+
+      if (!smsConversation) {
+        smsConversation = await this.db.conversation.create({
+          data: {
+            workspaceId,
+            contactId: conversation.contactId,
+            channel: 'SMS',
+            campaignId: conversation.campaignId,
+          },
+        });
+      }
+
+      inboxMessage = await this.db.inboxMessage.create({
+        data: {
+          conversationId: smsConversation.id,
+          direction: 'OUTBOUND',
+          messageType: 'text',
+          content: content,
+          providerMsgId: result.providerMessageId,
+          status: 'SENT',
+          sentBy: userId,
+        },
+      });
+
+      // Update conversation
+      await this.db.conversation.update({
+        where: { id: smsConversation.id },
+        data: {
+          lastMessageAt: new Date(),
+          lastMessagePreview: content.substring(0, 100),
+          status: smsConversation.status === 'CLOSED' ? 'OPEN' : smsConversation.status,
+        },
+      });
+
+      this.wsService.emitMessageSent(workspaceId, smsConversation.id, {
+        id: inboxMessage.id,
+        direction: 'OUTBOUND',
+        content: content,
+        createdAt: inboxMessage.createdAt.toISOString(),
+      });
+
+    } else if (channel === 'EMAIL') {
+      if (!conversation.contact.email) {
+        throw new BadRequestException('Contact email address is required for Email');
+      }
+
+      const emailContent = {
+        html: `<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+          <p>${content.replace(/\n/g, '<br>')}</p>
+        </div>`,
+        text: content,
+      };
+
+      result = await this.sendGridProvider.send({
+        to: conversation.contact.email,
+        subject: 'Message from VIZIQO',
+        content: emailContent,
+        metadata: {
+          conversationId: conversation.id,
+          workspaceId: conversation.workspaceId,
+          contactId: conversation.contactId,
+        },
+      });
+
+      if (!result.success) {
+        throw new BadRequestException(result.error || 'Failed to send email');
+      }
+
+      // Create or find Email conversation
+      let emailConversation = await this.db.conversation.findFirst({
+        where: {
+          workspaceId,
+          contactId: conversation.contactId,
+          channel: 'EMAIL',
+        },
+      });
+
+      if (!emailConversation) {
+        emailConversation = await this.db.conversation.create({
+          data: {
+            workspaceId,
+            contactId: conversation.contactId,
+            channel: 'EMAIL',
+            campaignId: conversation.campaignId,
+          },
+        });
+      }
+
+      inboxMessage = await this.db.inboxMessage.create({
+        data: {
+          conversationId: emailConversation.id,
+          direction: 'OUTBOUND',
+          messageType: 'text',
+          content: content,
+          providerMsgId: result.providerMessageId,
+          status: 'SENT',
+          sentBy: userId,
+        },
+      });
+
+      // Update conversation
+      await this.db.conversation.update({
+        where: { id: emailConversation.id },
+        data: {
+          lastMessageAt: new Date(),
+          lastMessagePreview: content.substring(0, 100),
+          status: emailConversation.status === 'CLOSED' ? 'OPEN' : emailConversation.status,
+        },
+      });
+
+      this.wsService.emitMessageSent(workspaceId, emailConversation.id, {
+        id: inboxMessage.id,
+        direction: 'OUTBOUND',
+        content: content,
+        createdAt: inboxMessage.createdAt.toISOString(),
+      });
+
+    } else {
+      throw new BadRequestException(`Channel ${channel} is not supported`);
+    }
+
+    this.logger.log(`Message sent via ${channel}: conversation ${conversationId}, message ${inboxMessage.id}`);
+
+    return inboxMessage;
   }
 }
 

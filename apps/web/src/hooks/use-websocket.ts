@@ -78,6 +78,31 @@ export function useWebSocket() {
       });
       setIsConnected(false);
       setReconnectAttempts((prev) => prev + 1);
+      
+      // If token expired, try to refresh and reconnect
+      if (error.message?.includes('expired') || error.message?.includes('jwt') || error.message?.toLowerCase().includes('unauthorized')) {
+        console.log('WebSocket: Token expired or invalid, attempting refresh...');
+        // Trigger token refresh by dispatching event (token refresh hook will handle it)
+        if (typeof window !== 'undefined') {
+          // Check if we can refresh the token
+          const refreshToken = localStorage.getItem('refreshToken');
+          if (refreshToken) {
+            // Import refresh function dynamically to avoid circular dependency
+            import('@/lib/refresh-token').then(({ refreshAccessToken }) => {
+              refreshAccessToken().then(() => {
+                console.log('WebSocket: Token refreshed, will reconnect automatically');
+                // The token refresh event listener will handle reconnection
+              }).catch((err) => {
+                console.error('WebSocket: Failed to refresh token:', err);
+              });
+            }).catch((err) => {
+              console.error('WebSocket: Failed to import refresh function:', err);
+            });
+          } else {
+            console.warn('WebSocket: No refresh token available, cannot refresh');
+          }
+        }
+      }
     });
 
     socket.on('connected', (data) => {
@@ -220,6 +245,36 @@ export function useWebSocket() {
       disconnect();
     };
   }, [accessToken, workspace?.id, connect, disconnect]);
+
+  // Listen for token refresh events and reconnect with new token
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleTokenRefresh = (event: Event) => {
+      const customEvent = event as CustomEvent<{ accessToken: string; refreshToken: string }>;
+      const { accessToken: newAccessToken } = customEvent.detail;
+      
+      // Always reconnect when token is refreshed (even if not currently connected)
+      if (newAccessToken && workspace?.id) {
+        console.log('WebSocket: Token refreshed, reconnecting...');
+        // Disconnect if connected
+        if (socketRef.current?.connected) {
+          disconnect();
+        }
+        // Small delay to ensure disconnect completes, then reconnect
+        setTimeout(() => {
+          if (workspace?.id) {
+            connect();
+          }
+        }, 500);
+      }
+    };
+
+    window.addEventListener('auth:token-refreshed', handleTokenRefresh);
+    return () => {
+      window.removeEventListener('auth:token-refreshed', handleTokenRefresh);
+    };
+  }, [workspace?.id, connect, disconnect]);
 
   const emit = useCallback((event: string, data: any) => {
     if (socketRef.current?.connected) {

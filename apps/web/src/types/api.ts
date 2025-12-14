@@ -63,6 +63,10 @@ export interface Contact {
   consentWA: boolean;
   createdAt: string;
   updatedAt?: string | null;
+  // Engagement scores (optional)
+  emailScore?: number | null;
+  smsScore?: number | null;
+  waScore?: number | null;
   // When fetched with include, these may be present
   messages?: any[];
   events?: Array<{

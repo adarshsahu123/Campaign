@@ -101,9 +101,81 @@ model Workspace {
   events        Event[]
   conversations Conversation[]
   testEmailLogs TestEmailLog[]
+  attachments   Attachment[]
+  invitations      WorkspaceInvitation[]
+  users            User[] // Primary members (via User.workspaceId)
+  workspaceMembers  WorkspaceMember[] // All members (primary + guests)
 
   @@unique([tenantId, slug])
   @@index([tenantId])
+}
+
+// ===========================================
+// WORKSPACE INVITATIONS
+// ===========================================
+
+model WorkspaceInvitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  email String
+  role  UserRole @default(MEMBER)
+
+  // Invitation token for signup link
+  token       String   @unique
+  tokenExpiry DateTime
+
+  // Who sent the invitation
+  invitedBy String
+  invitedAt DateTime @default(now())
+
+  // When accepted
+  acceptedAt DateTime?
+  acceptedBy String? // userId after signup
+
+  isAccepted Boolean @default(false)
+  isExpired  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, email])
+  @@index([token])
+  @@index([workspaceId])
+  @@index([email])
+}
+
+// ===========================================
+// WORKSPACE MEMBERS (Team Assignment)
+// ===========================================
+// Users have a primary workspace (via User.workspaceId) and can be guest members
+// of other workspaces via WorkspaceMember table (for cross-tenant collaboration)
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Role in this workspace (workspace-specific)
+  role UserRole @default(MEMBER)
+
+  // Is this the user's primary workspace?
+  isPrimary Boolean @default(false)
+
+  // When joined
+  joinedAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([isPrimary])
 }
 
 // ===========================================
@@ -111,9 +183,11 @@ model Workspace {
 // ===========================================
 
 model User {
-  id       String @id @default(cuid())
-  tenantId String
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id          String     @id @default(cuid())
+  tenantId    String
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   email        String
   passwordHash String
@@ -123,6 +197,7 @@ model User {
   phone     String?
   avatar    String?
 
+  // Role in workspace (workspace-specific, not tenant-level)
   role UserRole @default(MEMBER)
 
   // 2FA
@@ -149,13 +224,15 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  refreshTokens  RefreshToken[]
-  auditLogs      AuditLog[]
-  testEmailsSent TestEmailLog[]
+  refreshTokens    RefreshToken[]
+  auditLogs        AuditLog[]
+  testEmailsSent   TestEmailLog[]
+  workspaceMembers WorkspaceMember[] // Guest memberships in other workspaces
 
   @@unique([tenantId, email])
   @@index([email])
   @@index([tenantId])
+  @@index([workspaceId])
 }
 
 model RefreshToken {
@@ -813,9 +890,41 @@ model InboxMessage {
   // Sender info (for outbound)
   sentBy String?
 
+  // Relations
+  attachments Attachment[]
+
   createdAt DateTime @default(now())
 
   @@index([conversationId])
+  @@index([createdAt])
+}
+
+// ===========================================
+// ATTACHMENTS (Email/Message Files)
+// ===========================================
+
+model Attachment {
+  id             String        @id @default(cuid())
+  inboxMessageId String?
+  inboxMessage   InboxMessage? @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)
+
+  // File info
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int // bytes
+  url          String // S3/Storage URL
+
+  // Metadata
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  uploadedBy String? // userId
+
+  createdAt DateTime @default(now())
+
+  @@index([inboxMessageId])
+  @@index([workspaceId])
   @@index([createdAt])
 }
 

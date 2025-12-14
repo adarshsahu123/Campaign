@@ -34,6 +34,7 @@ import { ValidationResults, ValidationIssue } from '@/components/campaigns/valid
 import { SaveTemplateDialog } from '@/components/templates/save-template-dialog';
 import { WATemplateSelector } from '@/components/whatsapp/wa-template-selector';
 import { generateEmailHtml } from '@viziqo/shared';
+import { WATemplatesResponse, WATemplate } from '@/types/api';
 
 interface WizardStep {
   id: number;
@@ -152,16 +153,16 @@ function NewCampaignPageContent() {
   });
 
   // Fetch WhatsApp template by name if templateName is provided and channel is WHATSAPP
-  const { data: waTemplateData } = useQuery<any>({
+  const { data: waTemplateData } = useQuery<WATemplate | null>({
     queryKey: ['wa-template-by-name', templateName, workspace?.id],
     queryFn: async () => {
       if (!templateName || !workspace?.id) return null;
       const params = new URLSearchParams({
         workspaceId: workspace.id,
       });
-      const response = await api.get(`/wa-templates?${params}`);
+      const response = await api.get<WATemplatesResponse>(`/wa-templates?${params}`);
       // Find template by name
-      const template = response.data?.find((t: any) => t.name === templateName);
+      const template = response.data?.find((t) => t.name === templateName);
       return template || null;
     },
     enabled: !!templateName && !isEditMode && channelFromUrl === 'WHATSAPP' && !!workspace?.id,

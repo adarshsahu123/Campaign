@@ -50,58 +50,133 @@ export class AuthService {
     }, 5 * 60 * 1000);
   }
 
-  async register(dto: RegisterDto) {
-    // Check if user exists
-    const existingUser = await this.db.user.findFirst({
+  async register(dto: RegisterDto, inviteToken?: string) {
+    // Normalize phone number
+    const normalizedPhone = this.normalizePhoneNumber(dto.phone);
+    
+    // Check if user exists by email
+    const existingUserByEmail = await this.db.user.findFirst({
       where: { email: dto.email.toLowerCase() },
     });
 
-    if (existingUser) {
-      throw new ConflictException('Email already registered');
+    // Check if user exists by phone (if phone is provided)
+    const existingUserByPhone = normalizedPhone
+      ? await this.db.user.findFirst({
+          where: { phone: normalizedPhone },
+        })
+      : null;
+
+    if (existingUserByEmail || existingUserByPhone) {
+      const existingUser = existingUserByEmail || existingUserByPhone;
+      const conflictType = existingUserByEmail ? 'email' : 'phone';
+      
+      // If there's an invite token, tell them to login instead
+      if (inviteToken) {
+        throw new ConflictException({
+          message: `An account with this ${conflictType} already exists`,
+          hint: 'Please log in to accept the invitation',
+          action: 'LOGIN',
+          inviteToken,
+        });
+      }
+      throw new ConflictException(`${conflictType === 'email' ? 'Email' : 'Phone number'} already registered`);
+    }
+
+    let tenant;
+    let workspace;
+    let invitation = null;
+
+    // If invite token provided, validate and use existing tenant/workspace
+    if (inviteToken) {
+      invitation = await this.db.workspaceInvitation.findFirst({
+        where: {
+          token: inviteToken,
+          isAccepted: false,
+          isExpired: false,
+          tokenExpiry: { gt: new Date() },
+        },
+        include: {
+          workspace: {
+            include: {
+              tenant: true,
+            },
+          },
+        },
+      });
+
+      if (!invitation) {
+        throw new BadRequestException('Invalid or expired invitation token');
+      }
+
+      if (invitation.email.toLowerCase() !== dto.email.toLowerCase()) {
+        throw new BadRequestException('Invitation email does not match registration email');
+      }
+
+      tenant = invitation.workspace.tenant;
+      workspace = invitation.workspace;
+    } else {
+      // Create new tenant and workspace
+      tenant = await this.db.tenant.create({
+        data: {
+          name: dto.companyName || `${dto.firstName}'s Business`,
+          slug: this.generateSlug(dto.email),
+          plan: 'TRIAL',
+          trialStartAt: new Date(),
+          trialEndAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days
+        },
+      });
+
+      workspace = await this.db.workspace.create({
+        data: {
+          tenantId: tenant.id,
+          name: 'Default Workspace',
+          slug: 'default',
+          isDefault: true,
+        },
+      });
     }
 
     // Hash password
     const passwordHash = await argon2.hash(dto.password);
 
-    // Create tenant
-    const tenant = await this.db.tenant.create({
-      data: {
-        name: dto.companyName || `${dto.firstName}'s Business`,
-        slug: this.generateSlug(dto.email),
-        plan: 'TRIAL',
-        trialStartAt: new Date(),
-        trialEndAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days
-      },
-    });
-
-    // Create workspace
-    const workspace = await this.db.workspace.create({
-      data: {
-        tenantId: tenant.id,
-        name: 'Default Workspace',
-        slug: 'default',
-        isDefault: true,
-      },
-    });
-
     // Generate email verification token
     const emailVerifyToken = crypto.randomBytes(32).toString('hex');
-
-    // Normalize phone number (now required)
-    const normalizedPhone = this.normalizePhoneNumber(dto.phone);
 
     // Create user
     const user = await this.db.user.create({
       data: {
         tenantId: tenant.id,
+        workspaceId: workspace.id, // User belongs directly to workspace
         email: dto.email.toLowerCase(),
         passwordHash,
         firstName: dto.firstName,
         lastName: dto.lastName,
         phone: normalizedPhone, // Store normalized phone number
-        role: 'OWNER',
+        role: invitation ? invitation.role : 'OWNER', // Use invitation role if exists
         emailVerified: false,
         emailVerifyToken,
+      },
+    });
+
+    // If invitation exists, mark it as accepted
+    if (invitation) {
+      await this.db.workspaceInvitation.update({
+        where: { id: invitation.id },
+        data: {
+          isAccepted: true,
+          acceptedAt: new Date(),
+          acceptedBy: user.id,
+        },
+      });
+    }
+
+    // Create primary WorkspaceMember record for the user's primary workspace
+    await this.db.workspaceMember.create({
+      data: {
+        workspaceId: workspace.id,
+        userId: user.id,
+        role: user.role,
+        isPrimary: true,
       },
     });
 
@@ -135,6 +210,8 @@ export class AuthService {
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
+        tenantId: tenant.id,
+        workspaceId: workspace.id,
       },
       tenant: {
         id: tenant.id,
@@ -146,23 +223,25 @@ export class AuthService {
         id: workspace.id,
         name: workspace.name,
       },
-      tokens,
+      tokens: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      },
+      isInvited: !!invitation,
     };
   }
 
   async login(dto: LoginDto) {
-    // Find user with tenant
+    // Find user with tenant and current workspace
     const user = await this.db.user.findFirst({
       where: { email: dto.email.toLowerCase() },
       include: {
         tenant: {
           include: {
-            workspaces: {
-              where: { isDefault: true },
-              take: 1,
-            },
+            workspaces: true, // Get all workspaces to find the user's current one
           },
         },
+        workspace: true, // Include the user's current workspace
       },
     });
 
@@ -238,14 +317,15 @@ export class AuthService {
     // Store refresh token
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
-    const defaultWorkspace = user.tenant.workspaces[0];
+    // Use the user's current workspace (from workspaceId), not the default
+    const currentWorkspace = user.workspace;
 
     // Log successful login
     this.logger.logStructured({
       level: 'info',
       message: 'User logged in',
       userId: user.id,
-      workspaceId: defaultWorkspace?.id,
+      workspaceId: currentWorkspace?.id,
       action: 'auth.login',
       metadata: {
         email: dto.email,
@@ -267,10 +347,10 @@ export class AuthService {
         plan: user.tenant.plan,
         trialEndAt: user.tenant.trialEndAt,
       },
-      workspace: defaultWorkspace
+      workspace: currentWorkspace
         ? {
-            id: defaultWorkspace.id,
-            name: defaultWorkspace.name,
+            id: currentWorkspace.id,
+            name: currentWorkspace.name,
           }
         : null,
       tokens,
@@ -836,12 +916,10 @@ export class AuthService {
         include: {
           tenant: {
             include: {
-              workspaces: {
-                where: { isDefault: true },
-                take: 1,
-              },
+              workspaces: true,
             },
           },
+          workspace: true, // Include the user's current workspace
         },
       });
     }
@@ -860,13 +938,14 @@ export class AuthService {
     // Store refresh token
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
-    const defaultWorkspace = user.tenant.workspaces[0];
+    // Use the user's current workspace (from workspaceId), not the default
+    const currentWorkspace = user.workspace;
 
     this.logger.logStructured({
       level: 'info',
       message: 'WhatsApp OTP login successful',
       userId: user.id,
-      workspaceId: defaultWorkspace?.id,
+      workspaceId: currentWorkspace?.id,
       action: 'auth.whatsappOtpLogin',
       metadata: {
         phone: normalizedPhone,
@@ -888,10 +967,10 @@ export class AuthService {
         plan: user.tenant.plan,
         trialEndAt: user.tenant.trialEndAt,
       },
-      workspace: defaultWorkspace
+      workspace: currentWorkspace
         ? {
-            id: defaultWorkspace.id,
-            name: defaultWorkspace.name,
+            id: currentWorkspace.id,
+            name: currentWorkspace.name,
           }
         : null,
       tokens,

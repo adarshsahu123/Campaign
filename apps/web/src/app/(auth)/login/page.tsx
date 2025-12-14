@@ -92,12 +92,20 @@ function LoginForm() {
     }
   }, [searchParams, router]);
 
+  // Get invite token from URL
+  const inviteToken = searchParams.get('invite') || searchParams.get('inviteToken');
+
   // Redirect if already authenticated
   useEffect(() => {
     if (hasHydrated && isAuthenticated) {
-      router.replace('/dashboard');
+      // If there's an invite token, redirect to accept-invitation page
+      if (inviteToken) {
+        router.replace(`/accept-invitation?invite=${encodeURIComponent(inviteToken)}`);
+      } else {
+        router.replace('/dashboard');
+      }
     }
-  }, [isAuthenticated, hasHydrated, router]);
+  }, [isAuthenticated, hasHydrated, inviteToken, router]);
 
   const {
     register,
@@ -108,7 +116,7 @@ function LoginForm() {
   });
 
   const onSubmit = (data: LoginForm) => {
-    login(data);
+    login(data, inviteToken || undefined);
   };
 
   return (

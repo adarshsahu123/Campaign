@@ -174,8 +174,8 @@ export const useAuthStore = create<AuthState>()(
             const handleTokenRefresh = (event: Event) => {
               const customEvent = event as CustomEvent<{ accessToken: string; refreshToken: string }>;
               const { accessToken: newAccessToken, refreshToken: newRefreshToken } = customEvent.detail;
-              // Use the store's updateTokens method via get()
-              const currentStore = get();
+              // Use the store's updateTokens method
+              const currentStore = useAuthStore.getState();
               if (currentStore && typeof currentStore.updateTokens === 'function') {
                 currentStore.updateTokens({
                   accessToken: newAccessToken,

@@ -94,5 +94,16 @@ export class WebSocketService {
   }) {
     this.gateway.emitToUser(userId, 'notification', notification);
   }
+
+  /**
+   * Emit conversation assignment event
+   */
+  emitConversationAssigned(workspaceId: string, conversationId: string, assignedTo: string | null) {
+    this.gateway.emitToWorkspace(workspaceId, 'conversation:assigned', {
+      conversationId,
+      assignedTo,
+    });
+    this.logger.log(`Emitted conversation:assigned for conversation ${conversationId}`);
+  }
 }
 
