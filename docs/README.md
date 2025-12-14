@@ -4,69 +4,80 @@ This folder contains all project documentation files organized by category.
 
 ---
 
-## 📚 **Documentation Categories**
+## 📚 **Documentation Structure**
 
-### **🚀 Deployment & Production**
-- [DEPLOYMENT.md](./DEPLOYMENT.md) - Deployment guide
-- [PRODUCTION-READY.md](./PRODUCTION-READY.md) - Production readiness checklist
-- [PRODUCTION-DEPLOYMENT-COMPLETE.md](./PRODUCTION-DEPLOYMENT-COMPLETE.md) - Production deployment status
-- [ENV-SETUP.md](./ENV-SETUP.md) - Environment setup guide
+### **🚀 Setup & Configuration** (`/setup`)
+Essential guides for setting up and configuring VIZIQO:
 
-### **🔄 Migration & Database**
-- [MIGRATION-COMPLETE.md](./MIGRATION-COMPLETE.md) - MongoDB to PostgreSQL migration
-- [MIGRATION-GUIDE.md](./MIGRATION-GUIDE.md) - Step-by-step migration guide
-- [FINAL-MIGRATION-STATUS.md](./FINAL-MIGRATION-STATUS.md) - Final migration status
-- [PRISMA-REGENERATE.md](./PRISMA-REGENERATE.md) - Prisma regeneration guide
-- [QUERY-COMPARISON-VIZIQO.md](./QUERY-COMPARISON-VIZIQO.md) - Query performance comparison
+- [ENV-SETUP.md](./setup/ENV-SETUP.md) - Environment setup guide
+- [MIGRATION-GUIDE.md](./setup/MIGRATION-GUIDE.md) - MongoDB to PostgreSQL migration guide
+- [PRISMA-REGENERATE.md](./setup/PRISMA-REGENERATE.md) - Prisma client regeneration
+- [MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md) - Messaging provider configuration
+- [META_WHATSAPP_SETUP.md](./setup/META_WHATSAPP_SETUP.md) - WhatsApp Business API setup
+- [SENDGRID_INBOUND_PARSE_SETUP.md](./setup/SENDGRID_INBOUND_PARSE_SETUP.md) - SendGrid inbound parse setup
+- [WORKSPACE_PROVIDER_CREDENTIALS.md](./setup/WORKSPACE_PROVIDER_CREDENTIALS.md) - Workspace provider credentials
 
-### **📧 Email Features**
-- [EMAIL-TEMPLATE-LIBRARY-COMPLETE.md](./EMAIL-TEMPLATE-LIBRARY-COMPLETE.md) - Email template library
-- [EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md](./EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md) - Best practices review
-- [EMAIL-TESTING-GUIDE.md](./EMAIL-TESTING-GUIDE.md) - Email testing guide
-- [SEND-TEST-EMAIL-COMPLETE.md](./SEND-TEST-EMAIL-COMPLETE.md) - Send test email feature
-- [SEND-TEST-CURRENT-CONTENT.md](./SEND-TEST-CURRENT-CONTENT.md) - Test email content guide
-- [QUICK-EMAIL-TEST.md](./QUICK-EMAIL-TEST.md) - Quick email testing
+### **🎨 Features & Guides** (`/features`)
+Feature-specific documentation and guides:
 
-### **🔧 Template System**
-- [TEMPLATE-BACKEND-SOLUTION.md](./TEMPLATE-BACKEND-SOLUTION.md) - Backend template solution
-- [TEMPLATE-FINAL-FIX.md](./TEMPLATE-FINAL-FIX.md) - Final template fixes
-- [TEMPLATE-DEBUG-GUIDE.md](./TEMPLATE-DEBUG-GUIDE.md) - Template debugging
-- [TEMPLATE-STORAGE-FIX.md](./TEMPLATE-STORAGE-FIX.md) - Template storage fixes
-- [TEMPLATE-HTML-FIX.md](./TEMPLATE-HTML-FIX.md) - HTML rendering fixes
-- [TEMPLATE-LOADING-FIX.md](./TEMPLATE-LOADING-FIX.md) - Template loading fixes
-- [TEMPLATE-LIBRARY-QUICK-START.md](./TEMPLATE-LIBRARY-QUICK-START.md) - Quick start guide
+- [EMAIL-TESTING-GUIDE.md](./features/EMAIL-TESTING-GUIDE.md) - Email testing guide
+- [EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md](./features/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md) - Email template best practices
+- [TEMPLATE-LIBRARY-QUICK-START.md](./features/TEMPLATE-LIBRARY-QUICK-START.md) - Template library quick start
+- [TEMPLATE-DEBUG-GUIDE.md](./features/TEMPLATE-DEBUG-GUIDE.md) - Template debugging guide
+- [CONSENT_MANAGEMENT_GUIDE.md](./features/CONSENT_MANAGEMENT_GUIDE.md) - Consent management & compliance
+- [QUICK-EMAIL-TEST.md](./features/QUICK-EMAIL-TEST.md) - Quick email testing
+- [SEND-TEST-CURRENT-CONTENT.md](./features/SEND-TEST-CURRENT-CONTENT.md) - Test email content guide
 
-### **🪝 Webhooks**
-- [HIGH-VOLUME-WEBHOOKS.md](./HIGH-VOLUME-WEBHOOKS.md) - High-volume webhook system
-- [WEBHOOK-IMPROVEMENTS.md](./WEBHOOK-IMPROVEMENTS.md) - Webhook improvements
-- [WEBHOOK-DISASTER-RECOVERY.md](./WEBHOOK-DISASTER-RECOVERY.md) - Disaster recovery
-- [WEBHOOK-COMPARISON.md](./WEBHOOK-COMPARISON.md) - Webhook system comparison
-- [WEBHOOK-LOCAL-DEVELOPMENT.md](./WEBHOOK-LOCAL-DEVELOPMENT.md) - Local development
-- [WEBHOOK-ROUTE-FIX.md](./WEBHOOK-ROUTE-FIX.md) - Route fixes
-- [SNS-CONFIRMATION-FIX.md](./SNS-CONFIRMATION-FIX.md) - SNS confirmation fix
+### **🚢 Deployment & Production** (`/deployment`)
+Deployment and production readiness:
 
-### **🔐 Security & Technical Debt**
-- [CRITICAL-TECH-DEBT-COMPLETE.md](./CRITICAL-TECH-DEBT-COMPLETE.md) - Critical tech debt resolution
-- [TECHNICAL-DEBT-ADDED-TO-STATUS.md](./TECHNICAL-DEBT-ADDED-TO-STATUS.md) - Tech debt tracking
-- [RATE-LIMITING-COMPLETE.md](./RATE-LIMITING-COMPLETE.md) - Rate limiting implementation
-- [RATE-LIMITING-STRATEGY.md](./RATE-LIMITING-STRATEGY.md) - Rate limiting strategy
-- [HTML-GENERATOR-COMPLETE.md](./HTML-GENERATOR-COMPLETE.md) - HTML generator extraction
-- [TEST-EMAIL-LOGGING-COMPLETE.md](./TEST-EMAIL-LOGGING-COMPLETE.md) - Test email audit logging
+- [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) - Deployment guide
+- [PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md) - Production readiness checklist
 
-### **🎨 Features & Improvements**
-- [CAMPAIGN-DETAIL-IMPROVEMENTS-COMPLETE.md](./CAMPAIGN-DETAIL-IMPROVEMENTS-COMPLETE.md) - Campaign detail page
-- [UNSUBSCRIBE-SYSTEM-COMPLETE.md](./UNSUBSCRIBE-SYSTEM-COMPLETE.md) - Unsubscribe system
-- [EXPERT-IMPROVEMENTS-COMPLETE.md](./EXPERT-IMPROVEMENTS-COMPLETE.md) - Expert improvements
+### **🔧 Troubleshooting** (`/troubleshooting`)
+Troubleshooting guides for common issues:
 
-### **📦 Package Management**
-- [PACKAGE-UPDATES.md](./PACKAGE-UPDATES.md) - Package update history
+- [TEST_EMAIL_REPLIES.md](./troubleshooting/TEST_EMAIL_REPLIES.md) - Email reply testing
+- [TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md) - Email reply troubleshooting
+- [SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md) - SendGrid webhook issues
 
-### **📋 Planning & Architecture**
-- [WORLD-CLASS-ROADMAP.md](./WORLD-CLASS-ROADMAP.md) - Product roadmap
-- [INDUSTRY-GAP-ANALYSIS.md](./INDUSTRY-GAP-ANALYSIS.md) - Gap analysis
-- [DOCUMENTATION.md](./DOCUMENTATION.md) - Main documentation
-- [DOCUMENTATION-REVIEW-COMPLETE.md](./DOCUMENTATION-REVIEW-COMPLETE.md) - Documentation review
-- [MESSAGING-PROVIDERS-SETUP.md](./MESSAGING-PROVIDERS-SETUP.md) - Messaging provider setup
+### **📖 Reference Documentation** (`/reference`)
+Technical reference and architecture documentation:
+
+- [RATE-LIMITING-STRATEGY.md](./reference/RATE-LIMITING-STRATEGY.md) - Rate limiting strategy
+- [RATE-LIMITING-DATABASE-DRIVEN.md](./reference/RATE-LIMITING-DATABASE-DRIVEN.md) - Database-driven rate limits
+- [RATE-LIMITING-USER-BASED.md](./reference/RATE-LIMITING-USER-BASED.md) - User-based rate limits
+- [HIGH-VOLUME-WEBHOOKS.md](./reference/HIGH-VOLUME-WEBHOOKS.md) - High-volume webhook system
+- [WEBHOOK-COMPARISON.md](./reference/WEBHOOK-COMPARISON.md) - Webhook system comparison
+- [WEBHOOK-DISASTER-RECOVERY.md](./reference/WEBHOOK-DISASTER-RECOVERY.md) - Webhook disaster recovery
+- [WEBHOOK-IMPROVEMENTS.md](./reference/WEBHOOK-IMPROVEMENTS.md) - Webhook improvements
+- [WEBHOOK-LOCAL-DEVELOPMENT.md](./reference/WEBHOOK-LOCAL-DEVELOPMENT.md) - Local webhook development
+- [SPAM-DETECTION-BEST-PRACTICES.md](./reference/SPAM-DETECTION-BEST-PRACTICES.md) - Spam detection best practices
+- [PACKAGE-UPDATES.md](./reference/PACKAGE-UPDATES.md) - Package update history
+
+### **📦 Archive** (`/archive`)
+Archived documentation (historical reference):
+
+- [SES-PRODUCTION-ACCESS-REQUEST-ARCHIVED.md](./archive/SES-PRODUCTION-ACCESS-REQUEST-ARCHIVED.md)
+- [SPF-DKIM-DMARC-SES-IMPLEMENTATION-ARCHIVED.md](./archive/SPF-DKIM-DMARC-SES-IMPLEMENTATION-ARCHIVED.md)
+
+---
+
+## 🔍 **Quick Links**
+
+### **Getting Started**
+- **First Time Setup:** [setup/ENV-SETUP.md](./setup/ENV-SETUP.md)
+- **Database Migration:** [setup/MIGRATION-GUIDE.md](./setup/MIGRATION-GUIDE.md)
+- **Provider Setup:** [setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md)
+
+### **Common Tasks**
+- **Email Testing:** [features/EMAIL-TESTING-GUIDE.md](./features/EMAIL-TESTING-GUIDE.md)
+- **Template Library:** [features/TEMPLATE-LIBRARY-QUICK-START.md](./features/TEMPLATE-LIBRARY-QUICK-START.md)
+- **Deployment:** [deployment/DEPLOYMENT.md](./deployment/DEPLOYMENT.md)
+
+### **Troubleshooting**
+- **Email Issues:** [troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md)
+- **Webhook Issues:** [troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md)
 
 ---
 
@@ -77,20 +88,18 @@ This folder contains all project documentation files organized by category.
 
 ### **Specifications**
 - [../Specs/](../Specs/) - All product specifications (PRD, technical architecture, etc.)
+- [../Specs/viziqo_project_status.md](../Specs/viziqo_project_status.md) - **Project Status & Progress Tracker** ⭐
 
 ### **Package-Specific**
 - [../packages/database/README.md](../packages/database/README.md) - Database package documentation
 
 ---
 
-## 🔍 **Quick Links**
+## 📋 **Main Documentation Files**
 
-- **Getting Started:** [ENV-SETUP.md](./ENV-SETUP.md)
-- **Deployment:** [DEPLOYMENT.md](./DEPLOYMENT.md)
-- **Email Testing:** [EMAIL-TESTING-GUIDE.md](./EMAIL-TESTING-GUIDE.md)
-- **Roadmap:** [WORLD-CLASS-ROADMAP.md](./WORLD-CLASS-ROADMAP.md)
+- [DOCUMENTATION.md](./DOCUMENTATION.md) - Main documentation index
 
 ---
 
-**Last Updated:** December 10, 2025
-
+**Last Updated:** December 14, 2025  
+**Organization:** Files organized into logical folders for easy navigation

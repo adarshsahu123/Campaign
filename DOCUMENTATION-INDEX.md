@@ -1,6 +1,6 @@
 # VIZIQO Documentation Index
 
-_Last updated: 11 Dec 2025_
+_Last updated: December 14, 2025_
 
 Quick navigation to all VIZIQO documentation.
 
@@ -11,10 +11,13 @@ Quick navigation to all VIZIQO documentation.
 ### **For Quick Overview:**
 1. 📄 **[QUICK-SUMMARY.md](./QUICK-SUMMARY.md)** - TL;DR of VIZIQO (read this first!)
 2. 📄 **[STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md)** - Why we chose SendGrid, competitive strategy
-3. 📄 **[README.md](./README.md)** - Setup instructions, getting started
+3. 📄 **[README.md](./README.md)** - Project overview, tech stack, features
+4. 🚀 **[GETTING-STARTED.md](./GETTING-STARTED.md)** - Quick start guide (5-minute setup)
+5. 🤝 **[CONTRIBUTING.md](./CONTRIBUTING.md)** - Contribution guidelines and coding standards
+6. 📋 **[CHANGELOG.md](./CHANGELOG.md)** - Version history and changes
 
 ### **For Detailed Status:**
-4. 📄 **[Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md)** - Complete project status (1600+ lines)
+4. 📄 **[Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md)** - Complete project status with Strategic Development Roadmap ⭐
 5. 📄 **[APPLICATION-CONFIG-INDEX.md](./APPLICATION-CONFIG-INDEX.md)** - All configuration/seed data locations
 
 ---
@@ -25,100 +28,89 @@ Quick navigation to all VIZIQO documentation.
 
 **Getting Started:**
 - [README.md](./README.md) - Project setup, development workflow
-- [docs/ENV-SETUP.md](./docs/ENV-SETUP.md) - Environment variables configuration
+- [docs/setup/ENV-SETUP.md](./docs/setup/ENV-SETUP.md) - Environment variables configuration
+- [docs/setup/MIGRATION-GUIDE.md](./docs/setup/MIGRATION-GUIDE.md) - MongoDB to PostgreSQL migration guide
+- [docs/setup/PRISMA-REGENERATE.md](./docs/setup/PRISMA-REGENERATE.md) - Prisma client regeneration guide
 
 **Database:**
 - [packages/database/seed-data/README.md](./packages/database/seed-data/README.md) - Seed data management guide
-- [docs/SEED-DATA-JSON-MIGRATION-COMPLETE.md](./docs/SEED-DATA-JSON-MIGRATION-COMPLETE.md) - Seed data centralization
-- [docs/PRISMA-REGENERATE.md](./docs/PRISMA-REGENERATE.md) - Prisma client regeneration guide
-- [docs/MIGRATION-COMPLETE.md](./docs/MIGRATION-COMPLETE.md) - Database migration status
+- [packages/database/README.md](./packages/database/README.md) - Database package documentation
+
+**Provider Setup:**
+- [docs/setup/MESSAGING-PROVIDERS-SETUP.md](./docs/setup/MESSAGING-PROVIDERS-SETUP.md) - Messaging provider configuration
+- [docs/setup/META_WHATSAPP_SETUP.md](./docs/setup/META_WHATSAPP_SETUP.md) - WhatsApp Business API setup
+- [docs/setup/SENDGRID_INBOUND_PARSE_SETUP.md](./docs/setup/SENDGRID_INBOUND_PARSE_SETUP.md) - SendGrid inbound parse setup
+- [docs/setup/WORKSPACE_PROVIDER_CREDENTIALS.md](./docs/setup/WORKSPACE_PROVIDER_CREDENTIALS.md) - Workspace provider credentials
 
 **Deployment:**
-- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) - Production deployment guide
-- [docs/PRODUCTION-DEPLOYMENT-COMPLETE.md](./docs/PRODUCTION-DEPLOYMENT-COMPLETE.md) - Production setup complete
-- [docs/PRODUCTION-READY.md](./docs/PRODUCTION-READY.md) - Production readiness checklist
+- [docs/deployment/DEPLOYMENT.md](./docs/deployment/DEPLOYMENT.md) - Production deployment guide
+- [docs/deployment/PRODUCTION-READY.md](./docs/deployment/PRODUCTION-READY.md) - Production readiness checklist
 
 ---
 
-### **📧 Email System**
+### **📧 Email & Features**
 
-**Core Features:**
-- [docs/SPF-DKIM-DMARC-SETUP-COMPLETE.md](./docs/SPF-DKIM-DMARC-SETUP-COMPLETE.md) - Email authentication setup
-- [docs/EMAIL-TEMPLATE-LIBRARY-COMPLETE.md](./docs/EMAIL-TEMPLATE-LIBRARY-COMPLETE.md) - Template system
-- [docs/SEND-TEST-EMAIL-COMPLETE.md](./docs/SEND-TEST-EMAIL-COMPLETE.md) - Test email functionality
-- [docs/EMAIL-VALIDATION-COMPLETE.md](./docs/EMAIL-VALIDATION-COMPLETE.md) - Email content validation
+**Email Testing:**
+- [docs/features/EMAIL-TESTING-GUIDE.md](./docs/features/EMAIL-TESTING-GUIDE.md) - Email testing procedures
+- [docs/features/QUICK-EMAIL-TEST.md](./docs/features/QUICK-EMAIL-TEST.md) - Quick test guide
+- [docs/features/SEND-TEST-CURRENT-CONTENT.md](./docs/features/SEND-TEST-CURRENT-CONTENT.md) - Test email content guide
 
-**Technical Implementation:**
-- [docs/HTML-GENERATOR-COMPLETE.md](./docs/HTML-GENERATOR-COMPLETE.md) - Shared HTML generation utility
-- [docs/SEND-TEST-CURRENT-CONTENT.md](./docs/SEND-TEST-CURRENT-CONTENT.md) - Test email with current content
-- [docs/TEST-EMAIL-LOGGING-COMPLETE.md](./docs/TEST-EMAIL-LOGGING-COMPLETE.md) - Test email audit logging
-- [docs/UNSUBSCRIBE-SYSTEM-COMPLETE.md](./docs/UNSUBSCRIBE-SYSTEM-COMPLETE.md) - Unsubscribe functionality
+**Templates:**
+- [docs/features/TEMPLATE-LIBRARY-QUICK-START.md](./docs/features/TEMPLATE-LIBRARY-QUICK-START.md) - Template library quick start
+- [docs/features/TEMPLATE-DEBUG-GUIDE.md](./docs/features/TEMPLATE-DEBUG-GUIDE.md) - Template debugging guide
+- [docs/features/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md](./docs/features/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md) - Best practices review
 
-**Email Validation:**
-- [docs/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md](./docs/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md) - Best practices review
-- [docs/SPAM-DETECTION-BEST-PRACTICES.md](./docs/SPAM-DETECTION-BEST-PRACTICES.md) - Spam detection guidelines
-
-**Testing:**
-- [docs/EMAIL-TESTING-GUIDE.md](./docs/EMAIL-TESTING-GUIDE.md) - Email testing procedures
-- [docs/QUICK-EMAIL-TEST.md](./docs/QUICK-EMAIL-TEST.md) - Quick test guide
-
-**Troubleshooting:**
-- [docs/TEMPLATE-LOADING-FIX.md](./docs/TEMPLATE-LOADING-FIX.md) - Template loading issues
-- [docs/TEMPLATE-STORAGE-FIX.md](./docs/TEMPLATE-STORAGE-FIX.md) - Template storage solutions
-- [docs/TEMPLATE-HTML-FIX.md](./docs/TEMPLATE-HTML-FIX.md) - HTML rendering fixes
+**Compliance:**
+- [docs/features/CONSENT_MANAGEMENT_GUIDE.md](./docs/features/CONSENT_MANAGEMENT_GUIDE.md) - Consent management & compliance
 
 ---
 
 ### **🔧 Technical Architecture**
 
-**Backend:**
-- [docs/RATE-LIMITING-COMPLETE.md](./docs/RATE-LIMITING-COMPLETE.md) - Rate limiting implementation
-- [docs/RATE-LIMITING-USER-BASED.md](./docs/RATE-LIMITING-USER-BASED.md) - User-based rate limits
-- [docs/RATE-LIMITING-DATABASE-DRIVEN.md](./docs/RATE-LIMITING-DATABASE-DRIVEN.md) - Dynamic rate limit config
-- [docs/WINSTON-LOGGING-COMPLETE.md](./docs/WINSTON-LOGGING-COMPLETE.md) - Winston logging setup
+**Rate Limiting:**
+- [docs/reference/RATE-LIMITING-STRATEGY.md](./docs/reference/RATE-LIMITING-STRATEGY.md) - Rate limiting strategy
+- [docs/reference/RATE-LIMITING-USER-BASED.md](./docs/reference/RATE-LIMITING-USER-BASED.md) - User-based rate limits
+- [docs/reference/RATE-LIMITING-DATABASE-DRIVEN.md](./docs/reference/RATE-LIMITING-DATABASE-DRIVEN.md) - Dynamic rate limit config
 
 **Webhooks:**
-- [docs/HIGH-VOLUME-WEBHOOKS.md](./docs/HIGH-VOLUME-WEBHOOKS.md) - High-volume webhook handling
-- [docs/WEBHOOK-COMPARISON.md](./docs/WEBHOOK-COMPARISON.md) - Webhook architecture comparison
-- [docs/WEBHOOK-DISASTER-RECOVERY.md](./docs/WEBHOOK-DISASTER-RECOVERY.md) - Disaster recovery strategy
-- [docs/WEBHOOK-LOCAL-DEVELOPMENT.md](./docs/WEBHOOK-LOCAL-DEVELOPMENT.md) - Local webhook testing
-- [docs/WEBHOOK-IMPROVEMENTS.md](./docs/WEBHOOK-IMPROVEMENTS.md) - Webhook optimization
-- [docs/SNS-CONFIRMATION-FIX.md](./docs/SNS-CONFIRMATION-FIX.md) - SNS webhook confirmation fix
+- [docs/reference/HIGH-VOLUME-WEBHOOKS.md](./docs/reference/HIGH-VOLUME-WEBHOOKS.md) - High-volume webhook handling
+- [docs/reference/WEBHOOK-COMPARISON.md](./docs/reference/WEBHOOK-COMPARISON.md) - Webhook architecture comparison
+- [docs/reference/WEBHOOK-DISASTER-RECOVERY.md](./docs/reference/WEBHOOK-DISASTER-RECOVERY.md) - Disaster recovery strategy
+- [docs/reference/WEBHOOK-LOCAL-DEVELOPMENT.md](./docs/reference/WEBHOOK-LOCAL-DEVELOPMENT.md) - Local webhook testing
+- [docs/reference/WEBHOOK-IMPROVEMENTS.md](./docs/reference/WEBHOOK-IMPROVEMENTS.md) - Webhook optimization
 
-**Technical Debt:**
-- [docs/CRITICAL-TECH-DEBT-COMPLETE.md](./docs/CRITICAL-TECH-DEBT-COMPLETE.md) - Critical issues resolved
-- [docs/TECHNICAL-DEBT-ADDED-TO-STATUS.md](./docs/TECHNICAL-DEBT-ADDED-TO-STATUS.md) - Tech debt tracking
+**Best Practices:**
+- [docs/reference/SPAM-DETECTION-BEST-PRACTICES.md](./docs/reference/SPAM-DETECTION-BEST-PRACTICES.md) - Spam detection guidelines
+- [docs/reference/PACKAGE-UPDATES.md](./docs/reference/PACKAGE-UPDATES.md) - Package version updates
 
 ---
 
-### **📊 Campaigns & Features**
+### **🔧 Troubleshooting**
 
-- [docs/CAMPAIGN-DETAIL-IMPROVEMENTS-COMPLETE.md](./docs/CAMPAIGN-DETAIL-IMPROVEMENTS-COMPLETE.md) - Campaign detail enhancements
-- [docs/MESSAGING-PROVIDERS-SETUP.md](./docs/MESSAGING-PROVIDERS-SETUP.md) - Email/SMS/WhatsApp provider setup
+**Email Issues:**
+- [docs/troubleshooting/TEST_EMAIL_REPLIES.md](./docs/troubleshooting/TEST_EMAIL_REPLIES.md) - Email reply testing
+- [docs/troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md](./docs/troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md) - Email reply troubleshooting
+
+**Webhook Issues:**
+- [docs/troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./docs/troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md) - SendGrid webhook troubleshooting
 
 ---
 
 ### **🔍 Analysis & Strategy**
 
 **Project Management:**
-- [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md) - **MAIN STATUS FILE** (complete progress)
+- [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md) - **MAIN STATUS FILE** (complete progress + Strategic Development Roadmap) ⭐
 - [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md) - Strategic decisions & rationale
 - [QUICK-SUMMARY.md](./QUICK-SUMMARY.md) - Quick overview (TL;DR)
 
-**Competitive Analysis:**
-- [docs/INDUSTRY-GAP-ANALYSIS.md](./docs/INDUSTRY-GAP-ANALYSIS.md) - Market gaps and opportunities
-- [docs/QUERY-COMPARISON-VIZIQO.md](./docs/QUERY-COMPARISON-VIZIQO.md) - Performance comparisons
-
-**Roadmap:**
-- [docs/WORLD-CLASS-ROADMAP.md](./docs/WORLD-CLASS-ROADMAP.md) - Long-term vision
-
----
-
-### **🔄 Package Updates & Maintenance**
-
-- [docs/PACKAGE-UPDATES.md](./docs/PACKAGE-UPDATES.md) - Package version updates
-- [docs/DOCUMENTATION-REVIEW-COMPLETE.md](./docs/DOCUMENTATION-REVIEW-COMPLETE.md) - Documentation review status
-- [docs/EXPERT-IMPROVEMENTS-COMPLETE.md](./docs/EXPERT-IMPROVEMENTS-COMPLETE.md) - Expert-level improvements
+**Product Specifications:**
+- [Specs/viziqo_prd.md](./Specs/viziqo_prd.md) - Product Requirements Document
+- [Specs/viziqo_analytics_reporting_dashboards.md](./Specs/viziqo_analytics_reporting_dashboards.md) - Analytics specification
+- [Specs/viziqo_ai_automation_intelligence.md](./Specs/viziqo_ai_automation_intelligence.md) - AI & Automation specification
+- [Specs/viziqo_integrations_ecosystem.md](./Specs/viziqo_integrations_ecosystem.md) - Integrations specification
+- [Specs/viziqo_messaging_channels_compliance.md](./Specs/viziqo_messaging_channels_compliance.md) - Messaging channels specification
+- [Specs/viziqo_pricing_billing_revenue_system.md](./Specs/viziqo_pricing_billing_revenue_system.md) - Pricing & billing specification
+- [Specs/viziqo_ui_ux_component_specification.md](./Specs/viziqo_ui_ux_component_specification.md) - UI/UX specification
 
 ---
 
@@ -138,52 +130,46 @@ Quick navigation to all VIZIQO documentation.
 → Read [QUICK-SUMMARY.md](./QUICK-SUMMARY.md) (5 min)
 
 **Set Up Development Environment:**
-→ Follow [README.md](./README.md) + [docs/ENV-SETUP.md](./docs/ENV-SETUP.md) (30 min)
+→ Follow [GETTING-STARTED.md](./GETTING-STARTED.md) (5 min) or [README.md](./README.md) + [docs/setup/ENV-SETUP.md](./docs/setup/ENV-SETUP.md) (30 min)
 
 **Check Project Status:**
-→ Open [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md) (detailed)
+→ Open [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md) (detailed + roadmap)
 
 **Understand Strategic Decisions:**
 → Read [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md) (10 min)
 
 **Deploy to Production:**
-→ Follow [docs/PRODUCTION-DEPLOYMENT-COMPLETE.md](./docs/PRODUCTION-DEPLOYMENT-COMPLETE.md)
+→ Follow [docs/deployment/DEPLOYMENT.md](./docs/deployment/DEPLOYMENT.md)
 
 **Test Email Sending:**
-→ Follow [docs/QUICK-EMAIL-TEST.md](./docs/QUICK-EMAIL-TEST.md)
+→ Follow [docs/features/QUICK-EMAIL-TEST.md](./docs/features/QUICK-EMAIL-TEST.md)
 
 **Manage Seed Data:**
 → Follow [packages/database/seed-data/README.md](./packages/database/seed-data/README.md)
 
 **Troubleshoot Issues:**
-→ Check relevant guides in [docs/](./docs/) folder
+→ Check [docs/troubleshooting/](./docs/troubleshooting/) folder
 
 ---
 
-## 📝 **Documentation Standards**
+## 📝 **Documentation Structure**
 
-### **File Naming:**
-- `FEATURE-NAME-COMPLETE.md` - Feature implementation complete
-- `FEATURE-NAME-GUIDE.md` - How-to guide
-- `FEATURE-NAME-FIX.md` - Bug fix documentation
-- `FEATURE-NAME-ARCHIVED.md` - Historical/obsolete docs
+### **Organized Folders:**
+- **`docs/setup/`** - Setup and configuration guides
+- **`docs/features/`** - Feature-specific documentation
+- **`docs/deployment/`** - Deployment and production guides
+- **`docs/troubleshooting/`** - Troubleshooting guides
+- **`docs/reference/`** - Technical reference documentation
+- **`docs/archive/`** - Archived/historical documents
 
-### **Document Structure:**
-```markdown
-# Title
-
-_Last updated: DD MMM YYYY_
-
-Brief description
-
----
-
-## Context/Problem
-## Solution
-## Implementation
-## Testing
-## Next Steps
-```
+### **Main Files:**
+- **`README.md`** - Main project README (root)
+- **`GETTING-STARTED.md`** - Quick start guide (5-minute setup)
+- **`CONTRIBUTING.md`** - Contribution guidelines
+- **`CHANGELOG.md`** - Version history
+- **`Specs/viziqo_project_status.md`** - Project status & roadmap ⭐
+- **`docs/README.md`** - Documentation index
+- **`DOCUMENTATION-INDEX.md`** - This file (navigation index)
 
 ---
 
@@ -193,15 +179,15 @@ Brief description
 - Project Status: Daily during active development
 - README: When setup process changes
 - Strategic Decisions: When major decisions are made
-- This Index: When new docs are added
+- This Index: When new docs are added or structure changes
 
-**Last Review:** 11 Dec 2025
+**Last Review:** December 14, 2025  
+**Documentation Status:** ✅ Organized and up-to-date
 
 ---
 
-**Total Documents:** 60+ files  
+**Total Documents:** 30+ active files (organized)  
 **Main Status File:** `Specs/viziqo_project_status.md`  
 **Quick Reference:** This file!
 
 _Navigate efficiently, build better!_ 🚀
-

@@ -27,20 +27,25 @@
 
 > 📖 **Quick Overview:** See [QUICK-SUMMARY.md](./QUICK-SUMMARY.md)  
 > 📊 **Full Status:** See [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md)  
-> 🎯 **Strategy:** See [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md)
+> 🎯 **Strategy:** See [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md)  
+> 🚀 **Getting Started:** See [GETTING-STARTED.md](./GETTING-STARTED.md)  
+> 🤝 **Contributing:** See [CONTRIBUTING.md](./CONTRIBUTING.md)  
+> 📋 **Changelog:** See [CHANGELOG.md](./CHANGELOG.md)
 
 ---
 
 ## 🚀 Quick Start
 
+> 📖 **For detailed setup instructions, see [GETTING-STARTED.md](./GETTING-STARTED.md)**
+
 ### Prerequisites
 
 - Node.js 22+
 - pnpm 9+
-- MongoDB 7+ (local or MongoDB Atlas)
-- Redis (optional, for queues)
+- PostgreSQL 16+ (with TimescaleDB extension)
+- Redis (for queues and caching)
 
-### Installation
+### Quick Setup
 
 ```bash
 # Clone the repository
@@ -50,33 +55,13 @@ cd viziqo
 # Install dependencies
 pnpm install
 
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your MongoDB connection string
-```
+# Start services (Docker)
+docker-compose up -d
 
-### MongoDB Setup
+# Setup database
+pnpm db:migrate
 
-**Option 1: MongoDB Atlas (Recommended)**
-```env
-DATABASE_URL="mongodb+srv://<username>:<password>@<cluster>.mongodb.net/viziqo"
-```
-
-**Option 2: Local MongoDB**
-```env
-DATABASE_URL="mongodb://localhost:27017/viziqo"
-```
-
-### Run the Project
-
-```bash
-# Generate Prisma client
-pnpm db:generate
-
-# Push database schema to MongoDB
-pnpm db:push
-
-# Start development servers
+# Start development
 pnpm dev
 ```
 
@@ -84,7 +69,7 @@ pnpm dev
 
 - **Frontend**: http://localhost:3000
 - **API**: http://localhost:4000
-- **API Docs**: http://localhost:4000/docs
+- **API Docs**: http://localhost:4000/docs (Swagger)
 
 ---
 
@@ -141,7 +126,7 @@ viziqo/
 
 ### Backend
 - **Framework**: NestJS 10
-- **Database**: MongoDB + Prisma
+- **Database**: PostgreSQL 16 + TimescaleDB + Prisma
 - **Auth**: JWT + Passport
 - **Queue**: BullMQ (Redis)
 - **Docs**: Swagger/OpenAPI
@@ -265,11 +250,16 @@ GET    /api/v1/analytics/dashboard # Dashboard stats
 
 ## 🤝 Contributing
 
+We welcome contributions! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
+
+**Quick steps:**
 1. Fork the repository
-2. Create a feature branch
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run tests
+4. Run tests (`pnpm test`)
 5. Submit a pull request
+
+For detailed contribution guidelines, coding standards, and commit conventions, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ---
 

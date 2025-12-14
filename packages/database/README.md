@@ -1,40 +1,43 @@
 # @viziqo/database
 
-MongoDB database package using Prisma ORM.
+PostgreSQL database package using Prisma ORM with TimescaleDB extension.
 
 ## Setup
 
-### 1. MongoDB Connection
+### 1. PostgreSQL Connection
 
-**Option A: MongoDB Atlas (Recommended)**
-1. Create free account at https://www.mongodb.com/atlas
-2. Create a cluster
-3. Get connection string
+**Option A: Docker (Recommended)**
+```bash
+# Start PostgreSQL + Redis
+docker-compose up -d
+```
 
-**Option B: Local MongoDB**
-1. Install MongoDB Community Edition
-2. Start MongoDB service
+**Option B: Local PostgreSQL**
+1. Install PostgreSQL 16+
+2. Install TimescaleDB extension
+3. Create database: `CREATE DATABASE viziqo;`
+4. Enable extension: `CREATE EXTENSION IF NOT EXISTS timescaledb;`
 
 ### 2. Environment Variable
 
 Add to your `.env` file:
 
 ```env
-# MongoDB Atlas
-DATABASE_URL="mongodb+srv://<username>:<password>@<cluster>.mongodb.net/viziqo?retryWrites=true&w=majority"
+# PostgreSQL (Docker)
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
 
-# OR Local MongoDB
-DATABASE_URL="mongodb://localhost:27017/viziqo"
+# OR Local PostgreSQL
+DATABASE_URL="postgresql://postgres:password@localhost:5432/viziqo?schema=public"
 ```
 
-### 3. Generate & Push
+### 3. Generate & Migrate
 
 ```bash
 # Generate Prisma client
 pnpm db:generate
 
-# Push schema to MongoDB
-pnpm db:push
+# Run database migrations
+pnpm db:migrate
 
 # Open Prisma Studio (GUI)
 pnpm db:studio
@@ -45,9 +48,11 @@ pnpm db:studio
 | Command | Description |
 |---------|-------------|
 | `pnpm db:generate` | Generate Prisma client |
-| `pnpm db:push` | Push schema to database |
+| `pnpm db:migrate` | Run database migrations |
+| `pnpm db:push` | Push schema changes (dev only) |
 | `pnpm db:studio` | Open Prisma Studio GUI |
 | `pnpm db:seed` | Seed database with sample data |
+| `pnpm db:reset` | Reset database (⚠️ deletes all data) |
 
 ## Schema
 
@@ -63,3 +68,14 @@ The schema is defined in `prisma/schema.prisma` and includes:
 - **Inbox** - WhatsApp conversations
 - **Billing** - Wallet & invoices
 - **Event** - Analytics events
+
+## TimescaleDB
+
+TimescaleDB extension is enabled for time-series data optimization. Tables like `Message`, `Event`, and `AuditLog` can be converted to hypertables for better performance.
+
+**Note:** Hypertables require composite primary keys. See migration guide for details.
+
+## Migration from MongoDB
+
+If migrating from MongoDB, see:
+- [docs/setup/MIGRATION-GUIDE.md](../../docs/setup/MIGRATION-GUIDE.md)

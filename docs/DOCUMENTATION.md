@@ -2,6 +2,8 @@
 
 Welcome to VIZIQO - A production-ready, high-performance marketing automation platform.
 
+> 📚 **For organized documentation, see [docs/README.md](./README.md)**
+
 ---
 
 ## 📚 Table of Contents
@@ -19,8 +21,8 @@ Welcome to VIZIQO - A production-ready, high-performance marketing automation pl
 
 ### Prerequisites
 - Node.js 20+
-- MongoDB
-- Redis (optional for development)
+- PostgreSQL 16+ (with TimescaleDB)
+- Redis (for queues)
 - pnpm 8+
 
 ### Installation
@@ -51,7 +53,7 @@ pnpm dev
 
 ## 🏗️ Production Deployment
 
-See **[PRODUCTION-DEPLOYMENT-COMPLETE.md](./PRODUCTION-DEPLOYMENT-COMPLETE.md)** for:
+See **[deployment/DEPLOYMENT.md](./deployment/DEPLOYMENT.md)** and **[deployment/PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md)** for:
 - Docker Compose setup (3-instance high availability)
 - Kubernetes deployment
 - Environment configuration
@@ -67,7 +69,7 @@ docker-compose -f docker-compose.prod.yml up -d
 
 ## 🚀 High-Volume Webhooks
 
-See **[HIGH-VOLUME-WEBHOOKS.md](./HIGH-VOLUME-WEBHOOKS.md)** for:
+See **[reference/HIGH-VOLUME-WEBHOOKS.md](./reference/HIGH-VOLUME-WEBHOOKS.md)** for:
 - Architecture (async processing)
 - Throughput: 200+ webhooks/sec
 - Idempotency & duplicate prevention
@@ -84,7 +86,7 @@ See **[HIGH-VOLUME-WEBHOOKS.md](./HIGH-VOLUME-WEBHOOKS.md)** for:
 
 ## 🛡️ Disaster Recovery
 
-See **[WEBHOOK-DISASTER-RECOVERY.md](./WEBHOOK-DISASTER-RECOVERY.md)** for:
+See **[reference/WEBHOOK-DISASTER-RECOVERY.md](./reference/WEBHOOK-DISASTER-RECOVERY.md)** for:
 - Multiple API instances (zero downtime)
 - Webhook backup system
 - Manual replay procedures
@@ -126,17 +128,18 @@ curl -X POST http://localhost:4000/admin/webhooks/replay
     ┌────────┴────────┐
     │                 │
 ┌───▼────┐     ┌─────▼─────┐
-│MongoDB │     │   Redis   │
-└────────┘     └───────────┘
+│PostgreSQL│   │   Redis   │
+│+TimescaleDB│  └───────────┘
+└────────┘
 ```
 
 ### Technology Stack
 
 **Backend:**
 - NestJS 10
-- Prisma (MongoDB)
+- Prisma (PostgreSQL + TimescaleDB)
 - BullMQ (Redis queues)
-- AWS SES, MSG91, Gupshup
+- SendGrid, MSG91, Gupshup
 
 **Frontend:**
 - Next.js 15 (App Router)
@@ -148,7 +151,7 @@ curl -X POST http://localhost:4000/admin/webhooks/replay
 - Docker / Kubernetes
 - Nginx (load balancing)
 - Redis (queues & caching)
-- MongoDB (database)
+- PostgreSQL + TimescaleDB (database)
 
 ---
 
@@ -227,7 +230,7 @@ POST /admin/webhooks/retry/:id   - Retry failed job
 **Required:**
 ```env
 # Database
-DATABASE_URL=mongodb://localhost:27017/viziqo
+DATABASE_URL=postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public
 
 # Redis (for queues)
 REDIS_HOST=localhost
@@ -319,7 +322,7 @@ curl -X POST http://localhost:4000/api/v2/webhooks/ses \
 - ✅ Input sanitization
 - ✅ CORS configured
 - ✅ HTTPS ready
-- ✅ MongoDB authentication
+- ✅ PostgreSQL authentication
 - ✅ Redis password protection
 
 ---
@@ -346,8 +349,8 @@ curl http://localhost:4000/admin/webhooks/failed
 ## 🆘 Troubleshooting
 
 ### API Won't Start
-1. Check MongoDB connection
-2. Check Redis connection (if using queues)
+1. Check PostgreSQL connection
+2. Check Redis connection (for queues)
 3. Verify environment variables
 4. Check port 4000 is available
 
@@ -366,25 +369,30 @@ docker-compose restart api-1 api-2 api-3
 ### Database Issues
 ```bash
 # Check connection
-mongosh mongodb://localhost:27017/viziqo
+docker exec -it viziqo-postgres psql -U viziqo -d viziqo
 
 # Regenerate Prisma Client
 cd packages/database
 pnpm db:generate
+
+# Run migrations
+pnpm db:migrate
 ```
 
 ---
 
 ## 📚 Additional Documentation
 
-- **[PRODUCTION-DEPLOYMENT-COMPLETE.md](./PRODUCTION-DEPLOYMENT-COMPLETE.md)** - Full deployment guide
-- **[PRODUCTION-READY.md](./PRODUCTION-READY.md)** - Production checklist
-- **[HIGH-VOLUME-WEBHOOKS.md](./HIGH-VOLUME-WEBHOOKS.md)** - Webhook architecture
-- **[WEBHOOK-COMPARISON.md](./WEBHOOK-COMPARISON.md)** - Performance comparison
-- **[WEBHOOK-DISASTER-RECOVERY.md](./WEBHOOK-DISASTER-RECOVERY.md)** - Recovery procedures
-- **[WEBHOOK-LOCAL-DEVELOPMENT.md](./WEBHOOK-LOCAL-DEVELOPMENT.md)** - Local webhook setup
-- **[DEPLOYMENT.md](./DEPLOYMENT.md)** - General deployment info
-- **[MESSAGING-PROVIDERS-SETUP.md](./MESSAGING-PROVIDERS-SETUP.md)** - Provider configuration
+See **[docs/README.md](./README.md)** for complete documentation index.
+
+**Quick Links:**
+- **[deployment/DEPLOYMENT.md](./deployment/DEPLOYMENT.md)** - Full deployment guide
+- **[deployment/PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md)** - Production checklist
+- **[reference/HIGH-VOLUME-WEBHOOKS.md](./reference/HIGH-VOLUME-WEBHOOKS.md)** - Webhook architecture
+- **[reference/WEBHOOK-COMPARISON.md](./reference/WEBHOOK-COMPARISON.md)** - Performance comparison
+- **[reference/WEBHOOK-DISASTER-RECOVERY.md](./reference/WEBHOOK-DISASTER-RECOVERY.md)** - Recovery procedures
+- **[reference/WEBHOOK-LOCAL-DEVELOPMENT.md](./reference/WEBHOOK-LOCAL-DEVELOPMENT.md)** - Local webhook setup
+- **[setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md)** - Provider configuration
 
 ---
 
