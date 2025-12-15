@@ -59,11 +59,8 @@ export function EmailComposer({ onSend, placeholder = 'Type your message...', di
         const uploadUrl = workspaceId 
           ? `/uploads/file?workspaceId=${workspaceId}`
           : '/uploads/file';
-        const response = await api.post(uploadUrl, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        });
+        // Don't set Content-Type header - browser will set it automatically with boundary
+        const response = await api.post(uploadUrl, formData);
 
         setAttachments((prev) => [
           ...prev,

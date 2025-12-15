@@ -93,6 +93,9 @@ export class EmailProcessor extends WorkerHost {
       const { provider, name: providerName } = this.getEmailProvider();
       this.logger.log(`Using email provider: ${providerName}`);
 
+      // Note: Campaign images now use public URLs (never expire), so no need to refresh
+      // Other S3 URLs in content will remain as-is (presigned URLs for private files)
+
       // Send email via the selected provider
       const result = await provider.send({
         to,

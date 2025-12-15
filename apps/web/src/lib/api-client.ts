@@ -54,10 +54,22 @@ async function fetchApi<T>(
   }
 
   // Build headers - ensure Authorization is always set if token exists
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options?.headers as Record<string, string> || {}),
-  };
+  const headers: Record<string, string> = {};
+  
+  // Don't set Content-Type for FormData - browser will set it with boundary automatically
+  const isFormData = options?.body instanceof FormData;
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+  
+  // Merge any custom headers (but don't override Content-Type for FormData)
+  if (options?.headers) {
+    Object.entries(options.headers as Record<string, string>).forEach(([key, value]) => {
+      if (!isFormData || key.toLowerCase() !== 'content-type') {
+        headers[key] = value;
+      }
+    });
+  }
 
   // Always add Authorization header if token exists
   if (token) {
@@ -176,23 +188,24 @@ async function fetchApi<T>(
 export const api = {
   get: <T>(endpoint: string) => fetchApi<T>(endpoint, { method: 'GET' }),
   
-  post: <T>(endpoint: string, data?: unknown, options?: { params?: Record<string, string> }) =>
+  post: <T>(endpoint: string, data?: unknown, options?: RequestInit & { params?: Record<string, string> }) =>
     fetchApi<T>(endpoint, {
       method: 'POST',
-      body: data ? JSON.stringify(data) : undefined,
+      body: data instanceof FormData ? data : (data ? JSON.stringify(data) : undefined),
       ...options,
     }),
   
-  put: <T>(endpoint: string, data?: unknown) =>
+  put: <T>(endpoint: string, data?: unknown, options?: RequestInit & { params?: Record<string, string> }) =>
     fetchApi<T>(endpoint, {
       method: 'PUT',
-      body: data ? JSON.stringify(data) : undefined,
+      body: data instanceof FormData ? data : (data ? JSON.stringify(data) : undefined),
+      ...options,
     }),
   
-  patch: <T>(endpoint: string, data?: unknown, options?: { params?: Record<string, string> }) =>
+  patch: <T>(endpoint: string, data?: unknown, options?: RequestInit & { params?: Record<string, string> }) =>
     fetchApi<T>(endpoint, {
       method: 'PATCH',
-      body: data ? JSON.stringify(data) : undefined,
+      body: data instanceof FormData ? data : (data ? JSON.stringify(data) : undefined),
       ...options,
     }),
   

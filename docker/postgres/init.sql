@@ -2,17 +2,11 @@
 -- VIZIQO PostgreSQL + TimescaleDB Initialization
 -- ===========================================
 
--- Enable TimescaleDB extension
+-- Enable TimescaleDB extension (required by Prisma schema)
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
--- Enable UUID extension for CUID compatibility
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- Enable PG_TRGM for fuzzy text search
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
--- Enable BTREE_GIN for composite indexes
-CREATE EXTENSION IF NOT EXISTS btree_gin;
+-- Note: Other extensions (uuid-ossp, pg_trgm, btree_gin) are now managed by Prisma migrations
+-- This ensures Prisma tracks all extensions and prevents drift detection issues
 
 -- ===========================================
 -- SETUP COMPLETE

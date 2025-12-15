@@ -9,9 +9,10 @@ generator client {
 }
 
 datasource db {
-  provider   = "postgresql"
-  url        = env("DATABASE_URL")
-  extensions = [timescaledb]
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL") // Optional: defaults to main database if not set
+  extensions        = [timescaledb]
 }
 
 // ===========================================
@@ -909,23 +910,28 @@ model Attachment {
   inboxMessage   InboxMessage? @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)
 
   // File info
-  filename     String
-  originalName String
+  filename     String // Legacy: Stores S3 key for backward compatibility. Use s3Key instead.
+  originalName String // Original filename as uploaded by user
   mimeType     String
   size         Int // bytes
-  url          String // S3/Storage URL
+  url          String? // Deprecated: Always null. Use presigned URLs via GET /uploads/:id instead.
+  s3Key        String // S3 object key (tenant/workspace/folder/filename) - PRIMARY storage
 
   // Metadata
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenantId    String? // For tenant-level organization
 
   uploadedBy String? // userId
+  folder     String? // Folder category: attachments, campaigns, templates, avatars, etc.
 
   createdAt DateTime @default(now())
 
   @@index([inboxMessageId])
   @@index([workspaceId])
+  @@index([tenantId])
   @@index([createdAt])
+  @@index([s3Key])
 }
 
 // ===========================================

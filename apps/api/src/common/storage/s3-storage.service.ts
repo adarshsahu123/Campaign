@@ -8,11 +8,12 @@ export interface UploadFileOptions {
   file: Express.Multer.File;
   folder?: string;
   workspaceId?: string;
+  tenantId?: string;
   userId?: string;
+  makePublic?: boolean; // For campaign images - make them publicly accessible
 }
 
 export interface UploadResult {
-  url: string;
   key: string;
   filename: string;
   size: number;
@@ -42,21 +43,31 @@ export class S3StorageService {
   }
 
   /**
-   * Upload a file to S3
+   * Upload a file to S3 with proper folder structure: {tenantId}/{workspaceId}/{folder}/{filename}
+   * For campaign images, files are made public (no expiration)
+   * For other files, use presigned URLs (private by default)
    */
   async uploadFile(options: UploadFileOptions): Promise<UploadResult> {
-    const { file, folder = 'uploads', workspaceId, userId } = options;
+    const { file, folder = 'uploads', workspaceId, tenantId, userId, makePublic = false } = options;
 
     // Generate unique filename
     const timestamp = Date.now();
     const randomStr = randomBytes(8).toString('hex');
-    const extension = file.originalname.split('.').pop();
+    const extension = file.originalname.split('.').pop() || 'bin';
     const filename = `${timestamp}-${randomStr}.${extension}`;
     
-    // Build S3 key (path)
-    const key = workspaceId
-      ? `${folder}/${workspaceId}/${filename}`
-      : `${folder}/${filename}`;
+    // Build S3 key with proper structure: tenant/workspace/folder/filename
+    // This ensures proper isolation and organization
+    let key: string;
+    if (tenantId && workspaceId) {
+      key = `${tenantId}/${workspaceId}/${folder}/${filename}`;
+    } else if (workspaceId) {
+      key = `${workspaceId}/${folder}/${filename}`;
+    } else if (tenantId) {
+      key = `${tenantId}/${folder}/${filename}`;
+    } else {
+      key = `${folder}/${filename}`;
+    }
 
     try {
       // Upload to S3
@@ -65,26 +76,26 @@ export class S3StorageService {
         Key: key,
         Body: file.buffer,
         ContentType: file.mimetype,
+        ACL: makePublic ? 'public-read' : undefined, // Make public for campaign images
         Metadata: {
           originalName: file.originalname,
           uploadedBy: userId || 'system',
           workspaceId: workspaceId || '',
+          tenantId: tenantId || '',
+          folder: folder || 'uploads',
         },
       });
 
       await this.s3Client.send(command);
 
-      // Generate public URL
-      const url = `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${key}`;
-
-      this.logger.log(`File uploaded: ${key} (${file.size} bytes)`);
+      this.logger.log(`File uploaded: ${key} (${file.size} bytes)${makePublic ? ' [PUBLIC]' : ' [PRIVATE]'}`);
 
       return {
-        url,
         key,
         filename: file.originalname,
         size: file.size,
         mimeType: file.mimetype,
+        // Note: No URL returned - use getPublicUrl() or getPresignedUrl()
       };
     } catch (error: any) {
       this.logger.error(`Failed to upload file to S3: ${error.message}`, error.stack);
@@ -93,7 +104,18 @@ export class S3StorageService {
   }
 
   /**
+   * Get a public URL for files that are publicly accessible (e.g., campaign images)
+   * This URL never expires - perfect for email campaigns
+   */
+  getPublicUrl(key: string): string {
+    // Construct public S3 URL
+    // Format: https://{bucket}.s3.{region}.amazonaws.com/{key}
+    return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${key}`;
+  }
+
+  /**
    * Get a presigned URL for temporary access (e.g., for downloads)
+   * Use this for private files that need temporary access
    */
   async getPresignedUrl(key: string, expiresIn: number = 3600): Promise<string> {
     try {
@@ -128,12 +150,6 @@ export class S3StorageService {
     }
   }
 
-  /**
-   * Get public URL for a file
-   */
-  getPublicUrl(key: string): string {
-    return `https://${this.bucketName}.s3.${this.region}.amazonaws.com/${key}`;
-  }
 }
 
 

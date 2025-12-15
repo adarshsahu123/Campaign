@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Type,
@@ -23,6 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { generateEmailHtml } from '@viziqo/shared';
+import { api } from '@/lib/api-client';
+import { useAuthStore } from '@/stores/auth-store';
+import { useToast } from '@/hooks/use-toast';
+import { Upload, Loader2 } from 'lucide-react';
 
 export type EmailBlockType = 'text' | 'image' | 'button' | 'divider' | 'spacer';
 
@@ -430,24 +434,7 @@ function BlockSettings({
 
       {/* Image Block Settings */}
       {block.type === 'image' && (
-        <>
-          <div>
-            <label className="text-sm font-medium mb-2 block">Image URL</label>
-            <Input
-              value={block.content.imageUrl || ''}
-              onChange={(e) => onUpdate({ imageUrl: e.target.value })}
-              placeholder="https://example.com/image.jpg"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium mb-2 block">Alt Text</label>
-            <Input
-              value={block.content.imageAlt || ''}
-              onChange={(e) => onUpdate({ imageAlt: e.target.value })}
-              placeholder="Image description"
-            />
-          </div>
-        </>
+        <ImageBlockSettings block={block} onUpdate={onUpdate} />
       )}
 
       {/* Button Block Settings */}
@@ -613,5 +600,128 @@ function getDefaultContent(type: EmailBlockType): EmailBlock['content'] {
     default:
       return {};
   }
+}
+
+// Image Block Settings Component with Upload Support
+function ImageBlockSettings({
+  block,
+  onUpdate,
+}: {
+  block: EmailBlock;
+  onUpdate: (content: Partial<EmailBlock['content']>) => void;
+}) {
+  const { workspace } = useAuthStore();
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: 'Invalid file type',
+        description: 'Please select an image file',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Validate file size (5MB max)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: 'File too large',
+        description: 'Image must be less than 5MB',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('folder', 'campaigns');
+
+      const workspaceId = workspace?.id;
+      if (!workspaceId) {
+        throw new Error('Workspace ID is required');
+      }
+
+      // Don't set Content-Type header - browser will set it automatically with boundary
+      const response = await api.post(`/uploads/image?workspaceId=${workspaceId}`, formData);
+
+      onUpdate({ imageUrl: response.url });
+      toast({
+        title: 'Image uploaded',
+        description: 'Image has been uploaded successfully',
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Upload failed',
+        description: error?.response?.data?.message || 'Failed to upload image',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsUploading(false);
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  return (
+    <>
+      <div>
+        <label className="text-sm font-medium mb-2 block">Image</label>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Input
+              value={block.content.imageUrl || ''}
+              onChange={(e) => onUpdate({ imageUrl: e.target.value })}
+              placeholder="Image URL or upload below"
+              className="flex-1"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileSelect}
+              className="hidden"
+              id={`image-upload-${block.id}`}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+            >
+              {isUploading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Upload className="w-4 h-4" />
+              )}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Enter a URL or click upload to use S3 storage
+          </p>
+        </div>
+      </div>
+      <div>
+        <label className="text-sm font-medium mb-2 block">Alt Text</label>
+        <Input
+          value={block.content.imageAlt || ''}
+          onChange={(e) => onUpdate({ imageAlt: e.target.value })}
+          placeholder="Image description"
+        />
+      </div>
+    </>
+  );
 }
 
