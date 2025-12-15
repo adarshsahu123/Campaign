@@ -3,6 +3,7 @@ import { DatabaseService } from '@/common/database/database.service';
 import { LoggerService } from '@/common/logger/logger.service';
 import { MessageOrchestratorService, SendMessageJob } from '../../messaging/services/message-orchestrator.service';
 import { Channel, MessageStatus } from '@viziqo/database';
+import axios from 'axios';
 // Action types (will be defined in database schema later)
 type ActionType = 'SEND_EMAIL' | 'SEND_SMS' | 'SEND_WHATSAPP' | 'ADD_TAG' | 'REMOVE_TAG' | 'UPDATE_FIELD' | 'CALL_WEBHOOK' | 'ASSIGN_TO_AGENT';
 
@@ -215,9 +216,28 @@ export class AutomationActionService {
       throw new Error('Tag name is required for ADD_TAG action');
     }
 
-    // Add tag to contact (assuming tags are stored as JSON array or separate table)
-    // This is a placeholder - actual implementation depends on your tag system
-    this.logger.log(`Adding tag "${tagName}" to contact ${contact.id}`);
+    // Get current tags
+    const currentContact = await this.db.contact.findUnique({
+      where: { id: contact.id },
+      select: { tags: true },
+    });
+
+    const existingTags = currentContact?.tags || [];
+    
+    // Only add if not already present
+    if (!existingTags.includes(tagName)) {
+      const newTags = [...existingTags, tagName];
+      await this.db.contact.update({
+        where: { id: contact.id },
+        data: {
+          tags: newTags,
+        },
+      });
+
+      this.logger.log(`Added tag "${tagName}" to contact ${contact.id}`);
+    } else {
+      this.logger.log(`Tag "${tagName}" already exists on contact ${contact.id}`);
+    }
   }
 
   private async removeTag(run: any, node: any) {
@@ -228,7 +248,28 @@ export class AutomationActionService {
       throw new Error('Tag name is required for REMOVE_TAG action');
     }
 
-    this.logger.log(`Removing tag "${tagName}" from contact ${contact.id}`);
+    // Get current tags
+    const currentContact = await this.db.contact.findUnique({
+      where: { id: contact.id },
+      select: { tags: true },
+    });
+
+    const existingTags = currentContact?.tags || [];
+    
+    // Remove tag if present
+    if (existingTags.includes(tagName)) {
+      const newTags = existingTags.filter((t: string) => t !== tagName);
+      await this.db.contact.update({
+        where: { id: contact.id },
+        data: {
+          tags: newTags,
+        },
+      });
+
+      this.logger.log(`Removed tag "${tagName}" from contact ${contact.id}`);
+    } else {
+      this.logger.log(`Tag "${tagName}" not found on contact ${contact.id}`);
+    }
   }
 
   private async updateField(run: any, node: any) {
@@ -253,15 +294,57 @@ export class AutomationActionService {
   private async callWebhook(run: any, node: any) {
     const config = node.data.config || {};
     const webhookUrl = config.webhookUrl;
+    const method = config.method || 'POST';
+    const headers = config.headers || {};
+    const timeout = config.timeout || 30000; // 30 seconds default
 
     if (!webhookUrl) {
       throw new Error('Webhook URL is required for CALL_WEBHOOK action');
     }
 
-    // Make HTTP request to webhook
-    // This would use axios or fetch
-    this.logger.log(`Calling webhook: ${webhookUrl}`);
-    // Placeholder - implement actual webhook call
+    // Prepare payload
+    const payload = {
+      event: 'automation.action',
+      automationId: run.automationId,
+      automationName: run.automation.name,
+      runId: run.id,
+      contactId: run.contactId,
+      contact: {
+        id: run.contact.id,
+        email: run.contact.email,
+        phone: run.contact.phone,
+        firstName: run.contact.firstName,
+        lastName: run.contact.lastName,
+      },
+      nodeId: node.id,
+      nodeType: node.type,
+      timestamp: new Date().toISOString(),
+      context: run.context || {},
+    };
+
+    try {
+      // Use axios for webhook call with timeout
+      const response = await axios({
+        method: method as any,
+        url: webhookUrl,
+        data: payload,
+        headers: {
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        timeout,
+      });
+
+      this.logger.log(`Successfully called webhook: ${webhookUrl} (status: ${response.status})`);
+    } catch (error: any) {
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        throw new Error(`Webhook call timed out after ${timeout}ms`);
+      }
+      if (error.response) {
+        throw new Error(`Webhook returned status ${error.response.status}: ${error.response.statusText}`);
+      }
+      throw new Error(`Webhook call failed: ${error.message || 'Unknown error'}`);
+    }
   }
 }
 

@@ -18,7 +18,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft } from 'lucide-react';
 import type { Node, Edge, Connection } from 'reactflow';
-import type { FlowNode, FlowEdge, AutomationStatus } from '@/components/automation/types';
+import type { FlowNode, FlowEdge, AutomationStatus, Automation } from '@/components/automation/types';
 
 // Simple UUID generator for client-side
 function generateUUID(): string {
@@ -48,11 +48,11 @@ export default function EditAutomationPage() {
   const [isPausing, setIsPausing] = useState(false);
 
   // Fetch automation
-  const { data: automation, isLoading } = useQuery({
+  const { data: automation, isLoading } = useQuery<Automation | null>({
     queryKey: ['automation', automationId, workspaceId],
     queryFn: async () => {
       if (!workspaceId || !automationId) return null;
-      const response = await api.get(`/automations/${automationId}?workspaceId=${workspaceId}`);
+      const response = await api.get<Automation>(`/automations/${automationId}?workspaceId=${workspaceId}`);
       return response;
     },
     enabled: !!workspaceId && !!automationId,

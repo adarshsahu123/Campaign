@@ -170,7 +170,50 @@ export class AutomationExecutionService {
         }
       }
     } catch (error: any) {
-      this.logger.error(`Error executing node ${currentNode.id} in run ${runId}: ${error.message}`);
+      this.logger.error(`Error executing node ${currentNode.id} in run ${runId}: ${error.message}`, error.stack);
+      
+      // Retry logic for transient errors
+      const retryableErrors = ['ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED'];
+      const isRetryable = retryableErrors.some((errCode) => error.code === errCode || error.message.includes(errCode));
+      
+      if (isRetryable) {
+        // Get retry count from run context
+        const retryCount = (run.context as any)?.retryCount || 0;
+        const maxRetries = 3;
+        
+        if (retryCount < maxRetries) {
+          this.logger.log(`Retrying node ${currentNode.id} in run ${runId} (attempt ${retryCount + 1}/${maxRetries})`);
+          
+          // Update retry count
+          await this.db.automationRun.update({
+            where: { id: runId },
+            data: {
+              context: {
+                ...(run.context || {}),
+                retryCount: retryCount + 1,
+              } as any,
+            },
+          });
+          
+          // Retry after delay (exponential backoff)
+          const delayMs = Math.pow(2, retryCount) * 1000; // 1s, 2s, 4s
+          await this.automationQueue.add(
+            'execute-step',
+            {
+              runId,
+              automationId: run.automationId,
+              contactId: run.contactId,
+              nodeId: currentNode.id,
+            },
+            {
+              delay: delayMs,
+            },
+          );
+          return;
+        }
+      }
+      
+      // Non-retryable error or max retries reached
       await this.completeRun(runId, 'FAILED', error.message, currentNode.id);
     }
   }
@@ -223,21 +266,108 @@ export class AutomationExecutionService {
     const contact = run.contact;
 
     switch (condition) {
-      case 'has_tag':
+      case 'has_tag': {
         const tagName = node.data.config?.tagName;
-        // Check if contact has tag (would need to query tags)
-        return false; // Placeholder
+        if (!tagName) {
+          this.logger.warn(`Branch condition 'has_tag' requires tagName`);
+          return false;
+        }
+        // Fetch contact with tags
+        const contactWithTags = await this.db.contact.findUnique({
+          where: { id: contact.id },
+          select: { tags: true },
+        });
+        const tags = contactWithTags?.tags || [];
+        return tags.includes(tagName);
+      }
 
-      case 'field_equals':
+      case 'field_equals': {
         const field = node.data.config?.field;
         const value = node.data.config?.value;
+        if (!field) {
+          this.logger.warn(`Branch condition 'field_equals' requires field`);
+          return false;
+        }
+        // Support nested fields (e.g., customFields.fieldName)
+        if (field.includes('.')) {
+          const [parent, child] = field.split('.');
+          if (parent === 'customFields' && contact.customFields) {
+            const customFields = contact.customFields as Record<string, any>;
+            return customFields[child] === value;
+          }
+        }
         return (contact as any)[field] === value;
+      }
 
-      case 'opened_campaign':
-        // Check if contact opened a specific campaign
-        return false; // Placeholder
+      case 'opened_campaign': {
+        const campaignId = node.data.config?.campaignId;
+        if (!campaignId) {
+          this.logger.warn(`Branch condition 'opened_campaign' requires campaignId`);
+          return false;
+        }
+        // Check if contact has opened this campaign (via Message table)
+        const message = await this.db.message.findFirst({
+          where: {
+            contactId: contact.id,
+            campaignId: campaignId,
+            openedAt: { not: null },
+          },
+        });
+        return !!message;
+      }
+
+      case 'clicked_campaign': {
+        const campaignId = node.data.config?.campaignId;
+        if (!campaignId) {
+          this.logger.warn(`Branch condition 'clicked_campaign' requires campaignId`);
+          return false;
+        }
+        // Check if contact has clicked this campaign (via Message table)
+        const message = await this.db.message.findFirst({
+          where: {
+            contactId: contact.id,
+            campaignId: campaignId,
+            clickedAt: { not: null },
+          },
+        });
+        return !!message;
+      }
+
+      case 'field_contains': {
+        const field = node.data.config?.field;
+        const value = node.data.config?.value;
+        if (!field || !value) {
+          this.logger.warn(`Branch condition 'field_contains' requires field and value`);
+          return false;
+        }
+        const fieldValue = String((contact as any)[field] || '');
+        return fieldValue.toLowerCase().includes(String(value).toLowerCase());
+      }
+
+      case 'field_greater_than': {
+        const field = node.data.config?.field;
+        const value = node.data.config?.value;
+        if (!field || value === undefined) {
+          this.logger.warn(`Branch condition 'field_greater_than' requires field and value`);
+          return false;
+        }
+        const fieldValue = Number((contact as any)[field]);
+        return !isNaN(fieldValue) && fieldValue > Number(value);
+      }
+
+      case 'field_less_than': {
+        const field = node.data.config?.field;
+        const value = node.data.config?.value;
+        if (!field || value === undefined) {
+          this.logger.warn(`Branch condition 'field_less_than' requires field and value`);
+          return false;
+        }
+        const fieldValue = Number((contact as any)[field]);
+        return !isNaN(fieldValue) && fieldValue < Number(value);
+      }
 
       default:
+        this.logger.warn(`Unknown branch condition: ${condition}`);
         return false;
     }
   }
@@ -341,6 +471,90 @@ export class AutomationExecutionService {
     }
 
     this.logger.log(`Completed automation run ${runId} with status ${status}`);
+  }
+
+  /**
+   * Get run statistics for an automation
+   */
+  async getRunStats(automationId: string) {
+    const [total, completed, failed, running, waiting] = await Promise.all([
+      this.db.automationRun.count({ where: { automationId } }),
+      this.db.automationRun.count({ where: { automationId, status: 'COMPLETED' } }),
+      this.db.automationRun.count({ where: { automationId, status: 'FAILED' } }),
+      this.db.automationRun.count({ where: { automationId, status: 'RUNNING' } }),
+      this.db.automationRun.count({ where: { automationId, status: 'WAITING' } }),
+    ]);
+
+    // Get average completion time (sample last 100 completed runs for performance)
+    // Note: COMPLETED runs should always have both startedAt and completedAt set
+    const completedRuns = await this.db.automationRun.findMany({
+      where: {
+        automationId,
+        status: 'COMPLETED',
+      },
+      select: {
+        startedAt: true,
+        completedAt: true,
+      },
+      orderBy: { completedAt: 'desc' }, // Most recent first
+      take: 100, // Sample last 100 runs
+    });
+
+    // Filter out any runs that somehow don't have both timestamps (shouldn't happen for COMPLETED)
+    const validRuns = completedRuns.filter(
+      (run: { startedAt: Date | null; completedAt: Date | null }) => run.startedAt && run.completedAt,
+    );
+
+    const avgDuration = validRuns.length > 0
+      ? validRuns.reduce((sum: number, run: any) => {
+          const duration = run.completedAt!.getTime() - run.startedAt!.getTime();
+          return sum + duration;
+        }, 0) / validRuns.length
+      : 0;
+
+    return {
+      total,
+      completed,
+      failed,
+      running,
+      waiting,
+      successRate: total > 0 ? (completed / total) * 100 : 0,
+      averageDurationMs: avgDuration,
+    };
+  }
+
+  /**
+   * Get runs for an automation with pagination
+   */
+  async getRuns(automationId: string, options: { limit: number; offset: number }) {
+    const runs = await this.db.automationRun.findMany({
+      where: { automationId },
+      include: {
+        contact: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: { startedAt: 'desc' },
+      take: options.limit,
+      skip: options.offset,
+    });
+
+    const total = await this.db.automationRun.count({ where: { automationId } });
+
+    return {
+      runs,
+      pagination: {
+        total,
+        limit: options.limit,
+        offset: options.offset,
+        hasMore: options.offset + options.limit < total,
+      },
+    };
   }
 }
 

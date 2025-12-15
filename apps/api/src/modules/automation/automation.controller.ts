@@ -142,5 +142,47 @@ export class AutomationController {
   ) {
     return this.triggerService.triggerManually(id, body.contactId, body.context);
   }
+
+  @Get(':id/analytics')
+  @ApiOperation({ summary: 'Get automation analytics and performance metrics' })
+  @ApiResponse({ status: 200, description: 'Automation analytics' })
+  async getAnalytics(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+  ) {
+    const automation = await this.automationService.findOne(id, workspaceId);
+    
+    // Get run statistics from actual run counts (more accurate than denormalized fields)
+    const runs = await this.executionService.getRunStats(id);
+    
+    return {
+      automation: {
+        id: automation.id,
+        name: automation.name,
+        status: automation.status,
+        // Use actual run counts instead of denormalized fields
+        totalRuns: runs.total,
+        activeRuns: runs.running + runs.waiting,
+        completedRuns: runs.completed,
+      },
+      runs,
+    };
+  }
+
+  @Get(':id/runs')
+  @ApiOperation({ summary: 'Get automation run history' })
+  @ApiResponse({ status: 200, description: 'List of automation runs' })
+  async getRuns(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    await this.automationService.findOne(id, workspaceId);
+    return this.executionService.getRuns(id, {
+      limit: limit ? parseInt(limit, 10) : 50,
+      offset: offset ? parseInt(offset, 10) : 0,
+    });
+  }
 }
 

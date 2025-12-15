@@ -11,13 +11,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Plus, Play, Pause, MoreVertical, Copy, Trash2, Edit } from 'lucide-react';
+import { Plus, Play, Pause, MoreVertical, Copy, Trash2, Edit, BarChart3 } from 'lucide-react';
 import type { Automation, AutomationStatus } from './types';
 
 interface AutomationListProps {
   automations: Automation[];
   onCreate: () => void;
   onEdit: (id: string) => void;
+  onView?: (id: string) => void;
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onToggleStatus: (id: string, status: AutomationStatus) => void;
@@ -27,6 +28,7 @@ export function AutomationList({
   automations,
   onCreate,
   onEdit,
+  onView,
   onDuplicate,
   onDelete,
   onToggleStatus,
@@ -70,7 +72,11 @@ export function AutomationList({
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {automations.map((automation) => (
-            <Card key={automation.id} className="hover:shadow-lg transition-all duration-200 border-l-4 border-l-transparent hover:border-l-primary flex flex-col h-full">
+            <Card 
+              key={automation.id} 
+              className="hover:shadow-lg transition-all duration-200 border-l-4 border-l-transparent hover:border-l-primary flex flex-col h-full cursor-pointer"
+              onClick={() => onView && onView(automation.id)}
+            >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
@@ -96,6 +102,19 @@ export function AutomationList({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      {onView && (
+                        <>
+                          <DropdownMenuItem onClick={() => onView(automation.id)}>
+                            <BarChart3 className="mr-2 h-4 w-4" />
+                            View Analytics
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                        </>
+                      )}
+                      <DropdownMenuItem onClick={() => onEdit(automation.id)}>
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onDuplicate(automation.id)}>
                         <Copy className="mr-2 h-4 w-4" />
                         Duplicate
@@ -140,7 +159,18 @@ export function AutomationList({
                 <div className="flex-1" />
                 
                 {/* Action Buttons Footer - Always at bottom */}
-                <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-auto">
+                <div className="flex items-center gap-2 pt-4 border-t border-border/50 mt-auto" onClick={(e) => e.stopPropagation()}>
+                    {onView && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 gap-2 h-9"
+                        onClick={() => onView(automation.id)}
+                      >
+                        <BarChart3 className="w-4 h-4" />
+                        <span>Analytics</span>
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"

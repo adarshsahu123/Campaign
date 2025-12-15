@@ -326,7 +326,6 @@ export function Sidebar() {
       <div className="p-4 border-t border-border">
         <div className="flex items-center gap-3 p-2 rounded-xl hover:bg-muted transition-colors cursor-pointer group">
           <Avatar className="w-9 h-9">
-            <AvatarImage src="/avatars/user.jpg" />
             <AvatarFallback>
               {user?.firstName?.[0] || user?.email?.[0]?.toUpperCase() || 'U'}
             </AvatarFallback>

@@ -334,7 +334,6 @@ export function Header({ title, description }: HeaderProps) {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="gap-2 hidden lg:flex">
                 <Avatar className="w-6 h-6">
-                  <AvatarImage src="/avatars/workspace.jpg" />
                   <AvatarFallback className="text-xs">
                     {workspace?.name?.substring(0, 2).toUpperCase() || 'WS'}
                   </AvatarFallback>

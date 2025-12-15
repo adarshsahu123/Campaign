@@ -32,9 +32,19 @@ async function bootstrap() {
     exposedHeaders: ['Authorization'],
   });
 
+  // Handle raw body for webhooks (Razorpay, Stripe, SNS, etc.)
+  // Payment webhooks need raw body for signature verification
+  // Note: This must be before other body parsers
+  app.use('/api/v1/billing/webhook', express.raw({ type: 'application/json', limit: '10mb' }));
+  
   // Handle SNS webhooks (they send as text/plain, not application/json)
   app.use(express.text({ type: 'text/plain', limit: '10mb' }));
   app.use((req: any, res: any, next: any) => {
+    // Skip JSON parsing for Stripe webhook (needs raw body)
+    if (req.path === '/api/v1/billing/webhook') {
+      return next();
+    }
+    
     // If content-type is text/plain and body is a string, try to parse as JSON
     if (req.is('text/plain') && typeof req.body === 'string') {
       try {

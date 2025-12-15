@@ -125,6 +125,10 @@ export default function AutomationPage() {
     router.push(`/automation/${id}/edit`);
   };
 
+  const handleView = (id: string) => {
+    router.push(`/automation/${id}`);
+  };
+
   const handleToggleStatus = (id: string, newStatus: AutomationStatus) => {
     toggleStatusMutation.mutate({ id, status: newStatus });
   };
@@ -163,6 +167,7 @@ export default function AutomationPage() {
           automations={automations}
           onCreate={handleCreate}
           onEdit={handleEdit}
+          onView={handleView}
           onDuplicate={handleDuplicate}
           onDelete={handleDelete}
           onToggleStatus={handleToggleStatus}
