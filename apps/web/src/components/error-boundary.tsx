@@ -5,6 +5,7 @@ import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { errorTracking } from '@/lib/error-tracking';
 
 interface Props {
   children: ReactNode;
@@ -51,10 +52,19 @@ export class ErrorBoundary extends Component<Props, State> {
       errorInfo,
     });
 
-    // TODO: Send error to error tracking service (Sentry, LogRocket, etc.)
-    // if (process.env.NODE_ENV === 'production') {
-    //   errorTrackingService.captureException(error, { extra: errorInfo });
-    // }
+    // Send error to error tracking service
+    errorTracking.captureException(error, {
+      level: 'error',
+      tags: {
+        component: 'ErrorBoundary',
+      },
+      extra: {
+        componentStack: errorInfo.componentStack,
+        errorBoundary: true,
+      },
+    }).catch((err) => {
+      console.warn('[ErrorBoundary] Failed to send error to tracking:', err);
+    });
   }
 
   handleReset = () => {

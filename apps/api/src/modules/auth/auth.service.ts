@@ -116,13 +116,18 @@ export class AuthService {
       workspace = invitation.workspace;
     } else {
       // Create new tenant and workspace
+      const trialDays = 14;
+      const now = new Date();
+      const trialEndAt = new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000);
+      
       tenant = await this.db.tenant.create({
         data: {
           name: dto.companyName || `${dto.firstName}'s Business`,
           slug: this.generateSlug(dto.email),
           plan: 'TRIAL',
-          trialStartAt: new Date(),
-          trialEndAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days
+          trialStartAt: now,
+          trialEndAt,
+          trialConverted: false,
         },
       });
 

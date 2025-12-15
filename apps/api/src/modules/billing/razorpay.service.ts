@@ -68,7 +68,7 @@ export class RazorpayService implements OnModuleInit {
    */
   async createPlan(
     name: string,
-    amount: number, // in paise (₹29 = 2900 paise)
+    amount: number, // in rupees (₹29 = 29)
     interval: 'daily' | 'weekly' | 'monthly' | 'yearly' = 'monthly',
     period: number = 1,
   ): Promise<any> {
@@ -81,7 +81,7 @@ export class RazorpayService implements OnModuleInit {
       interval,
       item: {
         name,
-        amount: amount * 100, // Convert to paise
+        amount: Math.round(amount * 100), // Convert rupees to paise
         currency: 'INR',
         description: `${name} subscription plan`,
       },

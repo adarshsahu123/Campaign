@@ -7,6 +7,122 @@ export interface Pagination {
   totalPages: number;
 }
 
+// Billing Types
+export type PlanTier = 'TRIAL' | 'STARTER' | 'PRO' | 'AGENCY' | 'ENTERPRISE';
+export type SubscriptionStatus = 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'PAUSED';
+export type InvoiceStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+export interface SubscriptionPlan {
+  id: PlanTier;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  interval: 'month' | 'year';
+  stripePriceId?: string;
+  features: string[];
+  limits: {
+    contacts: number;
+    emailsPerMonth: number;
+    smsPerMonth: number;
+    whatsappPerMonth: number;
+    automations: number;
+    workspaces: number;
+    users: number;
+  };
+  popular?: boolean;
+}
+
+export interface Subscription {
+  plan: PlanTier;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionId: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  trialStartAt: string | null;
+  trialEndAt: string | null;
+  trialConverted: boolean;
+  stripeSubscription: any;
+  invoices: Invoice[];
+}
+
+export interface TrialStatus {
+  isTrialActive: boolean;
+  daysRemaining: number;
+  trialEndAt: string | null;
+  trialStartAt: string | null;
+  trialConverted: boolean;
+}
+
+export interface UsageMetrics {
+  contacts: number;
+  emailsSent: number;
+  smsSent: number;
+  whatsappSent: number;
+  automations: number;
+  workspaces: number;
+  users: number;
+}
+
+export interface UsageLimits {
+  contacts: number;
+  emailsPerMonth: number;
+  smsPerMonth: number;
+  whatsappPerMonth: number;
+  automations: number;
+  workspaces: number;
+  users: number;
+}
+
+export interface UsageStatus {
+  metrics: UsageMetrics;
+  limits: UsageLimits;
+  usagePercentages: {
+    contacts: number;
+    emails: number;
+    sms: number;
+    whatsapp: number;
+    automations: number;
+    workspaces: number;
+    users: number;
+  };
+  isOverLimit: {
+    contacts: boolean;
+    emails: boolean;
+    sms: boolean;
+    whatsapp: boolean;
+    automations: boolean;
+    workspaces: boolean;
+    users: boolean;
+  };
+}
+
+export interface Invoice {
+  id: string;
+  tenantId: string;
+  invoiceNumber: string;
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+  currency: string;
+  periodStart: string;
+  periodEnd: string;
+  status: InvoiceStatus;
+  paidAt: string | null;
+  pdfUrl: string | null;
+  createdAt: string;
+}
+
+export interface CheckoutSession {
+  subscriptionId?: string;
+  sessionId?: string;
+  keyId?: string;
+  amount?: number;
+  currency?: string;
+  url?: string;
+  gateway: 'razorpay' | 'stripe';
+}
+
 // Campaign Types
 export interface Campaign {
   id: string;

@@ -45,7 +45,6 @@ const settingsCategories = [
     description: 'Manage your subscription, payment methods, and invoices',
     icon: CreditCard,
     href: '/settings/billing',
-    available: false,
   },
   {
     id: 'team',

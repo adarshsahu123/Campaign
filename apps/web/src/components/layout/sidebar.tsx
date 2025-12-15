@@ -106,6 +106,7 @@ const bottomNav = [
     href: '/settings',
     children: [
       { id: 'settings-domains', label: 'Email Authentication', href: '/settings/domains', icon: Mail },
+      { id: 'settings-billing', label: 'Billing & Plans', href: '/settings/billing', icon: CreditCard },
     ],
   },
   {
