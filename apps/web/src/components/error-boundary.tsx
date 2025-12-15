@@ -4,7 +4,7 @@ import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-// Alert component will be created if needed
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 interface Props {
   children: ReactNode;

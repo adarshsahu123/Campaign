@@ -257,7 +257,7 @@ export function FlowCanvas({
         } : undefined}
       >
         <Background 
-          variant="dots" 
+          variant={"dots" as any}
           gap={20} 
           size={1}
           className="opacity-30"

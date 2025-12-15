@@ -203,7 +203,7 @@ export const isWithinLimit = (
   if (!limits) return false;
   
   const limit = limits[limitKey];
-  if (limit === -1) return true; // Unlimited
+  if (limit === undefined || limit === -1) return true; // Unlimited or undefined
   return currentValue < limit;
 };
 

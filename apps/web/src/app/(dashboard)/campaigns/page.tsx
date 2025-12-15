@@ -241,8 +241,7 @@ function CampaignsPageContent() {
     onError: (error: any) => {
       handleError(error, {
         title: 'Failed to fix stuck campaigns',
-        description: error.message || 'Could not fix stuck campaigns',
-        variant: 'destructive',
+        showToast: true,
       });
     },
   });

@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { api } from '@/lib/api-client';
+import type { BulkImportResponse } from '@/types/api';
 import { useMutation } from '@tanstack/react-query';
 
 interface ImportStep {
@@ -164,7 +165,7 @@ export default function ImportContactsPage() {
   const importMutation = useMutation({
     mutationFn: async (contacts: any[]) => {
       // Use bulk import endpoint for better performance
-      const response = await api.post(`/contacts/bulk-import?workspaceId=${workspace?.id}`, {
+      const response = await api.post<BulkImportResponse>(`/contacts/bulk-import?workspaceId=${workspace?.id}`, {
         contacts,
         skipDuplicates: true, // Skip duplicates by default
         updateDuplicates: false, // Don't update existing contacts
@@ -177,7 +178,7 @@ export default function ImportContactsPage() {
         failed: response.failed || 0,
         skipped: response.skipped || 0,
         updated: response.updated || 0,
-        errors: (response.errors || []).map((err: any) => 
+        errors: (response.errors || []).map((err) => 
           `Row ${err.row}: ${err.contact} - ${err.error}`
         ),
       };

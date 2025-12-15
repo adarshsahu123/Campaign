@@ -143,7 +143,7 @@ export default function ContactsPage() {
     } catch (error: any) {
       handleError(error, {
         title: 'Export failed',
-        description: 'Could not export contacts',
+        showToast: true,
       });
     }
   };

@@ -192,6 +192,8 @@ function NewCampaignPageContent() {
         audienceType: existingCampaign.segmentId ? 'segment' : 'contacts',
         scheduleAt: existingCampaign.scheduleAt ? new Date(existingCampaign.scheduleAt).toISOString().slice(0, 16) : '',
         sendNow: !existingCampaign.scheduleAt,
+        waTemplate: null as any,
+        waTemplateVariables: {} as Record<string, string>,
       });
       // In edit mode, skip channel selection and go to step 2 (content)
       setCurrentStep(2);

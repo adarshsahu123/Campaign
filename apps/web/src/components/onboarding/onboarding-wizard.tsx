@@ -32,12 +32,18 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
   const currentStepIndex = state.currentStep;
 
   // Check if welcome automation already exists
-  const { data: existingAutomations } = useQuery({
+  interface Automation {
+    id: string;
+    name: string;
+    [key: string]: any;
+  }
+  
+  const { data: existingAutomations = [] } = useQuery<Automation[]>({
     queryKey: ['automations', workspaceId],
-    queryFn: async () => {
+    queryFn: async (): Promise<Automation[]> => {
       if (!workspaceId) return [];
       try {
-        const response = await api.get(`/automations?workspaceId=${workspaceId}`);
+        const response = await api.get<Automation[]>(`/automations?workspaceId=${workspaceId}`);
         return response || [];
       } catch {
         return [];
@@ -52,8 +58,8 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
       if (!workspaceId) throw new Error('Workspace ID required');
       
       // Check if welcome automation already exists
-      const hasWelcomeAutomation = existingAutomations?.some(
-        (auto: any) => auto.name === 'Welcome Email Series' || auto.name?.toLowerCase().includes('welcome')
+      const hasWelcomeAutomation = existingAutomations.some(
+        (auto) => auto.name === 'Welcome Email Series' || auto.name?.toLowerCase().includes('welcome')
       );
       
       if (hasWelcomeAutomation) {
@@ -111,20 +117,25 @@ export function OnboardingWizard({ onComplete }: OnboardingWizardProps) {
         },
       };
 
-      const response = await api.post('/automations', welcomeAutomation, {
+      interface AutomationResponse {
+        id: string;
+        [key: string]: any;
+      }
+      
+      const response = await api.post<AutomationResponse>('/automations', welcomeAutomation, {
         params: { workspaceId },
       });
 
       // Auto-publish the welcome automation
-      if (response.data?.id) {
-        await api.patch(`/automations/${response.data.id}/status`, {
+      if (response.id) {
+        await api.patch(`/automations/${response.id}/status`, {
           status: 'ACTIVE',
         }, {
           params: { workspaceId },
         });
       }
 
-      return response.data;
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['automations', workspaceId] });

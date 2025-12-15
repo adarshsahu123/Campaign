@@ -12,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Plus, Play, Pause, MoreVertical, Copy, Trash2, Edit, BarChart3 } from 'lucide-react';
-import type { Automation, AutomationStatus } from './types';
+import type { Automation } from './types';
+import { AutomationStatus } from './types';
 
 interface AutomationListProps {
   automations: Automation[];
@@ -185,7 +186,7 @@ export function AutomationList({
                         variant="outline"
                         size="sm"
                         className="gap-1.5 h-9 px-4"
-                        onClick={() => onToggleStatus(automation.id, 'PAUSED')}
+                        onClick={() => onToggleStatus(automation.id, AutomationStatus.PAUSED)}
                         title="Pause automation"
                       >
                         <Pause className="w-4 h-4" />
@@ -196,7 +197,7 @@ export function AutomationList({
                         variant="default"
                         size="sm"
                         className="gap-1.5 h-9 px-4"
-                        onClick={() => onToggleStatus(automation.id, 'ACTIVE')}
+                        onClick={() => onToggleStatus(automation.id, AutomationStatus.ACTIVE)}
                         title="Resume automation"
                       >
                         <Play className="w-4 h-4" />
@@ -207,7 +208,7 @@ export function AutomationList({
                         variant="default"
                         size="sm"
                         className="gap-1.5 h-9 px-4"
-                        onClick={() => onToggleStatus(automation.id, 'ACTIVE')}
+                        onClick={() => onToggleStatus(automation.id, AutomationStatus.ACTIVE)}
                         title="Publish automation"
                       >
                         <Play className="w-4 h-4" />

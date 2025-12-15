@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
+import type { UploadResponse } from '@/types/api';
 
 interface Attachment {
   id: string;
@@ -60,15 +61,15 @@ export function EmailComposer({ onSend, placeholder = 'Type your message...', di
           ? `/uploads/file?workspaceId=${workspaceId}`
           : '/uploads/file';
         // Don't set Content-Type header - browser will set it automatically with boundary
-        const response = await api.post(uploadUrl, formData);
+        const response = await api.post<UploadResponse>(uploadUrl, formData);
 
         setAttachments((prev) => [
           ...prev,
           {
             id: response.id,
-            filename: response.filename,
-            size: response.size,
-            mimeType: response.mimeType,
+            filename: response.filename || response.originalName || '',
+            size: response.size || 0,
+            mimeType: response.mimeType || '',
             url: response.url,
           },
         ]);

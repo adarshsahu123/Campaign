@@ -31,7 +31,7 @@ import { Loader2, Plus, X } from 'lucide-react';
 
 const templateSchema = z.object({
   name: z.string().min(1, 'Template name is required').max(100),
-  language: z.string().min(1, 'Language is required').default('en'),
+  language: z.string().min(1, 'Language is required'),
   category: z.enum(['MARKETING', 'UTILITY', 'AUTHENTICATION']),
   headerText: z.string().optional(),
   bodyText: z.string().min(1, 'Body text is required'),

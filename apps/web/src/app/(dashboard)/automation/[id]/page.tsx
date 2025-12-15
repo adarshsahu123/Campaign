@@ -149,18 +149,17 @@ export default function AutomationDetailPage() {
       <Header
         title={automation.name || 'Automation Details'}
         description={automation.description || 'View automation performance and analytics'}
-      >
-        <div className="flex items-center space-x-2">
-          <Button variant="outline" onClick={() => router.push('/automation')}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-          </Button>
-          <Button variant="outline" onClick={() => router.push(`/automation/${automationId}/edit`)}>
-            <Edit className="mr-2 h-4 w-4" />
-            Edit
-          </Button>
-        </div>
-      </Header>
+      />
+      <div className="p-6 flex items-center space-x-2">
+        <Button variant="outline" onClick={() => router.push('/automation')}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back
+        </Button>
+        <Button variant="outline" onClick={() => router.push(`/automation/${automationId}/edit`)}>
+          <Edit className="mr-2 h-4 w-4" />
+          Edit
+        </Button>
+      </div>
 
       <div className="p-6 space-y-6">
         {/* Status and Quick Stats */}

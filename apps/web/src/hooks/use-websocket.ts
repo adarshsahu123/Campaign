@@ -69,7 +69,7 @@ export function useWebSocket() {
       console.log('WebSocket disconnected:', reason);
     });
 
-    socket.on('connect_error', (error) => {
+    socket.on('connect_error', (error: Error & { type?: string; description?: string }) => {
       console.error('WebSocket connection error:', error);
       console.error('Error details:', {
         message: error.message,
@@ -208,6 +208,21 @@ export function useWebSocket() {
       queryClient.invalidateQueries({ 
         predicate: (query) => 
           query.queryKey[0] === 'conversation' || query.queryKey[0] === 'conversations'
+      });
+    });
+
+    // Handle analytics updates
+    socket.on('analytics:updated', (data: {
+      workspaceId: string;
+      type: 'campaign' | 'message' | 'contact';
+    }) => {
+      console.log('Analytics update received:', data);
+      // Invalidate analytics queries when analytics are updated
+      queryClient.invalidateQueries({ 
+        predicate: (query) => 
+          query.queryKey[0] === 'workspace-analytics' ||
+          query.queryKey[0] === 'time-series-analytics' ||
+          query.queryKey[0] === 'campaign-stats'
       });
     });
 

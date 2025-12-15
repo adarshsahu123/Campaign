@@ -18,7 +18,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { AutomationTemplates } from '@/components/automation/automation-templates';
 import type { Node, Edge, Connection } from 'reactflow';
-import type { FlowNode, FlowEdge, AutomationStatus } from '@/components/automation/types';
+import type { FlowNode, FlowEdge, Automation } from '@/components/automation/types';
+import { AutomationStatus, NodeType } from '@/components/automation/types';
 // Simple UUID generator for client-side
 function generateUUID(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -40,16 +41,24 @@ export default function NewAutomationPage() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
-  const [status, setStatus] = useState<AutomationStatus>('DRAFT');
+  const [status, setStatus] = useState<AutomationStatus>(AutomationStatus.DRAFT);
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
 
   // Fetch templates
-  const { data: templates = [] } = useQuery({
+  interface AutomationTemplate {
+    id: string;
+    name: string;
+    description: string;
+    category: string;
+    triggerType: string;
+  }
+  
+  const { data: templates = [] } = useQuery<AutomationTemplate[]>({
     queryKey: ['automation-templates'],
-    queryFn: async () => {
-      const response = await api.get('/automations/templates');
+    queryFn: async (): Promise<AutomationTemplate[]> => {
+      const response = await api.get<AutomationTemplate[]>('/automations/templates');
       return response;
     },
   });
@@ -103,9 +112,13 @@ export default function NewAutomationPage() {
       triggerType: string;
       status?: AutomationStatus; // Optional, will be set to DRAFT by default
     }) => {
+      if (!workspaceId) {
+        throw new Error('Workspace ID is required');
+      }
+
       // Graph is already cleaned before being passed here
       // Note: status is not sent in the body - backend sets it to DRAFT by default
-      const response = await api.post('/automations', {
+      const response = await api.post<Automation>('/automations', {
         name: data.name,
         description: data.description,
         graph: data.graph,
@@ -115,16 +128,16 @@ export default function NewAutomationPage() {
       });
 
       // If status is ACTIVE (publishing), update it after creation
-      if (data.status === 'ACTIVE' && response.data?.id) {
-        await api.patch(`/automations/${response.data.id}/status`, {
-          status: 'ACTIVE',
+      if (data.status === AutomationStatus.ACTIVE && response?.id && workspaceId) {
+        await api.patch(`/automations/${response.id}/status`, {
+          status: AutomationStatus.ACTIVE,
         }, {
           params: { workspaceId },
         });
-        return { ...response.data, status: 'ACTIVE' };
+        return { ...response, status: AutomationStatus.ACTIVE };
       }
 
-      return response.data;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['automations', workspaceId] });
@@ -201,7 +214,10 @@ export default function NewAutomationPage() {
   }, []);
 
   const handleConnect = useCallback((connection: Connection) => {
-    setEdges((eds) => [...eds, { ...connection, id: generateUUID() }]);
+    if (!connection.source || !connection.target) {
+      return;
+    }
+    setEdges((eds) => [...eds, { ...connection, id: generateUUID(), source: connection.source!, target: connection.target! }]);
   }, []);
 
   const handleNodeUpdate = useCallback((nodeId: string, data: Partial<FlowNode['data']>) => {
@@ -308,7 +324,7 @@ export default function NewAutomationPage() {
         description: description.trim() || undefined,
         graph: cleanedGraph,
         triggerType: triggerNode.data.config?.triggerType || 'MANUAL',
-        status: 'DRAFT',
+        status: AutomationStatus.DRAFT,
       });
     } finally {
       setIsSaving(false);
@@ -356,7 +372,7 @@ export default function NewAutomationPage() {
         description: description.trim() || undefined,
         graph: cleanedGraph,
         triggerType: triggerNode.data.config?.triggerType || 'MANUAL',
-        status: 'ACTIVE',
+        status: AutomationStatus.ACTIVE,
       });
     } catch (error: any) {
       toast({
@@ -412,8 +428,19 @@ export default function NewAutomationPage() {
           <div className="flex-1 relative">
             <FlowCanvas
               key={`canvas-${nodes.length}-${edges.length}`}
-              initialNodes={nodes}
-              initialEdges={edges}
+              initialNodes={nodes.map(node => ({
+                id: node.id,
+                type: (node.type || 'trigger') as NodeType,
+                position: node.position,
+                data: node.data,
+              }))}
+              initialEdges={edges.map(edge => ({
+                id: edge.id,
+                source: edge.source,
+                target: edge.target,
+                sourceHandle: edge.sourceHandle || undefined,
+                targetHandle: edge.targetHandle || undefined,
+              }))}
               onNodesChange={handleNodesChange}
               onEdgesChange={handleEdgesChange}
               onConnect={handleConnect}

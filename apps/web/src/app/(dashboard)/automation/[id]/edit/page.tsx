@@ -18,7 +18,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft } from 'lucide-react';
 import type { Node, Edge, Connection } from 'reactflow';
-import type { FlowNode, FlowEdge, AutomationStatus, Automation } from '@/components/automation/types';
+import type { FlowNode, FlowEdge, Automation } from '@/components/automation/types';
+import { AutomationStatus } from '@/components/automation/types';
 
 // Simple UUID generator for client-side
 function generateUUID(): string {
@@ -118,8 +119,12 @@ export default function EditAutomationPage() {
       triggerType: string;
       status?: AutomationStatus;
     }) => {
+      if (!workspaceId) {
+        throw new Error('Workspace ID is required');
+      }
+
       const cleanedGraph = cleanGraph(data.graph.nodes as Node[], data.graph.edges as Edge[]);
-      const response = await api.patch(`/automations/${automationId}`, {
+      const response = await api.patch<Automation>(`/automations/${automationId}`, {
         name: data.name,
         description: data.description,
         graph: cleanedGraph,
@@ -130,16 +135,16 @@ export default function EditAutomationPage() {
       });
 
       // If status is ACTIVE (publishing), update it after update
-      if (data.status === 'ACTIVE' && response.data?.id) {
-        await api.patch(`/automations/${response.data.id}/status`, {
-          status: 'ACTIVE',
+      if (data.status === 'ACTIVE' && response?.id && workspaceId) {
+        await api.patch(`/automations/${response.id}/status`, {
+          status: AutomationStatus.ACTIVE,
         }, {
           params: { workspaceId },
         });
-        return { ...response.data, status: 'ACTIVE' };
+        return { ...response, status: 'ACTIVE' };
       }
 
-      return response.data;
+      return response;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['automations', workspaceId] });
@@ -206,7 +211,10 @@ export default function EditAutomationPage() {
   }, []);
 
   const handleConnect = useCallback((connection: Connection) => {
-    setEdges((eds) => [...eds, { ...connection, id: generateUUID() }]);
+    if (!connection.source || !connection.target) {
+      return;
+    }
+    setEdges((eds) => [...eds, { ...connection, id: generateUUID(), source: connection.source!, target: connection.target! }]);
   }, []);
 
   const handleNodeUpdate = useCallback((nodeId: string, data: Partial<FlowNode['data']>) => {
@@ -304,7 +312,7 @@ export default function EditAutomationPage() {
         description: description.trim() || undefined,
         graph: cleanedGraph,
         triggerType: triggerNode.data.config?.triggerType || 'MANUAL',
-        status: 'DRAFT',
+        status: AutomationStatus.DRAFT,
       });
     } finally {
       setIsSaving(false);
@@ -373,7 +381,7 @@ export default function EditAutomationPage() {
         description: description.trim() || undefined,
         graph: cleanedGraph,
         triggerType: triggerNode.data.config?.triggerType || 'MANUAL',
-        status: 'ACTIVE',
+        status: AutomationStatus.ACTIVE,
       });
     } catch (error: any) {
       toast({
@@ -459,14 +467,13 @@ export default function EditAutomationPage() {
       <Header
         title="Edit Automation"
         description="Update your marketing automation workflow"
-      >
-        <div className="flex items-center space-x-2">
-          <Button variant="outline" onClick={() => router.back()}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back
-          </Button>
-        </div>
-      </Header>
+      />
+      <div className="p-6 flex items-center space-x-2">
+        <Button variant="outline" onClick={() => router.back()}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back
+        </Button>
+      </div>
       <div className="flex flex-col h-[calc(100vh-4rem)]">
         <FlowControls
           status={automation.status}
@@ -488,8 +495,8 @@ export default function EditAutomationPage() {
           <div className="flex-1 relative">
             <FlowCanvas
               key={`canvas-${nodes.length}-${edges.length}`}
-              initialNodes={nodes}
-              initialEdges={edges}
+              initialNodes={nodes as FlowNode[]}
+              initialEdges={edges as FlowEdge[]}
               onNodesChange={handleNodesChange}
               onEdgesChange={handleEdgesChange}
               onConnect={handleConnect}

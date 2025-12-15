@@ -158,7 +158,7 @@ export function Header({ title, description }: HeaderProps) {
               id: data.tenant.id,
               name: data.tenant.name,
               plan: data.tenant.plan || 'TRIAL',
-              trialEndAt: data.tenant.trialEndAt || null,
+              trialEndAt: data.tenant.trialEndAt || undefined,
             },
             workspace: data.workspace,
             tokens: {

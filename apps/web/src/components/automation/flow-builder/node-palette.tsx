@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Mail, MessageSquare, MessageCircle, Clock, GitBranch, UserPlus, Tag, Calendar, Webhook } from 'lucide-react';
-import type { NodeType, ActionType, AutomationTrigger } from '../types';
+import { NodeType, ActionType, AutomationTrigger } from '../types';
 
 interface NodePaletteItem {
   type: NodeType;
@@ -20,80 +20,80 @@ interface NodePaletteItem {
 const nodeItems: NodePaletteItem[] = [
   // Triggers
   {
-    type: 'trigger',
+    type: NodeType.TRIGGER,
     label: 'New Contact',
     icon: UserPlus,
     description: 'Trigger when a new contact is created',
     category: 'trigger',
-    config: { triggerType: 'CONTACT_CREATED' },
+    config: { triggerType: AutomationTrigger.CONTACT_CREATED },
   },
   {
-    type: 'trigger',
+    type: NodeType.TRIGGER,
     label: 'Tag Added',
     icon: Tag,
     description: 'Trigger when a tag is added to a contact',
     category: 'trigger',
-    config: { triggerType: 'TAG_ADDED' },
+    config: { triggerType: AutomationTrigger.TAG_ADDED },
   },
   {
-    type: 'trigger',
+    type: NodeType.TRIGGER,
     label: 'Date Match',
     icon: Calendar,
     description: 'Trigger on specific dates (birthday, anniversary)',
     category: 'trigger',
-    config: { triggerType: 'DATE_MATCH' },
+    config: { triggerType: AutomationTrigger.DATE_MATCH },
   },
   {
-    type: 'trigger',
+    type: NodeType.TRIGGER,
     label: 'Webhook',
     icon: Webhook,
     description: 'Trigger from external webhook',
     category: 'trigger',
-    config: { triggerType: 'WEBHOOK' },
+    config: { triggerType: AutomationTrigger.WEBHOOK },
   },
   // Actions
   {
-    type: 'action',
+    type: NodeType.ACTION,
     label: 'Send Email',
     icon: Mail,
     description: 'Send an email to the contact',
     category: 'action',
-    config: { actionType: 'SEND_EMAIL' },
+    config: { actionType: ActionType.SEND_EMAIL },
   },
   {
-    type: 'action',
+    type: NodeType.ACTION,
     label: 'Send SMS',
     icon: MessageSquare,
     description: 'Send an SMS to the contact',
     category: 'action',
-    config: { actionType: 'SEND_SMS' },
+    config: { actionType: ActionType.SEND_SMS },
   },
   {
-    type: 'action',
+    type: NodeType.ACTION,
     label: 'Send WhatsApp',
     icon: MessageCircle,
     description: 'Send a WhatsApp message',
     category: 'action',
-    config: { actionType: 'SEND_WHATSAPP' },
+    config: { actionType: ActionType.SEND_WHATSAPP },
   },
   {
-    type: 'action',
+    type: NodeType.ACTION,
     label: 'Add Tag',
     icon: Tag,
     description: 'Add a tag to the contact',
     category: 'action',
-    config: { actionType: 'ADD_TAG' },
+    config: { actionType: ActionType.ADD_TAG },
   },
   // Logic
   {
-    type: 'delay',
+    type: NodeType.DELAY,
     label: 'Wait',
     icon: Clock,
     description: 'Wait for a specified duration',
     category: 'logic',
   },
   {
-    type: 'branch',
+    type: NodeType.BRANCH,
     label: 'Condition',
     icon: GitBranch,
     description: 'Branch based on conditions',

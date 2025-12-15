@@ -27,6 +27,7 @@ import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
 import { Upload, Loader2 } from 'lucide-react';
+import type { ImageUploadResponse } from '@/types/api';
 
 export type EmailBlockType = 'text' | 'image' | 'button' | 'divider' | 'spacer';
 
@@ -173,8 +174,6 @@ export function EmailBuilderV3({ value = [], onChange, subject, onSaveTemplate }
               onClick={() => {
                 if (onSaveTemplate) {
                   onSaveTemplate(blocks, subject);
-                } else {
-                  setShowSaveTemplate(true);
                 }
               }}
             >
@@ -652,7 +651,7 @@ function ImageBlockSettings({
       }
 
       // Don't set Content-Type header - browser will set it automatically with boundary
-      const response = await api.post(`/uploads/image?workspaceId=${workspaceId}`, formData);
+      const response = await api.post<ImageUploadResponse>(`/uploads/image?workspaceId=${workspaceId}`, formData);
 
       onUpdate({ imageUrl: response.url });
       toast({

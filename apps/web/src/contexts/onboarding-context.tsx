@@ -79,9 +79,26 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   const workspaceId = workspace?.id;
 
   // Fetch stats to check if user has any activity
-  const { data: campaignStats } = useQuery({
+  interface CampaignStats {
+    totalCampaigns: number;
+    totalSent: number;
+    totalDelivered: number;
+    totalOpened: number;
+    totalClicked: number;
+  }
+  
+  interface ContactStats {
+    total: number;
+    subscribed: number;
+    unsubscribed: number;
+    withEmail: number;
+    withPhone: number;
+    withTags: number;
+  }
+
+  const { data: campaignStats } = useQuery<CampaignStats | null>({
     queryKey: ['campaigns-stats', workspaceId],
-    queryFn: async () => {
+    queryFn: async (): Promise<CampaignStats | null> => {
       if (!workspaceId) return null;
       try {
         return await api.get(`/campaigns/stats?workspaceId=${workspaceId}`);
@@ -99,9 +116,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     enabled: !!workspaceId,
   });
 
-  const { data: contactStats } = useQuery({
+  const { data: contactStats } = useQuery<ContactStats | null>({
     queryKey: ['contacts-stats', workspaceId],
-    queryFn: async () => {
+    queryFn: async (): Promise<ContactStats | null> => {
       if (!workspaceId) return null;
       try {
         return await api.get(`/contacts/stats?workspaceId=${workspaceId}`);
@@ -230,7 +247,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
         if (onboardingCompleted) {
           // Onboarding was completed - respect this decision
           // Only reset if user has significant activity (campaigns or contacts)
-          const hasActivity = (campaignStats?.totalCampaigns > 0) || (contactStats?.total > 0);
+          const hasActivity = (campaignStats?.totalCampaigns ?? 0) > 0 || (contactStats?.total ?? 0) > 0;
           if (!hasActivity) {
             // User completed onboarding but still has no activity - keep it completed
             if (process.env.NODE_ENV === 'development') {

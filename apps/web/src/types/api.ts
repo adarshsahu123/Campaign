@@ -91,6 +91,35 @@ export interface ContactStats {
   withTags: number;
 }
 
+export interface BulkImportResponse {
+  success: number;
+  failed: number;
+  skipped: number;
+  updated: number;
+  errors: Array<{ row: number; contact: string; error: string }>;
+}
+
+export interface UploadResponse {
+  id: string;
+  s3Key?: string;
+  originalName?: string;
+  filename?: string;
+  size?: number;
+  mimeType?: string;
+  folder?: string;
+  url: string;
+  message?: string;
+}
+
+export interface ImageUploadResponse {
+  url: string;
+  id: string;
+  s3Key?: string;
+  originalName?: string;
+  size?: number;
+  mimeType?: string;
+}
+
 // Segment Types
 export interface Segment {
   id: string;
