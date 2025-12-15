@@ -371,18 +371,28 @@ export class AuthService {
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
     // Use the user's current workspace (from workspaceId), not the default
-    const currentWorkspace = user.workspace;
+    let currentWorkspace = user.workspace;
+    
+    // Fallback: If workspace relation is null, fetch it directly using workspaceId
+    // This handles cases where the relation might not be loaded properly
+    if (!currentWorkspace && user.workspaceId) {
+      currentWorkspace = await this.db.workspace.findUnique({
+        where: { id: user.workspaceId },
+      });
+    }
 
     // Log successful login
     this.logger.logStructured({
       level: 'info',
       message: 'User logged in',
       userId: user.id,
-      workspaceId: currentWorkspace?.id,
+      workspaceId: currentWorkspace?.id || user.workspaceId,
       action: 'auth.login',
       metadata: {
         email: dto.email,
         tenantId: user.tenantId,
+        workspaceIdFromRelation: user.workspace?.id,
+        workspaceIdFromField: user.workspaceId,
       },
     });
 

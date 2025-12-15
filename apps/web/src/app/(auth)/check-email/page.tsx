@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuthStore } from '@/stores/auth-store';
 import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,10 @@ function CheckEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
-  const email = searchParams.get('email') || '';
+  const { user } = useAuthStore();
+  // Get email from URL param or from auth store
+  const email = searchParams.get('email') || user?.email || '';
+  const reason = searchParams.get('reason');
 
   const resendMutation = useMutation({
     mutationFn: async (email: string) => {
@@ -50,9 +54,24 @@ function CheckEmailContent() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
             <Mail className="h-6 w-6 text-primary" />
           </div>
-          <CardTitle>Check your email</CardTitle>
+          <CardTitle>
+            {reason === 'email_not_verified' 
+              ? 'Email verification required' 
+              : 'Check your email'}
+          </CardTitle>
           <CardDescription>
-            We've sent a verification link to <strong>{email || 'your email'}</strong>
+            {reason === 'email_not_verified' ? (
+              <>
+                Please verify your email address to access the dashboard.
+                {email && (
+                  <> We've sent a verification link to <strong>{email}</strong></>
+                )}
+              </>
+            ) : (
+              <>
+                We've sent a verification link to <strong>{email || 'your email'}</strong>
+              </>
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

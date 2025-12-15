@@ -45,7 +45,8 @@ function VerifyEmailContent() {
       setStatus('success');
       
       // The API now returns tokens and user data after verification
-      if (response.data?.tokens && response.data?.user) {
+      // API client returns the JSON directly, not wrapped in 'data'
+      if (response?.tokens && response?.user) {
         toast({
           title: 'Email verified!',
           description: 'Your email has been successfully verified. Redirecting to dashboard...',
@@ -53,10 +54,10 @@ function VerifyEmailContent() {
         
         // Set auth state with tokens from API response
         setAuth({
-          user: response.data.user,
-          tenant: response.data.tenant,
-          workspace: response.data.workspace,
-          tokens: response.data.tokens,
+          user: response.user,
+          tenant: response.tenant,
+          workspace: response.workspace,
+          tokens: response.tokens,
         });
         
         // Clean up temporary storage
@@ -70,6 +71,7 @@ function VerifyEmailContent() {
         }, 1000);
       } else {
         // Fallback: API didn't return tokens (shouldn't happen, but handle gracefully)
+        console.error('[Verify Email] Unexpected response structure:', response);
         toast({
           title: 'Email verified!',
           description: 'Please log in to access your account.',

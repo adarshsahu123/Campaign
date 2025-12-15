@@ -75,8 +75,47 @@ async function fetchApi<T>(
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
     
+    // Extract error message (could be nested in different response formats)
+    const errorMessage = error?.message || error?.error || error?.errorMessage || response.statusText;
+    
     // Handle 401 specifically - but only for authenticated endpoints
     if (response.status === 401) {
+      // Check if this is an email verification error
+      if (typeof window !== 'undefined' && 
+          errorMessage && 
+          errorMessage.toLowerCase().includes('verify your email')) {
+        // Don't redirect if already on verification pages
+        const isOnVerificationPage = window.location.pathname.includes('/verify-email') ||
+                                     window.location.pathname.includes('/check-email');
+        
+        if (!isOnVerificationPage) {
+          console.warn('[API Client] Email not verified, redirecting to check-email page...');
+          
+          // Try to get email from auth store in localStorage
+          let emailParam = '';
+          try {
+            const authState = localStorage.getItem('viziqo-auth');
+            if (authState) {
+              const parsed = JSON.parse(authState);
+              const userEmail = parsed?.state?.user?.email;
+              if (userEmail) {
+                emailParam = `&email=${encodeURIComponent(userEmail)}`;
+              }
+            }
+          } catch (e) {
+            // Ignore parse errors
+          }
+          
+          window.location.href = `/check-email?reason=email_not_verified${emailParam}`;
+        }
+        
+        throw new ApiError(
+          errorMessage || 'Please verify your email address before accessing the dashboard',
+          response.status,
+          error
+        );
+      }
+      
       // Don't treat login/register/refresh failures as "session expired"
       const isAuthEndpoint = endpoint.includes('/auth/login') || 
                              endpoint.includes('/auth/register') ||
@@ -118,7 +157,7 @@ async function fetchApi<T>(
       
       // For auth endpoints (login/register/refresh) or if retry already attempted, just throw the error
       throw new ApiError(
-        error.message || 'Authentication failed',
+        errorMessage || 'Authentication failed',
         response.status,
         error
       );

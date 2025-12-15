@@ -201,46 +201,9 @@ export function useAuth() {
       loginMutation.mutate({ data, inviteToken });
     },
     register: (data: RegisterDto, inviteToken?: string) => {
-      registerMutation.mutate(
-        { data, inviteToken },
-        {
-          onSuccess: (result) => {
-            // Handle success with inviteToken context
-            if (result.isInvited) {
-              toast({
-                title: 'Welcome to the team!',
-                description: 'Your account has been created and you\'ve been added to the workspace.',
-              });
-              // Auto-login for invited users
-              setAuth({
-                user: result.user,
-                tenant: result.tenant,
-                workspace: result.workspace,
-                tokens: result.tokens,
-              });
-              router.push('/dashboard');
-            } else {
-              // Original flow for regular registration
-              if (typeof window !== 'undefined') {
-                localStorage.setItem('accessToken', result.tokens.accessToken);
-                localStorage.setItem('refreshToken', result.tokens.refreshToken);
-                localStorage.setItem('pendingAuth', JSON.stringify({
-                  user: result.user,
-                  tenant: result.tenant,
-                  workspace: result.workspace,
-                }));
-              }
-              
-              toast({
-                title: 'Account created!',
-                description: 'Please check your email to verify your account.',
-              });
-              
-              router.push(`/check-email?email=${encodeURIComponent(result.user.email)}`);
-            }
-          },
-        }
-      );
+      // The mutation's onSuccess already handles the response correctly
+      // No need for additional onSuccess callback here
+      registerMutation.mutate({ data, inviteToken });
     },
     logout,
     isLoading: loginMutation.isPending || registerMutation.isPending,
