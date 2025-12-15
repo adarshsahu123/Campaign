@@ -54,17 +54,19 @@ viziqo-redis         running  0.0.0.0:6379->6379/tcp
 ### Step 4: Configure Environment
 
 ```bash
-# Copy example env file
-cp apps/api/.env.example apps/api/.env
+# Create .env file in apps/api/ directory
+# The file should be named .env (or env on Windows)
 
-# Edit with your settings
-# DATABASE_URL is already set for Docker setup
+# Also create packages/database/.env with DATABASE_URL
 ```
+
+**Note:** `.env` files are gitignored. Create them manually or use the setup script.
 
 **Minimal `.env` configuration:**
 ```env
 # Database (Docker setup - already configured)
-DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+# Note: We use 'viziqo' schema instead of 'public' for better organization
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
 
 # JWT Secrets (generate random strings)
 JWT_SECRET="your-super-secret-jwt-key-change-in-production"
@@ -86,12 +88,14 @@ API_URL="http://localhost:4000"
 # Generate Prisma client
 pnpm db:generate
 
-# Run migrations
+# Run migrations (creates all tables in 'viziqo' schema)
 pnpm db:migrate
 
 # (Optional) Seed sample data
 pnpm db:seed
 ```
+
+**Note:** Migrations are tracked in git, so fresh setups will automatically apply all database changes.
 
 ### Step 6: Start Development
 

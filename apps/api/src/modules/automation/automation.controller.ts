@@ -1,0 +1,146 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { AutomationService } from './automation.service';
+import { AutomationExecutionService } from './automation-execution.service';
+import { AutomationTriggerService } from './automation-trigger.service';
+import { AutomationTemplatesService } from './services/automation-templates.service';
+import { CreateAutomationDto } from './dto/create-automation.dto';
+import { UpdateAutomationDto } from './dto/update-automation.dto';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
+import { AutomationStatus } from '@viziqo/database';
+
+@ApiTags('automation')
+@Controller('automations')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+export class AutomationController {
+  constructor(
+    private readonly automationService: AutomationService,
+    private readonly executionService: AutomationExecutionService,
+    private readonly triggerService: AutomationTriggerService,
+    private readonly templatesService: AutomationTemplatesService,
+  ) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new automation' })
+  @ApiResponse({ status: 201, description: 'Automation created successfully' })
+  async create(
+    @Body() dto: CreateAutomationDto,
+    @Query('workspaceId') workspaceId: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId query parameter is required');
+    }
+    return this.automationService.create(workspaceId, dto, user.userId);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all automations for a workspace' })
+  @ApiResponse({ status: 200, description: 'List of automations' })
+  async findAll(@Query('workspaceId') workspaceId: string) {
+    return this.automationService.findAll(workspaceId);
+  }
+
+  @Get('templates')
+  @ApiOperation({ summary: 'Get pre-built automation templates' })
+  @ApiResponse({ status: 200, description: 'List of automation templates' })
+  async getTemplates(@Query('category') category?: string) {
+    if (category) {
+      return this.templatesService.getTemplatesByCategory(category);
+    }
+    return this.templatesService.getTemplates();
+  }
+
+  @Get('templates/:id')
+  @ApiOperation({ summary: 'Get automation template by ID' })
+  @ApiResponse({ status: 200, description: 'Template details' })
+  async getTemplate(@Param('id') id: string) {
+    const template = this.templatesService.getTemplateById(id);
+    if (!template) {
+      throw new NotFoundException('Template not found');
+    }
+    return template;
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get automation by ID' })
+  @ApiResponse({ status: 200, description: 'Automation details' })
+  @ApiResponse({ status: 404, description: 'Automation not found' })
+  async findOne(@Param('id') id: string, @Query('workspaceId') workspaceId: string) {
+    return this.automationService.findOne(id, workspaceId);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update automation' })
+  @ApiResponse({ status: 200, description: 'Automation updated successfully' })
+  async update(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+    @Body() dto: UpdateAutomationDto,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.automationService.update(id, workspaceId, dto, user.userId);
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Update automation status' })
+  @ApiResponse({ status: 200, description: 'Status updated successfully' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+    @Body() body: { status: AutomationStatus },
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.automationService.updateStatus(id, workspaceId, body.status, user.userId);
+  }
+
+  @Post(':id/duplicate')
+  @ApiOperation({ summary: 'Duplicate an automation' })
+  @ApiResponse({ status: 201, description: 'Automation duplicated successfully' })
+  async duplicate(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.automationService.duplicate(id, workspaceId, user.userId);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete automation' })
+  @ApiResponse({ status: 200, description: 'Automation deleted successfully' })
+  async delete(
+    @Param('id') id: string,
+    @Query('workspaceId') workspaceId: string,
+    @CurrentUser() user: CurrentUserPayload,
+  ) {
+    return this.automationService.delete(id, workspaceId, user.userId);
+  }
+
+  @Post(':id/trigger')
+  @ApiOperation({ summary: 'Manually trigger an automation' })
+  @ApiResponse({ status: 200, description: 'Automation triggered successfully' })
+  async trigger(
+    @Param('id') id: string,
+    @Body() body: { contactId: string; context?: Record<string, any> },
+  ) {
+    return this.triggerService.triggerManually(id, body.contactId, body.context);
+  }
+}
+

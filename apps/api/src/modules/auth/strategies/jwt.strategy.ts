@@ -54,6 +54,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           email: true,
           role: true,
           isActive: true,
+          emailVerified: true,
         },
       });
 
@@ -69,6 +70,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           console.error('[JWT Strategy] User is inactive:', payload.sub);
         }
         throw new UnauthorizedException('User account is inactive');
+      }
+
+      // Security: Require email verification before allowing access
+      if (!user.emailVerified) {
+        if (process.env.NODE_ENV === 'development') {
+          console.error('[JWT Strategy] Email not verified:', payload.sub);
+        }
+        throw new UnauthorizedException('Please verify your email address before accessing the dashboard');
       }
 
       return {

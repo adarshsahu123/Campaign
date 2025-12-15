@@ -313,41 +313,120 @@ export class WorkspaceMembersService {
     token: string,
     isExistingUser: boolean,
   ) {
-    const registerUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/register?invite=${token}`;
-    const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/login?invite=${token}`;
-    const acceptUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/accept-invitation?invite=${token}`;
+    // Single smart link that automatically routes based on user state
+    const inviteUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/invite?token=${token}`;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
 
-    if (isExistingUser) {
-      await this.sendGridProvider.send({
-        to: email,
-        subject: `Invitation to join ${workspace.name}`,
-        content: {
-          html: `
-            <h2>You've been invited to join ${workspace.name}</h2>
-            <p>You already have an account. Click the link below to accept the invitation:</p>
-            <p><a href="${acceptUrl}">Accept Invitation</a></p>
-            <p>Or log in first: <a href="${loginUrl}">Log In</a></p>
-            <p>This invitation expires in 7 days.</p>
-          `,
-          text: `You've been invited to join ${workspace.name}. Accept: ${acceptUrl} or Log in: ${loginUrl}`,
-        },
-      });
-    } else {
-      await this.sendGridProvider.send({
-        to: email,
-        subject: `Invitation to join ${workspace.name}`,
-        content: {
-          html: `
-            <h2>You've been invited to join ${workspace.name}</h2>
-            <p>Click the link below to create your account and accept the invitation:</p>
-            <p><a href="${registerUrl}">Create Account & Accept</a></p>
-            <p>Already have an account? <a href="${loginUrl}">Log In</a></p>
-            <p>This invitation expires in 7 days.</p>
-          `,
-          text: `You've been invited to join ${workspace.name}. Create account: ${registerUrl} or Log in: ${loginUrl}`,
-        },
-      });
-    }
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <meta http-equiv="X-UA-Compatible" content="IE=edge">
+          <style>
+            @media only screen and (max-width: 600px) {
+              .container { width: 100% !important; }
+              .button { width: 100% !important; padding: 14px !important; }
+            }
+          </style>
+        </head>
+        <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f3f4f6; line-height: 1.6;">
+          <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f3f4f6; padding: 20px 0;">
+            <tr>
+              <td align="center" style="padding: 20px 0;">
+                <table role="presentation" class="container" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); overflow: hidden;">
+                  <!-- Header with Gradient -->
+                  <tr>
+                    <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 30px; text-align: center;">
+                      <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px;">
+                        🎉 You're Invited!
+                      </h1>
+                    </td>
+                  </tr>
+                  
+                  <!-- Main Content -->
+                  <tr>
+                    <td style="padding: 40px 30px;">
+                      <p style="font-size: 18px; color: #1f2937; margin: 0 0 16px 0; font-weight: 600;">
+                        Hi there! 👋
+                      </p>
+                      <p style="font-size: 16px; color: #4b5563; margin: 0 0 24px 0; line-height: 1.7;">
+                        You've been invited to join <strong style="color: #667eea;">${workspace.name}</strong> on VIZIQO.
+                      </p>
+                      
+                      <!-- Workspace Card -->
+                      <div style="background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%); border-left: 4px solid #667eea; padding: 20px; border-radius: 8px; margin: 24px 0;">
+                        <p style="margin: 0 0 8px 0; font-size: 14px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">
+                          Workspace
+                        </p>
+                        <p style="margin: 0; font-size: 20px; color: #1f2937; font-weight: 700;">
+                          ${workspace.name}
+                        </p>
+                      </div>
+                      
+                      <p style="font-size: 16px; color: #4b5563; margin: 24px 0; line-height: 1.7;">
+                        Click the button below to accept the invitation and get started:
+                      </p>
+                      
+                      <!-- CTA Button -->
+                      <table role="presentation" style="width: 100%; margin: 32px 0;">
+                        <tr>
+                          <td align="center" style="padding: 0;">
+                            <a href="${inviteUrl}" class="button" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; padding: 16px 40px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: 600; font-size: 16px; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); transition: all 0.3s ease;">
+                              ✨ Accept Invitation
+                            </a>
+                          </td>
+                        </tr>
+                      </table>
+                      
+                      <!-- Alternative Link -->
+                      <p style="font-size: 14px; color: #6b7280; margin: 24px 0 0 0; text-align: center;">
+                        Or copy and paste this link into your browser:
+                      </p>
+                      <p style="font-size: 12px; color: #9ca3af; margin: 8px 0 24px 0; word-break: break-all; text-align: center; padding: 12px; background: #f9fafb; border-radius: 6px;">
+                        ${inviteUrl}
+                      </p>
+                      
+                      <!-- Info Box -->
+                      <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 16px; border-radius: 6px; margin: 24px 0;">
+                        <p style="margin: 0; font-size: 14px; color: #92400e;">
+                          ⏰ <strong>This invitation expires in 7 days.</strong> Make sure to accept it before then!
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="background: #f9fafb; padding: 30px; text-align: center; border-top: 1px solid #e5e7eb;">
+                      <p style="margin: 0 0 12px 0; font-size: 14px; color: #6b7280;">
+                        Powered by <strong style="color: #667eea;">VIZIQO</strong>
+                      </p>
+                      <p style="margin: 0; font-size: 12px; color: #9ca3af;">
+                        Multi-Channel Marketing Automation Platform
+                      </p>
+                      <p style="margin: 16px 0 0 0; font-size: 12px; color: #9ca3af;">
+                        If you didn't expect this invitation, you can safely ignore this email.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+      </html>
+    `;
+
+    await this.sendGridProvider.send({
+      to: email,
+      subject: `🎉 You're invited to join ${workspace.name} on VIZIQO`,
+      content: {
+        html: htmlContent,
+        text: `You've been invited to join ${workspace.name} on VIZIQO.\n\nAccept your invitation: ${inviteUrl}\n\nThis invitation expires in 7 days.\n\nIf you didn't expect this invitation, you can safely ignore this email.`,
+      },
+    });
   }
 
   /**
@@ -887,11 +966,10 @@ export class WorkspaceMembersService {
       invitation.token = newToken;
     }
 
-    // Check if user exists
+    // Check if user exists (can be in any tenant for cross-tenant invitations)
     const user = await this.db.user.findFirst({
       where: {
         email: invitation.email,
-        tenantId,
       },
     });
 

@@ -70,6 +70,7 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
       { name: 'sms' },
       { name: 'whatsapp' },
       { name: 'webhooks' },
+      { name: 'automation' },
     ),
 
     // Health checks

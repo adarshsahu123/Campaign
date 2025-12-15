@@ -32,30 +32,51 @@ function VerifyEmailContent() {
 
   const verifyMutation = useMutation({
     mutationFn: async (data: { token: string }) => {
-      return api.post<{ success: boolean; message: string }>('/auth/verify-email', data);
+      return api.post<{
+        success: boolean;
+        message: string;
+        user?: any;
+        tenant?: any;
+        workspace?: any;
+        tokens?: { accessToken: string; refreshToken: string };
+      }>('/auth/verify-email', data);
     },
-    onSuccess: () => {
+    onSuccess: async (response) => {
       setStatus('success');
-      toast({
-        title: 'Email verified!',
-        description: 'Your email has been successfully verified. Logging you in...',
-      });
       
-      // Check if we have stored tokens from registration
-      const accessToken = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
-      const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
-      
-      if (accessToken && refreshToken) {
-        // We have tokens from registration - redirect to login to complete auth flow
-        // The tokens are already stored, so user can login immediately
+      // The API now returns tokens and user data after verification
+      if (response.data?.tokens && response.data?.user) {
+        toast({
+          title: 'Email verified!',
+          description: 'Your email has been successfully verified. Redirecting to dashboard...',
+        });
+        
+        // Set auth state with tokens from API response
+        setAuth({
+          user: response.data.user,
+          tenant: response.data.tenant,
+          workspace: response.data.workspace,
+          tokens: response.data.tokens,
+        });
+        
+        // Clean up temporary storage
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('pendingAuth');
+        }
+        
+        // Redirect to dashboard
         setTimeout(() => {
-          router.push('/login?verified=true&autoLogin=true');
-        }, 1500);
+          router.push('/dashboard');
+        }, 1000);
       } else {
-        // No stored tokens - redirect to login
+        // Fallback: API didn't return tokens (shouldn't happen, but handle gracefully)
+        toast({
+          title: 'Email verified!',
+          description: 'Please log in to access your account.',
+        });
         setTimeout(() => {
           router.push('/login?verified=true');
-        }, 2000);
+        }, 1500);
       }
     },
     onError: (error: any) => {
@@ -115,7 +136,7 @@ function VerifyEmailContent() {
             <CardDescription>Your email has been successfully verified.</CardDescription>
           </CardHeader>
           <CardContent className="text-center">
-            <p className="text-sm text-muted-foreground">Redirecting to login page...</p>
+            <p className="text-sm text-muted-foreground">Redirecting to dashboard...</p>
           </CardContent>
         </Card>
       </div>

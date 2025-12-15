@@ -319,3 +319,9 @@
   font-display: swap;
 }
 
+/* React Flow node theme matching */
+.react-flow__node {
+  background-color: hsl(var(--card)) !important;
+  color: hsl(var(--card-foreground)) !important;
+}
+

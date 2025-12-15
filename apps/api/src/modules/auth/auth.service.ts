@@ -180,11 +180,67 @@ export class AuthService {
       },
     });
 
-    // Generate tokens
-    const tokens = await this.generateTokens(user.id, tenant.id, user.email, user.role);
+    // For invitation registrations: Auto-verify email and generate tokens immediately
+    // The invitation email already validates the email address
+    // For regular registrations: Require email verification before tokens
+    
+    if (invitation) {
+      // Invitation flow: Auto-verify email since invitation email validates it
+      await this.db.user.update({
+        where: { id: user.id },
+        data: {
+          emailVerified: true,
+          emailVerifyToken: null,
+        },
+      });
 
-    // Store refresh token
-    await this.storeRefreshToken(user.id, tokens.refreshToken);
+      // Generate tokens immediately for invitation registrations
+      const tokens = await this.generateTokens(user.id, tenant.id, user.email, user.role);
+      await this.storeRefreshToken(user.id, tokens.refreshToken);
+
+      this.logger.logStructured({
+        level: 'info',
+        message: 'User registered via invitation (auto-verified)',
+        userId: user.id,
+        workspaceId: workspace.id,
+        action: 'auth.register.invitation',
+        metadata: {
+          email: dto.email,
+          tenantName: tenant.name,
+        },
+      });
+
+      return {
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+          tenantId: tenant.id,
+          workspaceId: workspace.id,
+        },
+        tenant: {
+          id: tenant.id,
+          name: tenant.name,
+          plan: tenant.plan,
+          trialEndAt: tenant.trialEndAt,
+        },
+        workspace: {
+          id: workspace.id,
+          name: workspace.name,
+        },
+        tokens: {
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+        },
+        isInvited: true,
+      };
+    }
+
+    // Regular registration: Require email verification
+    // DO NOT generate tokens until email is verified
+    // This prevents unverified users from accessing the dashboard
 
     // Send verification email
     await this.sendVerificationEmail(user.email, user.firstName || 'User', emailVerifyToken);
@@ -223,10 +279,7 @@ export class AuthService {
         id: workspace.id,
         name: workspace.name,
       },
-      tokens: {
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
-      },
+      // No tokens returned - user must verify email first
       isInvited: !!invitation,
     };
   }
@@ -450,6 +503,9 @@ export class AuthService {
       where: {
         emailVerifyToken: dto.token,
       },
+      include: {
+        tenant: true,
+      },
     });
 
     if (!user) {
@@ -461,13 +517,27 @@ export class AuthService {
     }
 
     // Mark email as verified
-    await this.db.user.update({
+    const updatedUser = await this.db.user.update({
       where: { id: user.id },
       data: {
         emailVerified: true,
         emailVerifyToken: null,
       },
+      include: {
+        tenant: true,
+      },
     });
+
+    // Get user's workspace
+    const workspace = await this.db.workspace.findUnique({
+      where: { id: user.workspaceId },
+    });
+
+    // NOW generate tokens after email verification
+    const tokens = await this.generateTokens(user.id, user.tenantId, user.email, user.role);
+
+    // Store refresh token
+    await this.storeRefreshToken(user.id, tokens.refreshToken);
 
     this.logger.logStructured({
       level: 'info',
@@ -479,7 +549,34 @@ export class AuthService {
       },
     });
 
-    return { success: true, message: 'Email verified successfully' };
+    return {
+      success: true,
+      message: 'Email verified successfully',
+      // Return tokens and user data for auto-login
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        tenantId: user.tenantId,
+        workspaceId: user.workspaceId,
+      },
+      tenant: {
+        id: user.tenant.id,
+        name: user.tenant.name,
+        plan: user.tenant.plan,
+        trialEndAt: user.tenant.trialEndAt,
+      },
+      workspace: workspace ? {
+        id: workspace.id,
+        name: workspace.name,
+      } : null,
+      tokens: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      },
+    };
   }
 
   async resendVerificationEmail(dto: ResendVerificationDto) {

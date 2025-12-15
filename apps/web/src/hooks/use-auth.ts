@@ -111,25 +111,42 @@ export function useAuth() {
       }>(url, data);
     },
     onSuccess: (data) => {
-      // Store full registration data temporarily for auto-login after email verification
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('accessToken', data.tokens.accessToken);
-        localStorage.setItem('refreshToken', data.tokens.refreshToken);
-        // Store full registration data for auto-login
-        localStorage.setItem('pendingAuth', JSON.stringify({
+      // Check if this is an invitation registration (has tokens)
+      if (data.tokens && data.isInvited) {
+        // Invitation flow: Auto-verified, tokens provided immediately
+        setAuth({
           user: data.user,
           tenant: data.tenant,
           workspace: data.workspace,
-        }));
+          tokens: data.tokens,
+        });
+        
+        toast({
+          title: 'Welcome to the team!',
+          description: 'Your account has been created and you\'ve been added to the workspace.',
+        });
+        
+        // Redirect directly to dashboard
+        router.push('/dashboard');
+      } else {
+        // Regular registration: No tokens, requires email verification
+        if (typeof window !== 'undefined') {
+          // Store registration data (without tokens) for email verification flow
+          localStorage.setItem('pendingAuth', JSON.stringify({
+            user: data.user,
+            tenant: data.tenant,
+            workspace: data.workspace,
+          }));
+        }
+        
+        toast({
+          title: 'Account created!',
+          description: 'Please check your email to verify your account.',
+        });
+        
+        // Redirect to check-email page
+        router.push(`/check-email?email=${encodeURIComponent(data.user.email)}`);
       }
-      
-      toast({
-        title: 'Account created!',
-        description: 'Please check your email to verify your account.',
-      });
-      
-      // Redirect to check-email page instead of dashboard
-      router.push(`/check-email?email=${encodeURIComponent(data.user.email)}`);
     },
     onError: (error: any) => {
       const errorData = error.response?.data || error;
@@ -150,10 +167,14 @@ export function useAuth() {
       if (error.response?.status === 409) {
         const message = errorData?.message || 'An account with this email or phone already exists';
         toast({
-          title: 'Registration failed',
-          description: message,
-          variant: 'destructive',
+          title: 'Account already exists',
+          description: 'Please log in instead',
+          variant: 'default',
         });
+        // Redirect to login page when account already exists
+        setTimeout(() => {
+          router.replace('/login');
+        }, 1500);
         return;
       }
       

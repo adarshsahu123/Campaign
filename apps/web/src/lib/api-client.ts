@@ -20,10 +20,24 @@ import { refreshAccessToken } from './refresh-token';
 
 async function fetchApi<T>(
   endpoint: string,
-  options?: RequestInit,
+  options?: RequestInit & { params?: Record<string, string> },
   retryCount = 0
 ): Promise<T> {
-  const url = `${API_URL}/api/v1${endpoint}`;
+  let url = `${API_URL}/api/v1${endpoint}`;
+  
+  // Add query parameters if provided
+  if (options?.params) {
+    const searchParams = new URLSearchParams();
+    Object.entries(options.params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        searchParams.append(key, value);
+      }
+    });
+    const queryString = searchParams.toString();
+    if (queryString) {
+      url += `?${queryString}`;
+    }
+  }
   
   // Get token using reliable utility function
   const token = getAccessToken();
@@ -50,8 +64,11 @@ async function fetchApi<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  // Remove params from options before passing to fetch
+  const { params, ...fetchOptions } = options || {};
+  
   const response = await fetch(url, {
-    ...options,
+    ...fetchOptions,
     headers,
   });
 
@@ -120,10 +137,11 @@ async function fetchApi<T>(
 export const api = {
   get: <T>(endpoint: string) => fetchApi<T>(endpoint, { method: 'GET' }),
   
-  post: <T>(endpoint: string, data?: unknown) =>
+  post: <T>(endpoint: string, data?: unknown, options?: { params?: Record<string, string> }) =>
     fetchApi<T>(endpoint, {
       method: 'POST',
       body: data ? JSON.stringify(data) : undefined,
+      ...options,
     }),
   
   put: <T>(endpoint: string, data?: unknown) =>
@@ -132,10 +150,11 @@ export const api = {
       body: data ? JSON.stringify(data) : undefined,
     }),
   
-  patch: <T>(endpoint: string, data?: unknown) =>
+  patch: <T>(endpoint: string, data?: unknown, options?: { params?: Record<string, string> }) =>
     fetchApi<T>(endpoint, {
       method: 'PATCH',
       body: data ? JSON.stringify(data) : undefined,
+      ...options,
     }),
   
   delete: <T>(endpoint: string) =>

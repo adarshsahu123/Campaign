@@ -1,13 +1,18 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
 import { BulkImportContactsDto } from './dto/bulk-import-contacts.dto';
 import { Prisma, Contact } from '@viziqo/database';
+import { AutomationTriggerService } from '../automation/automation-trigger.service';
 
 @Injectable()
 export class ContactsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject(forwardRef(() => AutomationTriggerService))
+    private readonly automationTriggerService?: AutomationTriggerService,
+  ) {}
 
   async create(workspaceId: string, dto: CreateContactDto): Promise<Prisma.ContactGetPayload<{}>> {
     if (!workspaceId) {
@@ -37,7 +42,7 @@ export class ContactsService {
     // Generate unique key for deduplication
     const uniqueKey = dto.email || dto.phone;
 
-    return this.db.contact.create({
+    const contact = await this.db.contact.create({
       data: {
         workspaceId,
         email: dto.email,
@@ -56,6 +61,15 @@ export class ContactsService {
         uniqueKey,
       },
     });
+
+    // Trigger automation for contact created
+    if (this.automationTriggerService) {
+      this.automationTriggerService.handleContactCreated(contact.id, workspaceId).catch((err: any) => {
+        console.error('Failed to trigger automation for contact created:', err);
+      });
+    }
+
+    return contact;
   }
 
   async findAll(workspaceId: string, options: {
@@ -182,10 +196,19 @@ export class ContactsService {
       ...(dto.consentWA !== undefined && { consentWA: dto.consentWA }),
     };
 
-    return this.db.contact.update({
+    const updated = await this.db.contact.update({
       where: { id },
       data: updateData,
     });
+
+    // Trigger automation for contact updated
+    if (this.automationTriggerService) {
+      this.automationTriggerService.handleContactUpdated(updated.id, workspaceId).catch((err: any) => {
+        console.error('Failed to trigger automation for contact updated:', err);
+      });
+    }
+
+    return updated;
   }
 
   async delete(id: string, workspaceId: string) {
@@ -226,11 +249,23 @@ export class ContactsService {
 
     const existingTags = contact.tags || [];
     const newTags = [...new Set([...existingTags, ...tags])];
+    const addedTags = tags.filter((tag) => !existingTags.includes(tag));
 
-    return this.db.contact.update({
+    const updated = await this.db.contact.update({
       where: { id },
       data: { tags: newTags },
     });
+
+    // Trigger automation for each tag added
+    if (this.automationTriggerService && addedTags.length > 0) {
+      for (const tagName of addedTags) {
+        this.automationTriggerService.handleTagAdded(updated.id, workspaceId, tagName).catch((err: any) => {
+          console.error(`Failed to trigger automation for tag added (${tagName}):`, err);
+        });
+      }
+    }
+
+    return updated;
   }
 
   async removeTags(id: string, workspaceId: string, tags: string[]): Promise<Prisma.ContactGetPayload<{}>> {
@@ -244,11 +279,23 @@ export class ContactsService {
 
     const existingTags = contact.tags || [];
     const newTags = existingTags.filter((tag: string) => !tags.includes(tag));
+    const removedTags = tags.filter((tag) => existingTags.includes(tag));
 
-    return this.db.contact.update({
+    const updated = await this.db.contact.update({
       where: { id },
       data: { tags: newTags },
     });
+
+    // Trigger automation for each tag removed
+    if (this.automationTriggerService && removedTags.length > 0) {
+      for (const tagName of removedTags) {
+        this.automationTriggerService.handleTagRemoved(updated.id, workspaceId, tagName).catch((err: any) => {
+          console.error(`Failed to trigger automation for tag removed (${tagName}):`, err);
+        });
+      }
+    }
+
+    return updated;
   }
 
   async getStats(workspaceId: string): Promise<{
