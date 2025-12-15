@@ -27,6 +27,8 @@ import { useAuthStore } from '@/stores/auth-store';
 import { api } from '@/lib/api-client';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
+import { handleError } from '@/lib/error-handler';
+import { LoadingErrorState } from '@/components/loading-error-state';
 
 // Animation variants
 const containerVariants = {
@@ -221,6 +223,17 @@ export default function DashboardPage() {
         });
       } catch (error) {
         console.error('[Dashboard] Failed to fetch dashboard data:', error);
+        // Handle error gracefully with user-friendly message
+        handleError(error, {
+          title: 'Failed to load dashboard',
+          showToast: true,
+        });
+        // Set empty state to prevent crash
+        setDashboardData({
+          campaignStats: null,
+          contactStats: null,
+          recentCampaigns: [],
+        });
       } finally {
         setLoading(false);
       }

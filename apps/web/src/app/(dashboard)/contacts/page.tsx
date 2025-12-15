@@ -28,6 +28,7 @@ import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatNumber } from '@/lib/utils';
+import { useErrorHandler } from '@/hooks/use-error-handler';
 import { ContactProfileDrawer } from '@/components/contacts/contact-profile-drawer';
 import { AddContactDialog } from '@/components/contacts/add-contact-dialog';
 import { EditContactDialog } from '@/components/contacts/edit-contact-dialog';
@@ -38,6 +39,7 @@ export default function ContactsPage() {
   const { workspace } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { handleError } = useErrorHandler();
 
   const [search, setSearch] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -139,10 +141,9 @@ export default function ContactsPage() {
         description: `Your contacts are being exported as ${format.toUpperCase()}`,
       });
     } catch (error: any) {
-      toast({
+      handleError(error, {
         title: 'Export failed',
-        description: error.message || 'Could not export contacts',
-        variant: 'destructive',
+        description: 'Could not export contacts',
       });
     }
   };

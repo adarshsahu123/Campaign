@@ -4,6 +4,7 @@ import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { WebSocketProvider } from '@/components/providers/websocket-provider';
 import { TokenRefreshProvider } from '@/components/providers/token-refresh-provider';
+import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as SonnerToaster } from 'sonner';
 import './globals.css';
@@ -59,15 +60,17 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <QueryProvider>
-            <TokenRefreshProvider>
-              <WebSocketProvider>
-                {children}
-                <Toaster />
-                <SonnerToaster position="top-right" />
-              </WebSocketProvider>
-            </TokenRefreshProvider>
-          </QueryProvider>
+          <ErrorBoundary>
+            <QueryProvider>
+              <TokenRefreshProvider>
+                <WebSocketProvider>
+                  {children}
+                  <Toaster />
+                  <SonnerToaster position="top-right" />
+                </WebSocketProvider>
+              </TokenRefreshProvider>
+            </QueryProvider>
+          </ErrorBoundary>
         </ThemeProvider>
       </body>
     </html>

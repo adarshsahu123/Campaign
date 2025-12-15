@@ -37,6 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWebSocket } from '@/hooks/use-websocket';
 import { formatNumber, formatDate, formatPercentage } from '@/lib/utils';
+import { useErrorHandler } from '@/hooks/use-error-handler';
 import type { CampaignsResponse, CampaignStats } from '@/types/api';
 
 const channelIcons = {
@@ -68,6 +69,7 @@ function CampaignsPageContent() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { isConnected } = useWebSocket();
+  const { handleError } = useErrorHandler();
 
   // Determine channel from URL path or search params
   const getChannelFromPath = (path: string) => {
@@ -136,10 +138,8 @@ function CampaignsPageContent() {
       });
     },
     onError: (error: any) => {
-      toast({
-        title: 'Failed to delete',
-        description: error.message || 'Could not delete campaign',
-        variant: 'destructive',
+      handleError(error, {
+        title: 'Failed to delete campaign',
       });
     },
   });
@@ -159,10 +159,8 @@ function CampaignsPageContent() {
       router.push(`/campaigns/${data.id}`);
     },
     onError: (error: any) => {
-      toast({
-        title: 'Failed to duplicate',
-        description: error.message || 'Could not duplicate campaign',
-        variant: 'destructive',
+      handleError(error, {
+        title: 'Failed to duplicate campaign',
       });
     },
   });
@@ -180,10 +178,8 @@ function CampaignsPageContent() {
       });
     },
     onError: (error: any) => {
-      toast({
-        title: 'Failed to resend',
-        description: error.message || 'Could not resend campaign',
-        variant: 'destructive',
+      handleError(error, {
+        title: 'Failed to resend campaign',
       });
     },
   });
@@ -202,10 +198,8 @@ function CampaignsPageContent() {
       });
     },
     onError: (error: any) => {
-      toast({
-        title: 'Failed to send',
-        description: error.message || 'Could not send campaign',
-        variant: 'destructive',
+      handleError(error, {
+        title: 'Failed to send campaign',
       });
     },
   });
@@ -245,7 +239,7 @@ function CampaignsPageContent() {
       });
     },
     onError: (error: any) => {
-      toast({
+      handleError(error, {
         title: 'Failed to fix stuck campaigns',
         description: error.message || 'Could not fix stuck campaigns',
         variant: 'destructive',
