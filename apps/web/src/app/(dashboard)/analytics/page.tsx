@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
@@ -13,30 +12,29 @@ import { useToast } from '@/hooks/use-toast';
 import {
   BarChart3,
   TrendingUp,
+  TrendingDown,
   Users,
   Mail,
   Zap,
   Download,
   FileText,
-  Calendar as CalendarIcon,
   RefreshCw,
   Clock,
+  MousePointerClick,
+  Eye,
+  Send,
+  AlertTriangle,
 } from 'lucide-react';
 import {
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
+  DonutChart,
+  LineChart,
+  Line,
   Legend,
-  ResponsiveContainer,
-} from 'recharts';
+} from '@tremor/react';
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
 import {
   DropdownMenu,
@@ -46,6 +44,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ScheduledReportsDialog } from '@/components/analytics/scheduled-reports-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface WorkspaceAnalytics {
   overview: {
@@ -111,6 +111,62 @@ interface TimeSeriesData {
   bounced: number;
 }
 
+// Metric card component
+function MetricCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  trend,
+  trendValue,
+  color = 'blue',
+}: {
+  title: string;
+  value: string | number;
+  subtitle?: string;
+  icon: React.ElementType;
+  trend?: 'up' | 'down' | 'neutral';
+  trendValue?: string;
+  color?: 'blue' | 'green' | 'amber' | 'red' | 'purple';
+}) {
+  const colorClasses = {
+    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400',
+    green: 'bg-green-50 text-green-600 dark:bg-green-950 dark:text-green-400',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400',
+    red: 'bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400',
+    purple: 'bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400',
+  };
+
+  return (
+    <Card>
+      <CardContent className="pt-6">
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+            <div className="flex items-baseline gap-2">
+              <p className="text-3xl font-bold tracking-tight">{value}</p>
+              {trend && trendValue && (
+                <span
+                  className={`flex items-center text-xs font-medium ${
+                    trend === 'up' ? 'text-green-600' : trend === 'down' ? 'text-red-600' : 'text-muted-foreground'
+                  }`}
+                >
+                  {trend === 'up' ? <TrendingUp className="h-3 w-3 mr-0.5" /> : trend === 'down' ? <TrendingDown className="h-3 w-3 mr-0.5" /> : null}
+                  {trendValue}
+                </span>
+              )}
+            </div>
+            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          <div className={`p-3 rounded-xl ${colorClasses[color]}`}>
+            <Icon className="h-5 w-5" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AnalyticsPage() {
   const { workspace } = useAuthStore();
   const workspaceId = workspace?.id;
@@ -121,7 +177,7 @@ export default function AnalyticsPage() {
 
   // Date range state
   const [dateRange, setDateRange] = useState<DateRange>({
-    from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // Last 30 days
+    from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
     to: new Date(),
   });
 
@@ -138,7 +194,7 @@ export default function AnalyticsPage() {
       return api.get(`/analytics/workspace?${params}`);
     },
     enabled: !!workspaceId && !!dateRange.from && !!dateRange.to,
-    refetchInterval: isConnected ? false : 60000, // Poll every minute if WebSocket disconnected
+    refetchInterval: isConnected ? false : 60000,
   });
 
   // Fetch time-series data
@@ -160,11 +216,9 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (!isConnected || !workspaceId) return;
 
-    // Listen for analytics updates
     const socket = (window as any).socket;
     if (socket) {
       const handleMessageUpdate = () => {
-        // Invalidate analytics queries when messages are updated
         queryClient.invalidateQueries({ queryKey: ['workspace-analytics'] });
         queryClient.invalidateQueries({ queryKey: ['time-series-analytics'] });
       };
@@ -192,9 +246,7 @@ export default function AnalyticsPage() {
       });
 
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const token = typeof window !== 'undefined' 
-        ? localStorage.getItem('accessToken') 
-        : null;
+      const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
 
       const response = await fetch(`${API_URL}/api/v1/analytics/export?${params}`, {
         headers: {
@@ -202,9 +254,7 @@ export default function AnalyticsPage() {
         },
       });
 
-      if (!response.ok) {
-        throw new Error('Export failed');
-      }
+      if (!response.ok) throw new Error('Export failed');
 
       if (format === 'json') {
         const data = await response.json();
@@ -217,24 +267,6 @@ export default function AnalyticsPage() {
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
-      } else if (format === 'pdf') {
-        // PDF export returns HTML - open in new window for printing/saving as PDF
-        const html = await response.text();
-        const blob = new Blob([html], { type: 'text/html' });
-        const url = window.URL.createObjectURL(blob);
-        const newWindow = window.open(url, '_blank');
-        if (newWindow) {
-          newWindow.onload = () => {
-            // User can print to PDF from browser
-            setTimeout(() => {
-              newWindow.print();
-            }, 500);
-          };
-        }
-        toast({
-          title: 'PDF opened',
-          description: 'Use your browser\'s print dialog to save as PDF',
-        });
       } else {
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
@@ -260,55 +292,34 @@ export default function AnalyticsPage() {
     }
   };
 
-  // Chart colors
-  const CHART_COLORS = {
-    sent: '#8884d8',
-    delivered: '#82ca9d',
-    opened: '#ffc658',
-    clicked: '#ff7300',
-    bounced: '#ff0000',
-  };
-
-  const PIE_COLORS = ['#8884d8', '#82ca9d', '#ffc658', '#ff7300'];
-
   // Loading skeleton
   if (isLoading) {
     return (
       <>
         <Header title="Analytics" description="Track your marketing performance and insights" />
         <div className="container mx-auto px-4 py-8 max-w-7xl space-y-6">
-          {/* Controls Skeleton */}
           <div className="flex items-center justify-between">
             <Skeleton className="h-10 w-64" />
             <div className="flex gap-2">
               <Skeleton className="h-10 w-24" />
               <Skeleton className="h-10 w-32" />
-              <Skeleton className="h-10 w-24" />
             </div>
           </div>
-
-          {/* Overview Cards Skeleton */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
               <Card key={i}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-4 w-4" />
-                </CardHeader>
-                <CardContent>
+                <CardContent className="pt-6">
+                  <Skeleton className="h-4 w-24 mb-2" />
                   <Skeleton className="h-8 w-16 mb-2" />
                   <Skeleton className="h-3 w-32" />
                 </CardContent>
               </Card>
             ))}
           </div>
-
-          {/* Charts Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <Skeleton className="h-6 w-32 mb-2" />
-                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-6 w-32" />
               </CardHeader>
               <CardContent>
                 <Skeleton className="h-[300px] w-full" />
@@ -316,8 +327,7 @@ export default function AnalyticsPage() {
             </Card>
             <Card>
               <CardHeader>
-                <Skeleton className="h-6 w-32 mb-2" />
-                <Skeleton className="h-4 w-48" />
+                <Skeleton className="h-6 w-32" />
               </CardHeader>
               <CardContent>
                 <Skeleton className="h-[300px] w-full" />
@@ -344,14 +354,46 @@ export default function AnalyticsPage() {
 
   const trends = analytics?.trends || [];
   const topCampaigns = analytics?.topCampaigns || [];
-  const timeSeriesData = timeSeries || [];
 
-  // Channel breakdown data for pie chart
+  // Transform trends data for Tremor
+  const chartData = trends.map((t) => ({
+    date: new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    Sent: t.sent,
+    Delivered: t.delivered,
+    Opened: t.opened,
+    Clicked: t.clicked,
+  }));
+
+  // Channel breakdown data for donut chart
   const channelData = [
     { name: 'Email', value: analytics?.byChannel.email?.sent || 0 },
     { name: 'SMS', value: analytics?.byChannel.sms?.sent || 0 },
     { name: 'WhatsApp', value: analytics?.byChannel.whatsapp?.sent || 0 },
   ].filter((item) => item.value > 0);
+
+  // Funnel data
+  const funnelData = [
+    { stage: 'Sent', value: overview.totalSent, color: 'blue' },
+    { stage: 'Delivered', value: overview.totalDelivered, color: 'green' },
+    { stage: 'Opened', value: overview.totalOpened, color: 'amber' },
+    { stage: 'Clicked', value: overview.totalClicked, color: 'purple' },
+  ];
+
+  // Performance by channel
+  const performanceData = [
+    {
+      channel: 'Email',
+      'Delivery Rate': analytics?.byChannel.email?.deliveryRate || 0,
+      'Open Rate': analytics?.byChannel.email?.openRate || 0,
+      'Click Rate': analytics?.byChannel.email?.clickRate || 0,
+    },
+    ...(analytics?.byChannel.sms
+      ? [{ channel: 'SMS', 'Delivery Rate': analytics.byChannel.sms.deliveryRate, 'Open Rate': 0, 'Click Rate': 0 }]
+      : []),
+    ...(analytics?.byChannel.whatsapp
+      ? [{ channel: 'WhatsApp', 'Delivery Rate': analytics.byChannel.whatsapp.deliveryRate, 'Open Rate': 0, 'Click Rate': 0 }]
+      : []),
+  ];
 
   // Empty state
   if (!analytics || overview.totalCampaigns === 0) {
@@ -361,14 +403,14 @@ export default function AnalyticsPage() {
         <div className="container mx-auto px-4 py-8 max-w-7xl">
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-16">
-              <BarChart3 className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No Analytics Data Yet</h3>
+              <div className="p-4 rounded-full bg-muted mb-4">
+                <BarChart3 className="h-12 w-12 text-muted-foreground" />
+              </div>
+              <h3 className="text-xl font-semibold mb-2">No Analytics Data Yet</h3>
               <p className="text-muted-foreground text-center mb-6 max-w-md">
                 Start sending campaigns to see your performance metrics, engagement rates, and insights here.
               </p>
-              <Button onClick={() => window.location.href = '/campaigns/new'}>
-                Create Your First Campaign
-              </Button>
+              <Button onClick={() => (window.location.href = '/campaigns/new')}>Create Your First Campaign</Button>
             </CardContent>
           </Card>
         </div>
@@ -379,30 +421,18 @@ export default function AnalyticsPage() {
   return (
     <>
       <Header title="Analytics" description="Track your marketing performance and insights" />
-      <div className="container mx-auto px-4 py-8 max-w-7xl space-y-6">
+      <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8">
         {/* Controls */}
-        <div className="flex items-center justify-between">
-          <DateRangePicker
-            dateRange={dateRange}
-            onDateRangeChange={setDateRange}
-          />
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isLoading}
-            >
+            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
               <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowScheduledReports(true)}
-            >
+            <Button variant="outline" size="sm" onClick={() => setShowScheduledReports(true)}>
               <Clock className="h-4 w-4 mr-2" />
-              Schedule Report
+              Schedule
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -411,7 +441,7 @@ export default function AnalyticsPage() {
                   Export
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent>
+              <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => handleExport('csv')}>
                   <FileText className="h-4 w-4 mr-2" />
                   Export as CSV
@@ -425,269 +455,243 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Overview Cards */}
+        {/* Key Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Campaigns</CardTitle>
-              <Mail className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.totalCampaigns}</div>
-              <p className="text-xs text-muted-foreground">In selected period</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Sent</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.totalSent.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.averageDeliveryRate.toFixed(1)}% delivery rate
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Open Rate</CardTitle>
-              <BarChart3 className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.averageOpenRate.toFixed(1)}%</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.totalOpened.toLocaleString()} of {overview.totalDelivered.toLocaleString()} opened
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Click Rate</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.averageClickRate.toFixed(1)}%</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.totalClicked.toLocaleString()} of {overview.totalDelivered.toLocaleString()} clicked
-              </p>
-            </CardContent>
-          </Card>
+          <MetricCard
+            title="Total Sent"
+            value={overview.totalSent.toLocaleString()}
+            subtitle={`${overview.totalCampaigns} campaigns`}
+            icon={Send}
+            color="blue"
+          />
+          <MetricCard
+            title="Delivery Rate"
+            value={`${overview.averageDeliveryRate.toFixed(1)}%`}
+            subtitle={`${overview.totalDelivered.toLocaleString()} delivered`}
+            icon={Mail}
+            color="green"
+          />
+          <MetricCard
+            title="Open Rate"
+            value={`${overview.averageOpenRate.toFixed(1)}%`}
+            subtitle={`${overview.totalOpened.toLocaleString()} opened`}
+            icon={Eye}
+            color="amber"
+          />
+          <MetricCard
+            title="Click Rate"
+            value={`${overview.averageClickRate.toFixed(1)}%`}
+            subtitle={`${overview.totalClicked.toLocaleString()} clicked`}
+            icon={MousePointerClick}
+            color="purple"
+          />
         </div>
 
-        {/* Additional Metrics */}
+        {/* Secondary Metrics */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Delivered</CardTitle>
-              <Mail className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.totalDelivered.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.totalSent > 0 
-                  ? ((overview.totalDelivered / overview.totalSent) * 100).toFixed(1) 
-                  : 0}% of sent
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Bounced</CardTitle>
-              <Mail className="h-4 w-4 text-red-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.totalBounced.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.totalSent > 0 
-                  ? ((overview.totalBounced / overview.totalSent) * 100).toFixed(1) 
-                  : 0}% bounce rate
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Complaints</CardTitle>
-              <Mail className="h-4 w-4 text-orange-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{overview.totalComplained.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">
-                {overview.totalSent > 0 
-                  ? ((overview.totalComplained / overview.totalSent) * 100).toFixed(2) 
-                  : 0}% complaint rate
-              </p>
-            </CardContent>
-          </Card>
+          <MetricCard
+            title="Bounced"
+            value={overview.totalBounced.toLocaleString()}
+            subtitle={`${overview.totalSent > 0 ? ((overview.totalBounced / overview.totalSent) * 100).toFixed(2) : 0}% bounce rate`}
+            icon={AlertTriangle}
+            color="red"
+          />
+          <MetricCard
+            title="Complaints"
+            value={overview.totalComplained.toLocaleString()}
+            subtitle={`${overview.totalSent > 0 ? ((overview.totalComplained / overview.totalSent) * 100).toFixed(3) : 0}% complaint rate`}
+            icon={AlertTriangle}
+            color="red"
+          />
+          <MetricCard
+            title="Engaged Contacts"
+            value={overview.totalClicked.toLocaleString()}
+            subtitle="Contacts who clicked"
+            icon={Users}
+            color="purple"
+          />
         </div>
 
-        {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Trends Line Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Engagement Trends</CardTitle>
-              <CardDescription>Daily engagement metrics over time</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={trends}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  />
-                  <YAxis />
-                  <Tooltip
-                    labelFormatter={(value) => new Date(value).toLocaleDateString()}
-                  />
-                  <Legend />
-                  <Line
-                    type="monotone"
-                    dataKey="sent"
-                    stroke={CHART_COLORS.sent}
-                    name="Sent"
-                    strokeWidth={2}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="delivered"
-                    stroke={CHART_COLORS.delivered}
-                    name="Delivered"
-                    strokeWidth={2}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="opened"
-                    stroke={CHART_COLORS.opened}
-                    name="Opened"
-                    strokeWidth={2}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="clicked"
-                    stroke={CHART_COLORS.clicked}
-                    name="Clicked"
-                    strokeWidth={2}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
+        {/* Charts Section */}
+        <Tabs defaultValue="trends" className="space-y-6">
+          <TabsList>
+            <TabsTrigger value="trends">Engagement Trends</TabsTrigger>
+            <TabsTrigger value="funnel">Conversion Funnel</TabsTrigger>
+            <TabsTrigger value="channels">Channel Performance</TabsTrigger>
+          </TabsList>
 
-          {/* Channel Breakdown Pie Chart */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Channel Distribution</CardTitle>
-              <CardDescription>Messages sent by channel</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {channelData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
+          <TabsContent value="trends" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Main Trend Chart */}
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle>Engagement Over Time</CardTitle>
+                  <CardDescription>Daily engagement metrics for the selected period</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {chartData.length > 0 ? (
+                    <AreaChart
+                      className="h-80"
+                      data={chartData}
+                      index="date"
+                      categories={['Sent', 'Delivered', 'Opened', 'Clicked']}
+                      colors={['blue', 'green', 'amber', 'purple']}
+                      valueFormatter={(value) => value.toLocaleString()}
+                      showLegend={true}
+                      showGridLines={true}
+                      showAnimation={true}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-80 text-muted-foreground">
+                      No trend data available
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Channel Distribution */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Channel Distribution</CardTitle>
+                  <CardDescription>Messages by channel</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {channelData.length > 0 ? (
+                    <DonutChart
+                      className="h-60"
                       data={channelData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} ${percent ? (percent * 100).toFixed(0) : 0}%`}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {channelData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value: number) => value.toLocaleString()} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
-                  <Mail className="h-12 w-12 mb-4 opacity-50" />
-                  <p>No channel data available</p>
-                  <p className="text-xs mt-2">Send campaigns to see channel distribution</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                      category="value"
+                      index="name"
+                      colors={['blue', 'cyan', 'green']}
+                      valueFormatter={(value) => value.toLocaleString()}
+                      showAnimation={true}
+                    />
+                  ) : (
+                    <div className="flex items-center justify-center h-60 text-muted-foreground">
+                      No channel data
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
 
-        {/* Performance Metrics Bar Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Performance Metrics</CardTitle>
-            <CardDescription>Delivery, open, and click rates</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={[
-                {
-                  name: 'Email',
-                  deliveryRate: analytics?.byChannel.email?.deliveryRate || 0,
-                  openRate: analytics?.byChannel.email?.openRate || 0,
-                  clickRate: analytics?.byChannel.email?.clickRate || 0,
-                },
-                ...(analytics?.byChannel.sms ? [{
-                  name: 'SMS',
-                  deliveryRate: analytics.byChannel.sms.deliveryRate,
-                  openRate: 0,
-                  clickRate: 0,
-                }] : []),
-                ...(analytics?.byChannel.whatsapp ? [{
-                  name: 'WhatsApp',
-                  deliveryRate: analytics.byChannel.whatsapp.deliveryRate,
-                  openRate: 0,
-                  clickRate: 0,
-                }] : []),
-              ]}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="deliveryRate" fill={CHART_COLORS.delivered} name="Delivery Rate %" />
-                <Bar dataKey="openRate" fill={CHART_COLORS.opened} name="Open Rate %" />
-                <Bar dataKey="clickRate" fill={CHART_COLORS.clicked} name="Click Rate %" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+          <TabsContent value="funnel" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Conversion Funnel</CardTitle>
+                <CardDescription>Message journey from sent to clicked</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {funnelData.map((stage, index) => {
+                    const percentage = overview.totalSent > 0 ? (stage.value / overview.totalSent) * 100 : 0;
+                    const prevValue = index > 0 ? funnelData[index - 1].value : stage.value;
+                    const dropoff = prevValue > 0 ? ((prevValue - stage.value) / prevValue) * 100 : 0;
+
+                    return (
+                      <div key={stage.stage} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <span className="font-medium">{stage.stage}</span>
+                            <span className="text-2xl font-bold">{stage.value.toLocaleString()}</span>
+                          </div>
+                          <div className="flex items-center gap-4 text-sm">
+                            <span className="text-muted-foreground">{percentage.toFixed(1)}% of sent</span>
+                            {index > 0 && dropoff > 0 && (
+                              <Badge variant="secondary" className="text-red-600">
+                                -{dropoff.toFixed(1)}% dropoff
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        <div className="h-8 bg-muted rounded-lg overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-500 ${
+                              stage.color === 'blue'
+                                ? 'bg-blue-500'
+                                : stage.color === 'green'
+                                ? 'bg-green-500'
+                                : stage.color === 'amber'
+                                ? 'bg-amber-500'
+                                : 'bg-purple-500'
+                            }`}
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="channels" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Channel Performance</CardTitle>
+                <CardDescription>Delivery, open, and click rates by channel</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {performanceData.length > 0 ? (
+                  <BarChart
+                    className="h-80"
+                    data={performanceData}
+                    index="channel"
+                    categories={['Delivery Rate', 'Open Rate', 'Click Rate']}
+                    colors={['green', 'amber', 'purple']}
+                    valueFormatter={(value) => `${value.toFixed(1)}%`}
+                    showLegend={true}
+                    showAnimation={true}
+                  />
+                ) : (
+                  <div className="flex items-center justify-center h-80 text-muted-foreground">
+                    No performance data available
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
 
         {/* Top Campaigns */}
         <Card>
           <CardHeader>
             <CardTitle>Top Performing Campaigns</CardTitle>
-            <CardDescription>Campaigns sorted by open rate</CardDescription>
+            <CardDescription>Campaigns ranked by engagement</CardDescription>
           </CardHeader>
           <CardContent>
             {topCampaigns.length > 0 ? (
-              <div className="space-y-4">
-                {topCampaigns.map((campaign) => (
+              <div className="space-y-3">
+                {topCampaigns.map((campaign, index) => (
                   <div
                     key={campaign.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
-                    onClick={() => window.location.href = `/campaigns/${campaign.id}`}
+                    className="flex items-center justify-between p-4 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer"
+                    onClick={() => (window.location.href = `/campaigns/${campaign.id}`)}
                   >
-                    <div className="flex-1">
-                      <h4 className="font-medium">{campaign.name}</h4>
-                      <p className="text-sm text-muted-foreground">
-                        {campaign.channel} • {campaign.sent.toLocaleString()} sent
-                      </p>
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-muted font-bold text-sm">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <h4 className="font-medium">{campaign.name}</h4>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Badge variant="outline" className="text-xs">
+                            {campaign.channel}
+                          </Badge>
+                          <span>{campaign.sent.toLocaleString()} sent</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-8">
                       <div className="text-right">
                         <p className="text-sm text-muted-foreground">Open Rate</p>
-                        <p className="text-lg font-bold">{campaign.openRate.toFixed(1)}%</p>
+                        <p className="text-xl font-bold text-amber-600">{campaign.openRate.toFixed(1)}%</p>
                       </div>
                       <div className="text-right">
                         <p className="text-sm text-muted-foreground">Click Rate</p>
-                        <p className="text-lg font-bold">{campaign.clickRate.toFixed(1)}%</p>
+                        <p className="text-xl font-bold text-purple-600">{campaign.clickRate.toFixed(1)}%</p>
                       </div>
                     </div>
                   </div>
@@ -704,11 +708,7 @@ export default function AnalyticsPage() {
         </Card>
 
         {/* Scheduled Reports Dialog */}
-        <ScheduledReportsDialog
-          open={showScheduledReports}
-          onOpenChange={setShowScheduledReports}
-          workspaceId={workspaceId || ''}
-        />
+        <ScheduledReportsDialog open={showScheduledReports} onOpenChange={setShowScheduledReports} workspaceId={workspaceId || ''} />
       </div>
     </>
   );
