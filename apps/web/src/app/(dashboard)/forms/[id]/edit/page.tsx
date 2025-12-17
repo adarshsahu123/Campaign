@@ -1,0 +1,545 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter, useParams } from 'next/navigation';
+import { Header } from '@/components/layout/header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api-client';
+import { useAuthStore } from '@/stores/auth-store';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  GripVertical,
+  Save,
+  Eye,
+  Settings,
+} from 'lucide-react';
+
+interface FormField {
+  id: string;
+  type: 'text' | 'email' | 'phone' | 'textarea' | 'select' | 'checkbox' | 'radio' | 'number' | 'date';
+  label: string;
+  placeholder?: string;
+  required?: boolean;
+  options?: string[];
+}
+
+interface FormStyles {
+  primaryColor?: string;
+  backgroundColor?: string;
+  fontFamily?: string;
+  borderRadius?: string;
+  buttonStyle?: 'filled' | 'outlined' | 'text';
+}
+
+interface Form {
+  id: string;
+  name: string;
+  description?: string;
+  slug: string;
+  fields: FormField[];
+  styles: FormStyles;
+  successMessage: string;
+  redirectUrl?: string;
+  autoTags: string[];
+  isPublished: boolean;
+}
+
+const fieldTypes = [
+  { value: 'text', label: 'Text' },
+  { value: 'email', label: 'Email' },
+  { value: 'phone', label: 'Phone' },
+  { value: 'textarea', label: 'Long Text' },
+  { value: 'number', label: 'Number' },
+  { value: 'date', label: 'Date' },
+  { value: 'select', label: 'Dropdown' },
+  { value: 'radio', label: 'Radio Buttons' },
+  { value: 'checkbox', label: 'Checkbox' },
+];
+
+const generateId = () => Math.random().toString(36).substring(2, 9);
+
+export default function EditFormPage() {
+  const router = useRouter();
+  const params = useParams();
+  const formId = params.id as string;
+  const { workspace } = useAuthStore();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const workspaceId = workspace?.id;
+
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [slug, setSlug] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [redirectUrl, setRedirectUrl] = useState('');
+  const [autoTags, setAutoTags] = useState<string[]>([]);
+  const [tagInput, setTagInput] = useState('');
+  const [isPublished, setIsPublished] = useState(false);
+  const [fields, setFields] = useState<FormField[]>([]);
+  const [styles, setStyles] = useState<FormStyles>({});
+
+  // Fetch form
+  const { data: form, isLoading } = useQuery<Form>({
+    queryKey: ['form', formId, workspaceId],
+    queryFn: async () => {
+      return api.get(`/forms/${formId}?workspaceId=${workspaceId}`);
+    },
+    enabled: !!workspaceId && !!formId,
+  });
+
+  // Load form data
+  useEffect(() => {
+    if (form) {
+      setName(form.name);
+      setDescription(form.description || '');
+      setSlug(form.slug);
+      setSuccessMessage(form.successMessage);
+      setRedirectUrl(form.redirectUrl || '');
+      setAutoTags(form.autoTags || []);
+      setIsPublished(form.isPublished);
+      setFields(form.fields || []);
+      setStyles(form.styles || {});
+    }
+  }, [form]);
+
+  // Update mutation
+  const updateMutation = useMutation({
+    mutationFn: async () => {
+      return api.patch(`/forms/${formId}?workspaceId=${workspaceId}`, {
+        name,
+        description: description || undefined,
+        slug,
+        fields,
+        styles,
+        successMessage,
+        redirectUrl: redirectUrl || undefined,
+        autoTags: autoTags.length > 0 ? autoTags : undefined,
+        isPublished,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['forms', workspaceId] });
+      queryClient.invalidateQueries({ queryKey: ['form', formId, workspaceId] });
+      toast({ title: 'Form updated', description: 'Your changes have been saved' });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error?.response?.data?.message || 'Failed to update form',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const addField = () => {
+    setFields([
+      ...fields,
+      { id: generateId(), type: 'text', label: 'New Field', placeholder: '', required: false },
+    ]);
+  };
+
+  const updateField = (id: string, updates: Partial<FormField>) => {
+    setFields(fields.map((f) => (f.id === id ? { ...f, ...updates } : f)));
+  };
+
+  const removeField = (id: string) => {
+    if (fields.length > 1) {
+      setFields(fields.filter((f) => f.id !== id));
+    }
+  };
+
+  const addOption = (fieldId: string) => {
+    const field = fields.find((f) => f.id === fieldId);
+    if (field) {
+      const options = field.options || [];
+      updateField(fieldId, { options: [...options, `Option ${options.length + 1}`] });
+    }
+  };
+
+  const updateOption = (fieldId: string, index: number, value: string) => {
+    const field = fields.find((f) => f.id === fieldId);
+    if (field && field.options) {
+      const newOptions = [...field.options];
+      newOptions[index] = value;
+      updateField(fieldId, { options: newOptions });
+    }
+  };
+
+  const removeOption = (fieldId: string, index: number) => {
+    const field = fields.find((f) => f.id === fieldId);
+    if (field && field.options && field.options.length > 1) {
+      const newOptions = field.options.filter((_, i) => i !== index);
+      updateField(fieldId, { options: newOptions });
+    }
+  };
+
+  const addTag = () => {
+    if (tagInput.trim() && !autoTags.includes(tagInput.trim())) {
+      setAutoTags([...autoTags, tagInput.trim()]);
+      setTagInput('');
+    }
+  };
+
+  const removeTag = (tag: string) => {
+    setAutoTags(autoTags.filter((t) => t !== tag));
+  };
+
+  const handleSave = () => {
+    if (!name.trim()) {
+      toast({ title: 'Error', description: 'Please enter a form name', variant: 'destructive' });
+      return;
+    }
+    if (fields.length === 0) {
+      toast({ title: 'Error', description: 'Please add at least one field', variant: 'destructive' });
+      return;
+    }
+    updateMutation.mutate();
+  };
+
+  if (isLoading) {
+    return (
+      <>
+        <Header title="Edit Form" description="Update your form" />
+        <div className="container mx-auto px-4 py-8 max-w-6xl">
+          <Skeleton className="h-10 w-32 mb-6" />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <Skeleton className="h-6 w-32" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-20 w-full" />
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Header title="Edit Form" description="Update your form" />
+
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between mb-6">
+          <Button variant="ghost" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 mr-4">
+              <Switch checked={isPublished} onCheckedChange={setIsPublished} />
+              <Label className="text-sm">{isPublished ? 'Published' : 'Draft'}</Label>
+            </div>
+            <Button onClick={handleSave} disabled={updateMutation.isPending}>
+              <Save className="h-4 w-4 mr-2" />
+              {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Form Builder */}
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Form Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="name">Form Name *</Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Contact Us"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="A short description of this form"
+                    rows={2}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="slug">URL Slug</Label>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">/f/</span>
+                    <Input
+                      id="slug"
+                      value={slug}
+                      onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                      placeholder="contact-us"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Form Fields</CardTitle>
+                  <Button size="sm" onClick={addField}>
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Field
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {fields.map((field, index) => (
+                  <div key={field.id} className="border rounded-lg p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <GripVertical className="h-4 w-4 text-muted-foreground cursor-grab" />
+                        <span className="text-sm font-medium">Field {index + 1}</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeField(field.id)}
+                        disabled={fields.length <= 1}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label>Label</Label>
+                        <Input
+                          value={field.label}
+                          onChange={(e) => updateField(field.id, { label: e.target.value })}
+                          placeholder="Field label"
+                        />
+                      </div>
+                      <div>
+                        <Label>Type</Label>
+                        <Select
+                          value={field.type}
+                          onValueChange={(value: FormField['type']) => {
+                            const updates: Partial<FormField> = { type: value };
+                            if (['select', 'radio', 'checkbox'].includes(value) && !field.options) {
+                              updates.options = ['Option 1', 'Option 2'];
+                            }
+                            updateField(field.id, updates);
+                          }}
+                        >
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {fieldTypes.map((type) => (
+                              <SelectItem key={type.value} value={type.value}>
+                                {type.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label>Placeholder</Label>
+                      <Input
+                        value={field.placeholder || ''}
+                        onChange={(e) => updateField(field.id, { placeholder: e.target.value })}
+                        placeholder="Enter placeholder text"
+                      />
+                    </div>
+
+                    {['select', 'radio'].includes(field.type) && (
+                      <div>
+                        <Label>Options</Label>
+                        <div className="space-y-2 mt-1">
+                          {(field.options || []).map((option, optIndex) => (
+                            <div key={optIndex} className="flex items-center gap-2">
+                              <Input
+                                value={option}
+                                onChange={(e) => updateOption(field.id, optIndex, e.target.value)}
+                                placeholder={`Option ${optIndex + 1}`}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeOption(field.id, optIndex)}
+                                disabled={(field.options?.length || 0) <= 1}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                          <Button variant="outline" size="sm" onClick={() => addOption(field.id)}>
+                            <Plus className="h-3 w-3 mr-1" />
+                            Add Option
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        checked={field.required || false}
+                        onCheckedChange={(checked) => updateField(field.id, { required: checked })}
+                      />
+                      <Label className="text-sm">Required</Label>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label>Success Message</Label>
+                  <Textarea
+                    value={successMessage}
+                    onChange={(e) => setSuccessMessage(e.target.value)}
+                    placeholder="Thank you for your submission!"
+                    rows={2}
+                  />
+                </div>
+                <div>
+                  <Label>Redirect URL (optional)</Label>
+                  <Input
+                    value={redirectUrl}
+                    onChange={(e) => setRedirectUrl(e.target.value)}
+                    placeholder="https://example.com/thank-you"
+                  />
+                </div>
+                <div>
+                  <Label>Auto-tag contacts</Label>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Input
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      placeholder="Enter tag"
+                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
+                    />
+                    <Button variant="outline" onClick={addTag}>
+                      Add
+                    </Button>
+                  </div>
+                  {autoTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {autoTags.map((tag) => (
+                        <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => removeTag(tag)}>
+                          {tag} ×
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Preview */}
+          <div className="lg:sticky lg:top-4 h-fit">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Eye className="h-4 w-4" />
+                  Preview
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div
+                  className="border rounded-lg p-6"
+                  style={{ backgroundColor: styles.backgroundColor || '#ffffff' }}
+                >
+                  <h2 className="text-xl font-semibold mb-2">{name || 'Form Title'}</h2>
+                  {description && <p className="text-muted-foreground mb-4">{description}</p>}
+
+                  <div className="space-y-4">
+                    {fields.map((field) => (
+                      <div key={field.id}>
+                        <Label className="mb-1 block">
+                          {field.label}
+                          {field.required && <span className="text-destructive ml-1">*</span>}
+                        </Label>
+                        {field.type === 'textarea' ? (
+                          <Textarea placeholder={field.placeholder} disabled className="bg-background" />
+                        ) : field.type === 'select' ? (
+                          <Select disabled>
+                            <SelectTrigger className="bg-background">
+                              <SelectValue placeholder={field.placeholder || 'Select...'} />
+                            </SelectTrigger>
+                          </Select>
+                        ) : field.type === 'radio' ? (
+                          <div className="space-y-2">
+                            {(field.options || []).map((opt, i) => (
+                              <div key={i} className="flex items-center gap-2">
+                                <input type="radio" disabled />
+                                <span className="text-sm">{opt}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : field.type === 'checkbox' ? (
+                          <div className="flex items-center gap-2">
+                            <input type="checkbox" disabled />
+                            <span className="text-sm">{field.label}</span>
+                          </div>
+                        ) : (
+                          <Input
+                            type={field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type}
+                            placeholder={field.placeholder}
+                            disabled
+                            className="bg-background"
+                          />
+                        )}
+                      </div>
+                    ))}
+
+                    <Button
+                      className="w-full"
+                      style={{ backgroundColor: styles.primaryColor || '#3b82f6' }}
+                      disabled
+                    >
+                      Submit
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+

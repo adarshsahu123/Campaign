@@ -71,16 +71,29 @@ export class FormsService {
   }
 
   async findAll(workspaceId: string) {
-    return this.db.form.findMany({
+    const forms = await this.db.form.findMany({
       where: { workspaceId },
       orderBy: { createdAt: 'desc' },
       include: {
-        _count: {
-          select: {
-            formSubmissions: true,
-          },
+        formSubmissions: {
+          select: { data: true },
         },
       },
+    });
+
+    // Calculate real submission count (excluding view records)
+    return forms.map((form: typeof forms[0]) => {
+      const realSubmissionCount = form.formSubmissions.filter((sub: { data: unknown }) => {
+        const data = sub.data as Record<string, any>;
+        return !data?.isView;
+      }).length;
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { formSubmissions, ...formWithoutSubmissions } = form;
+      return {
+        ...formWithoutSubmissions,
+        _count: { formSubmissions: realSubmissionCount },
+      };
     });
   }
 
@@ -88,10 +101,8 @@ export class FormsService {
     const form = await this.db.form.findFirst({
       where: { id, workspaceId },
       include: {
-        _count: {
-          select: {
-            formSubmissions: true,
-          },
+        formSubmissions: {
+          select: { data: true },
         },
       },
     });
@@ -100,10 +111,21 @@ export class FormsService {
       throw new NotFoundException(`Form with ID ${id} not found`);
     }
 
-    return form;
+    // Calculate real submission count (excluding view records)
+    const realSubmissionCount = form.formSubmissions.filter((sub: { data: unknown }) => {
+      const data = sub.data as Record<string, any>;
+      return !data?.isView;
+    }).length;
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { formSubmissions, ...formWithoutSubmissions } = form;
+    return {
+      ...formWithoutSubmissions,
+      _count: { formSubmissions: realSubmissionCount },
+    };
   }
 
-  async findBySlug(slug: string, workspaceId?: string) {
+  async findBySlug(slug: string, workspaceId?: string, ip?: string, userAgent?: string) {
     const where: Prisma.FormWhereInput = { slug, isPublished: true };
     if (workspaceId) {
       where.workspaceId = workspaceId;
@@ -117,11 +139,41 @@ export class FormsService {
       throw new NotFoundException(`Form with slug ${slug} not found`);
     }
 
-    // Increment view count
-    await this.db.form.update({
-      where: { id: form.id },
-      data: { views: { increment: 1 } },
-    });
+    // Track unique views using IP + User Agent hash
+    if (ip && ip !== 'unknown') {
+      const viewKey = `${form.id}:${ip}:${userAgent?.substring(0, 50) || ''}`;
+      const viewHash = Buffer.from(viewKey).toString('base64').substring(0, 64);
+      
+      // Check if this visitor already viewed (within last 24 hours using data field)
+      const existingView = await this.db.formSubmission.findFirst({
+        where: {
+          formId: form.id,
+          data: {
+            path: ['viewHash'],
+            equals: viewHash,
+          },
+          createdAt: {
+            gte: new Date(Date.now() - 24 * 60 * 60 * 1000), // Last 24 hours
+          },
+        },
+      });
+
+      if (!existingView) {
+        // Create a view record (using submission with isView flag)
+        await this.db.formSubmission.create({
+          data: {
+            formId: form.id,
+            data: { viewHash, isView: true, ip, userAgent: userAgent?.substring(0, 200) },
+          },
+        });
+
+        // Increment unique view count
+        await this.db.form.update({
+          where: { id: form.id },
+          data: { views: { increment: 1 } },
+        });
+      }
+    }
 
     return form;
   }
@@ -308,7 +360,9 @@ export class FormsService {
     // Verify form belongs to workspace
     await this.findOne(formId, workspaceId);
 
-    const submissions = await this.db.formSubmission.findMany({
+    // Get all submissions and filter out view-only records in memory
+    // (Prisma JSON path filtering with NOT doesn't work well when key doesn't exist)
+    const allSubmissions = await this.db.formSubmission.findMany({
       where: { formId },
       include: {
         contact: {
@@ -322,17 +376,20 @@ export class FormsService {
         },
       },
       orderBy: { createdAt: 'desc' },
-      take: limit,
-      skip: offset,
     });
 
-    const total = await this.db.formSubmission.count({
-      where: { formId },
+    // Filter out view-only records (those with isView: true in data)
+    const realSubmissions = allSubmissions.filter((sub: typeof allSubmissions[0]) => {
+      const data = sub.data as Record<string, any>;
+      return !data?.isView;
     });
+
+    // Apply pagination
+    const paginatedSubmissions = realSubmissions.slice(offset, offset + limit);
 
     return {
-      submissions,
-      total,
+      submissions: paginatedSubmissions,
+      total: realSubmissions.length,
       limit,
       offset,
     };

@@ -34,18 +34,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { formatNumber, formatDate, formatPercentage } from '@/lib/utils';
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from 'recharts';
+import { AreaChart, BarChart } from '@tremor/react';
 import { toast } from '@/hooks/use-toast';
 
 // Type Definitions
@@ -792,19 +781,21 @@ export default function CampaignDetailPage() {
                 <CardDescription>Last 7 days</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <LineChart data={timeline}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="sent" stroke="#8884d8" name="Sent" />
-                    <Line type="monotone" dataKey="delivered" stroke="#82ca9d" name="Delivered" />
-                    <Line type="monotone" dataKey="opened" stroke="#3b82f6" name="Opened" />
-                    <Line type="monotone" dataKey="clicked" stroke="#a855f7" name="Clicked" />
-                  </LineChart>
-                </ResponsiveContainer>
+                <AreaChart
+                  className="h-72"
+                  data={timeline.map((t: any) => ({
+                    date: new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    Sent: t.sent,
+                    Delivered: t.delivered,
+                    Opened: t.opened,
+                    Clicked: t.clicked,
+                  }))}
+                  index="date"
+                  categories={['Sent', 'Delivered', 'Opened', 'Clicked']}
+                  colors={['blue', 'green', 'cyan', 'purple']}
+                  valueFormatter={(value) => value.toLocaleString()}
+                  showAnimation={true}
+                />
               </CardContent>
             </Card>
 
@@ -840,24 +831,24 @@ export default function CampaignDetailPage() {
                 <CardTitle>Message Status Breakdown</CardTitle>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={!Array.isArray(messageStatus) ? [
-                    { name: 'Queued', value: (messageStatus as any).queued ?? 0 },
-                    { name: 'Sending', value: (messageStatus as any).sending ?? 0 },
-                    { name: 'Sent', value: (messageStatus as any).sent ?? 0 },
-                    { name: 'Delivered', value: (messageStatus as any).delivered ?? 0 },
-                    { name: 'Opened', value: (messageStatus as any).opened ?? 0 },
-                    { name: 'Clicked', value: (messageStatus as any).clicked ?? 0 },
-                    { name: 'Bounced', value: (messageStatus as any).bounced ?? 0 },
-                    { name: 'Failed', value: (messageStatus as any).failed ?? 0 },
-                  ] : []}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="value" fill="#8884d8" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <BarChart
+                  className="h-72"
+                  data={!Array.isArray(messageStatus) ? [
+                    { status: 'Queued', Count: (messageStatus as any).queued ?? 0 },
+                    { status: 'Sending', Count: (messageStatus as any).sending ?? 0 },
+                    { status: 'Sent', Count: (messageStatus as any).sent ?? 0 },
+                    { status: 'Delivered', Count: (messageStatus as any).delivered ?? 0 },
+                    { status: 'Opened', Count: (messageStatus as any).opened ?? 0 },
+                    { status: 'Clicked', Count: (messageStatus as any).clicked ?? 0 },
+                    { status: 'Bounced', Count: (messageStatus as any).bounced ?? 0 },
+                    { status: 'Failed', Count: (messageStatus as any).failed ?? 0 },
+                  ] : []}
+                  index="status"
+                  categories={['Count']}
+                  colors={['blue']}
+                  valueFormatter={(value) => value.toLocaleString()}
+                  showAnimation={true}
+                />
               </CardContent>
             </Card>
           </TabsContent>

@@ -76,8 +76,11 @@ export class FormsController {
   async findBySlug(
     @Param('slug') slug: string,
     @Query('workspaceId') workspaceId?: string,
+    @Req() req?: any,
   ) {
-    return this.formsService.findBySlug(slug, workspaceId);
+    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0] || req?.ip || 'unknown';
+    const userAgent = req?.headers?.['user-agent'] || '';
+    return this.formsService.findBySlug(slug, workspaceId, ip, userAgent);
   }
 
   @Patch(':id')

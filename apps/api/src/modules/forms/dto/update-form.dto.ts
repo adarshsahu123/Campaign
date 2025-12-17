@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsArray, IsObject, IsBoolean } from 'class-validator';
-import { FormField, FormStyles } from './create-form.dto';
+import { IsString, IsOptional, IsArray, IsObject, IsBoolean, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { FormFieldDto, FormStyles } from './create-form.dto';
 
 export class UpdateFormDto {
   @ApiPropertyOptional({ example: 'Contact Us Form' })
@@ -13,10 +14,12 @@ export class UpdateFormDto {
   @IsOptional()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Form fields definition', type: 'array' })
+  @ApiPropertyOptional({ description: 'Form fields definition', type: [FormFieldDto] })
   @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => FormFieldDto)
   @IsOptional()
-  fields?: FormField[];
+  fields?: FormFieldDto[];
 
   @ApiPropertyOptional({ description: 'Form styling options' })
   @IsObject()

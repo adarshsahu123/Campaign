@@ -1,5 +1,39 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsArray, IsObject, IsBoolean } from 'class-validator';
+import { IsString, IsOptional, IsArray, IsObject, IsBoolean, ValidateNested, IsIn } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class FormFieldDto {
+  @IsString()
+  id: string;
+
+  @IsString()
+  @IsIn(['text', 'email', 'phone', 'textarea', 'select', 'checkbox', 'radio', 'number', 'date'])
+  type: 'text' | 'email' | 'phone' | 'textarea' | 'select' | 'checkbox' | 'radio' | 'number' | 'date';
+
+  @IsString()
+  label: string;
+
+  @IsString()
+  @IsOptional()
+  placeholder?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  required?: boolean;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  options?: string[];
+
+  @IsObject()
+  @IsOptional()
+  validation?: {
+    min?: number;
+    max?: number;
+    pattern?: string;
+  };
+}
 
 export interface FormField {
   id: string;
@@ -33,9 +67,11 @@ export class CreateFormDto {
   @IsOptional()
   description?: string;
 
-  @ApiProperty({ description: 'Form fields definition', type: 'array' })
+  @ApiProperty({ description: 'Form fields definition', type: [FormFieldDto] })
   @IsArray()
-  fields: FormField[];
+  @ValidateNested({ each: true })
+  @Type(() => FormFieldDto)
+  fields: FormFieldDto[];
 
   @ApiPropertyOptional({ description: 'Form styling options' })
   @IsObject()
