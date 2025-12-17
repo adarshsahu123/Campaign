@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
-import { MessageStatus } from '@viziqo/database';
+import { MessageStatus, AutomationTrigger } from '@viziqo/database';
 import { WebSocketService } from '@/common/websocket/websocket.service';
+import { AutomationTriggerService } from '@/modules/automation/automation-trigger.service';
 
 /**
  * Meta WhatsApp Webhook Service
@@ -16,6 +17,8 @@ export class MetaWebhookService {
   constructor(
     private readonly db: DatabaseService,
     private readonly wsService: WebSocketService,
+    @Inject(forwardRef(() => AutomationTriggerService))
+    private readonly automationTriggerService: AutomationTriggerService,
   ) {}
 
   /**
@@ -408,6 +411,19 @@ export class MetaWebhookService {
           },
         });
 
+        // Trigger WA_REPLIED automations
+        try {
+          await this.triggerWaRepliedAutomations(contact.id, contact.workspaceId, {
+            messageText,
+            messageType,
+            mediaUrl,
+            conversationId: conversation.id,
+          });
+        } catch (error: any) {
+          this.logger.warn(`Failed to trigger WA_REPLIED automations: ${error.message}`);
+          // Don't fail the webhook if automation trigger fails
+        }
+
         // Emit WebSocket event for real-time update
         this.wsService.emitInboxMessage(
           contact.workspaceId,
@@ -645,6 +661,59 @@ export class MetaWebhookService {
     }
 
     return conversation;
+  }
+
+  /**
+   * Trigger WA_REPLIED automations when a contact replies to WhatsApp
+   */
+  private async triggerWaRepliedAutomations(
+    contactId: string,
+    workspaceId: string,
+    context: {
+      messageText?: string;
+      messageType?: string;
+      mediaUrl?: string | null;
+      conversationId: string;
+    },
+  ) {
+    try {
+      // Find all active automations with WA_REPLIED trigger
+      const automations = await this.db.automation.findMany({
+        where: {
+          workspaceId,
+          triggerType: AutomationTrigger.WA_REPLIED,
+          status: 'ACTIVE',
+        },
+      });
+
+      if (automations.length === 0) {
+        return;
+      }
+
+      this.logger.log(
+        `Triggering ${automations.length} WA_REPLIED automation(s) for contact ${contactId}`,
+      );
+
+      // Trigger each automation
+      for (const automation of automations) {
+        try {
+          await this.automationTriggerService.triggerManually(automation.id, contactId, {
+            event: 'wa.replied',
+            messageText: context.messageText,
+            messageType: context.messageType,
+            mediaUrl: context.mediaUrl,
+            conversationId: context.conversationId,
+          });
+        } catch (error: any) {
+          this.logger.error(
+            `Failed to trigger WA_REPLIED automation ${automation.id} for contact ${contactId}: ${error.message}`,
+          );
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`Error triggering WA_REPLIED automations: ${error.message}`);
+      // Don't throw - we don't want to fail the webhook
+    }
   }
 }
 

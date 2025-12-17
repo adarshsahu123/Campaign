@@ -32,6 +32,12 @@ export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfi
     || (nodeType as any) === 'ACTION'
     || !!node.data?.config?.actionType;
 
+  // Check if it's a trigger node
+  const isTriggerNode = nodeType === 'trigger' 
+    || nodeType === NodeType.TRIGGER 
+    || (nodeType as any) === 'TRIGGER'
+    || !!node.data?.config?.triggerType;
+
   const handleUpdate = (field: string, value: any) => {
     onUpdate(node.id, {
       ...node.data,
@@ -202,6 +208,119 @@ export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfi
               </SelectContent>
             </Select>
           </div>
+        )}
+
+        {isTriggerNode && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="trigger-type">Trigger Type</Label>
+              <Select
+                value={node.data.config?.triggerType || ''}
+                onValueChange={(value) => handleConfigUpdate('triggerType', value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select trigger" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CONTACT_CREATED">New Contact</SelectItem>
+                  <SelectItem value="TAG_ADDED">Tag Added</SelectItem>
+                  <SelectItem value="DATE_MATCH">Date Match</SelectItem>
+                  <SelectItem value="WEBHOOK">Webhook</SelectItem>
+                  <SelectItem value="WA_REPLIED">WhatsApp Reply</SelectItem>
+                  <SelectItem value="CAMPAIGN_OPENED">Campaign Opened</SelectItem>
+                  <SelectItem value="CAMPAIGN_CLICKED">Campaign Clicked</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Date Match Configuration */}
+            {node.data.config?.triggerType === 'DATE_MATCH' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="date-type">Date Type</Label>
+                  <Select
+                    value={node.data.config?.dateType || 'birthday'}
+                    onValueChange={(value) => handleConfigUpdate('dateType', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="birthday">Birthday</SelectItem>
+                      <SelectItem value="anniversary">Anniversary</SelectItem>
+                      <SelectItem value="custom">Custom Date Field</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {node.data.config?.dateType === 'custom' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="date-field">Custom Date Field Name</Label>
+                    <Input
+                      id="date-field"
+                      value={node.data.config?.dateField || ''}
+                      onChange={(e) => handleConfigUpdate('dateField', e.target.value)}
+                      placeholder="e.g., renewalDate, subscriptionDate"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Name of the custom field containing the date
+                    </p>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="days-before">Days Before (optional)</Label>
+                  <Input
+                    id="days-before"
+                    type="number"
+                    value={node.data.config?.daysBefore || 0}
+                    onChange={(e) => handleConfigUpdate('daysBefore', parseInt(e.target.value) || 0)}
+                    placeholder="0"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Trigger X days before the date (e.g., 7 for a week before)
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="days-after">Days After (optional)</Label>
+                  <Input
+                    id="days-after"
+                    type="number"
+                    value={node.data.config?.daysAfter || 0}
+                    onChange={(e) => handleConfigUpdate('daysAfter', parseInt(e.target.value) || 0)}
+                    placeholder="0"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Trigger X days after the date
+                  </p>
+                </div>
+              </>
+            )}
+
+            {/* Webhook Configuration */}
+            {node.data.config?.triggerType === 'WEBHOOK' && (
+              <div className="space-y-2">
+                <Label htmlFor="webhook-url">Webhook URL</Label>
+                <Input
+                  id="webhook-url"
+                  value={node.data.config?.webhookUrl || ''}
+                  onChange={(e) => handleConfigUpdate('webhookUrl', e.target.value)}
+                  placeholder="https://api.example.com/webhook"
+                  disabled
+                />
+                <p className="text-xs text-muted-foreground">
+                  Webhook URL will be generated after automation is saved
+                </p>
+                <div className="p-3 bg-muted rounded-md">
+                  <p className="text-xs font-medium mb-1">Webhook Endpoint:</p>
+                  <code className="text-xs break-all">
+                    POST /api/v1/automations/webhook/{'{automationId}'}
+                  </code>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Send POST requests with: {'{'}contactId or contactEmail, data{'}'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

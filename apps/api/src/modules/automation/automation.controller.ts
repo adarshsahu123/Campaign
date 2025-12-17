@@ -23,6 +23,7 @@ import { UpdateAutomationDto } from './dto/update-automation.dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
 import { AutomationStatus } from '@viziqo/database';
+import { DatabaseService } from '@/common/database/database.service';
 
 @ApiTags('automation')
 @Controller('automations')
@@ -34,6 +35,7 @@ export class AutomationController {
     private readonly executionService: AutomationExecutionService,
     private readonly triggerService: AutomationTriggerService,
     private readonly templatesService: AutomationTemplatesService,
+    private readonly db: DatabaseService,
   ) {}
 
   @Post()
@@ -182,6 +184,76 @@ export class AutomationController {
     return this.executionService.getRuns(id, {
       limit: limit ? parseInt(limit, 10) : 50,
       offset: offset ? parseInt(offset, 10) : 0,
+    });
+  }
+
+  @Post('webhook/:automationId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Trigger automation via webhook' })
+  @ApiResponse({ status: 200, description: 'Automation triggered successfully' })
+  @ApiResponse({ status: 404, description: 'Automation not found' })
+  async triggerWebhook(
+    @Param('automationId') automationId: string,
+    @Body() body: { contactId?: string; contactEmail?: string; data?: Record<string, any> },
+  ) {
+    // Find automation with workspace (workspaceId not required for webhook triggers)
+    const automation = await this.db.automation.findUnique({
+      where: { id: automationId },
+      select: {
+        id: true,
+        workspaceId: true,
+        triggerType: true,
+        status: true,
+      },
+    });
+    
+    if (!automation) {
+      throw new NotFoundException('Automation not found');
+    }
+    
+    if (automation.triggerType !== 'WEBHOOK') {
+      throw new BadRequestException('Automation is not a webhook trigger');
+    }
+
+    if (automation.status !== 'ACTIVE') {
+      throw new BadRequestException('Automation is not active');
+    }
+
+    // Find or create contact if contactEmail provided
+    let contactId = body.contactId;
+    if (!contactId && body.contactEmail) {
+      // Try to find contact by email in the automation's workspace
+      const contact = await this.db.contact.findFirst({
+        where: { 
+          email: body.contactEmail,
+          workspaceId: automation.workspaceId,
+        },
+        select: { id: true },
+      });
+      
+      if (contact) {
+        contactId = contact.id;
+      } else {
+        // Create new contact if not found
+        const newContact = await this.db.contact.create({
+          data: {
+            workspaceId: automation.workspaceId,
+            email: body.contactEmail,
+            status: 'SUBSCRIBED',
+          },
+          select: { id: true },
+        });
+        contactId = newContact.id;
+      }
+    }
+
+    if (!contactId) {
+      throw new BadRequestException('contactId or contactEmail is required');
+    }
+
+    return this.triggerService.triggerManually(automationId, contactId, {
+      event: 'webhook',
+      webhookData: body.data || {},
     });
   }
 }

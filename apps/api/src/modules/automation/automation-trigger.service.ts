@@ -87,6 +87,30 @@ export class AutomationTriggerService {
   }
 
   /**
+   * Handle WhatsApp reply event
+   */
+  async handleWhatsAppReplied(
+    contactId: string,
+    workspaceId: string,
+    context?: {
+      messageText?: string;
+      messageType?: string;
+      mediaUrl?: string | null;
+      conversationId?: string;
+    },
+  ) {
+    await this.triggerAutomations(
+      workspaceId,
+      AutomationTrigger.WA_REPLIED,
+      contactId,
+      {
+        event: 'wa.replied',
+        ...context,
+      },
+    );
+  }
+
+  /**
    * Trigger automations matching the trigger type
    */
   private async triggerAutomations(

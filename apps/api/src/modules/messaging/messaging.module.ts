@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { DatabaseModule } from '@/common/database/database.module';
 import { ContactsModule } from '@/modules/contacts/contacts.module';
+import { AutomationModule } from '@/modules/automation/automation.module';
 
 // Providers
 import { SESProvider } from './providers/email/ses.provider';
@@ -38,6 +39,7 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
   imports: [
     DatabaseModule,
     forwardRef(() => ContactsModule), // Import for UnsubscribeService
+    forwardRef(() => AutomationModule), // Import for automation triggers
     // Import BullMQ queues (registered in app.module, imported here for use)
     BullModule.registerQueue(
       { name: 'email' },

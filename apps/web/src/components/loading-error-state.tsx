@@ -64,7 +64,6 @@ export function LoadingErrorState({
         <ErrorRecovery
           error={error}
           title={title}
-          description={description}
           onRetry={onRetry}
           recoveryActions={recoveryActions}
         />

@@ -116,6 +116,13 @@ export const RateLimits = {
    * Use for: Unsubscribe, preference center
    */
   PUBLIC_ENDPOINT: () => Throttle({ medium: { limit: 20, ttl: 60000 } }),
+
+  /**
+   * 🟡 IMPORTANT - Prevent form spam/abuse
+   * Limit: 10 per minute PER IP (public endpoint)
+   * Use for: Form submissions
+   */
+  SUBMIT_FORM: () => Throttle({ medium: { limit: 10, ttl: 60000 } }),
 };
 
 /**

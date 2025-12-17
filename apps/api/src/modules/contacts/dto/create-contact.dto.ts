@@ -67,5 +67,10 @@ export class CreateContactDto {
   @IsBoolean()
   @IsOptional()
   consentWA?: boolean;
+
+  @ApiPropertyOptional({ example: 'form', description: 'Source of contact creation' })
+  @IsString()
+  @IsOptional()
+  source?: string;
 }
 

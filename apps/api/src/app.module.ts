@@ -21,6 +21,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { WATemplatesModule } from './modules/wa-templates/wa-templates.module';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { FormsModule } from './modules/forms/forms.module';
 import { StorageModule } from './common/storage/storage.module';
 import { DatabaseModule } from './common/database/database.module';
 import { LoggerModule } from './common/logger/logger.module';
@@ -122,6 +123,7 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     WATemplatesModule,
     WorkspacesModule,
     UploadsModule,
+    FormsModule,
     StorageModule,
   ],
   controllers: [HealthController, AuthDebugController],

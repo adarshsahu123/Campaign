@@ -298,6 +298,105 @@ export class ContactsService {
     return updated;
   }
 
+  async addTag(id: string, workspaceId: string, tag: string): Promise<Prisma.ContactGetPayload<{}>> {
+    return this.addTags(id, workspaceId, [tag]);
+  }
+
+  /**
+   * Find or create a contact (useful for form submissions, webhooks, etc.)
+   */
+  async findOrCreateContact(
+    workspaceId: string,
+    data: {
+      email?: string;
+      phone?: string;
+      firstName?: string;
+      lastName?: string;
+      company?: string;
+      city?: string;
+      state?: string;
+      country?: string;
+      customFields?: Record<string, any>;
+      source?: string;
+      sourceDetails?: Record<string, any>;
+      tags?: string[];
+    },
+  ): Promise<Prisma.ContactGetPayload<{}>> {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId is required');
+    }
+
+    if (!data.email && !data.phone) {
+      throw new BadRequestException('Either email or phone is required');
+    }
+
+    // Try to find existing contact
+    const existing = await this.db.contact.findFirst({
+      where: {
+        workspaceId,
+        OR: [
+          ...(data.email ? [{ email: data.email }] : []),
+          ...(data.phone ? [{ phone: data.phone }] : []),
+        ],
+      },
+    });
+
+    if (existing) {
+      // Update existing contact with new data (merge)
+      const updateData: any = {};
+      if (data.firstName && !existing.firstName) updateData.firstName = data.firstName;
+      if (data.lastName && !existing.lastName) updateData.lastName = data.lastName;
+      if (data.company && !existing.company) updateData.company = data.company;
+      if (data.city && !existing.city) updateData.city = data.city;
+      if (data.state && !existing.state) updateData.state = data.state;
+      if (data.country && !existing.country) updateData.country = data.country;
+      if (data.email && !existing.email) updateData.email = data.email;
+      if (data.phone && !existing.phone) updateData.phone = data.phone;
+
+      // Merge custom fields
+      if (data.customFields) {
+        const existingCustomFields = (existing.customFields as Record<string, any>) || {};
+        updateData.customFields = { ...existingCustomFields, ...data.customFields };
+      }
+
+      // Merge tags
+      if (data.tags && data.tags.length > 0) {
+        const existingTags = existing.tags || [];
+        updateData.tags = [...new Set([...existingTags, ...data.tags])];
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        return this.db.contact.update({
+          where: { id: existing.id },
+          data: updateData,
+        });
+      }
+
+      return existing;
+    }
+
+    // Create new contact
+    const uniqueKey = data.email || data.phone;
+    const customFields = data.customFields || {};
+    if (data.sourceDetails) {
+      customFields.sourceDetails = data.sourceDetails;
+    }
+
+    return this.create(workspaceId, {
+      email: data.email,
+      phone: data.phone,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      company: data.company,
+      city: data.city,
+      state: data.state,
+      country: data.country || 'India',
+      customFields,
+      tags: data.tags || [],
+      source: data.source,
+    });
+  }
+
   async getStats(workspaceId: string): Promise<{
     total: number;
     subscribed: number;

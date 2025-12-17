@@ -44,10 +44,10 @@ export function useNetworkStatus(): NetworkStatus {
         rtt = connection.rtt;
 
         // Consider 2G or slow 3G as slow connection
-        isSlowConnection = effectiveType === '2g' || 
+        isSlowConnection = (effectiveType === '2g' || 
                           effectiveType === 'slow-2g' ||
-                          (downlink && downlink < 0.5) ||
-                          (rtt && rtt > 1000);
+                          (downlink !== undefined && downlink < 0.5) ||
+                          (rtt !== undefined && rtt > 1000)) || false;
       }
 
       setNetworkStatus({

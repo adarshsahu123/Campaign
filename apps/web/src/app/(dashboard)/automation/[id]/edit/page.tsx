@@ -7,6 +7,7 @@ import { FlowCanvas } from '@/components/automation/flow-builder/flow-canvas';
 import { NodePalette } from '@/components/automation/flow-builder/node-palette';
 import { FlowControls } from '@/components/automation/flow-builder/flow-controls';
 import { NodeConfigPanel } from '@/components/automation/flow-builder/node-config-panel';
+import { RunStatisticsOverlay } from '@/components/automation/flow-builder/run-statistics-overlay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -505,6 +506,7 @@ export default function EditAutomationPage() {
               onNodesDelete={handleNodesDelete}
               onEdgesDelete={handleEdgesDelete}
             />
+            {automationId && <RunStatisticsOverlay automationId={automationId} />}
           </div>
 
           {/* Configuration Panel */}
