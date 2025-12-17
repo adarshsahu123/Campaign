@@ -18,7 +18,7 @@ import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
 import { CreateBillingPortalSessionDto } from './dto/create-billing-portal-session.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ChangePlanDto } from './dto/change-plan.dto';
-import { SUBSCRIPTION_PLANS, getPlanById } from './subscription-plans.config';
+import { PLANS, getPlanById } from './plans.config';
 import { DatabaseService } from '@/common/database/database.service';
 
 @ApiTags('Billing')
@@ -35,7 +35,7 @@ export class BillingController {
   @ApiOperation({ summary: 'Get available subscription plans' })
   async getPlans() {
     return {
-      plans: SUBSCRIPTION_PLANS,
+      plans: PLANS,
     };
   }
 
@@ -136,9 +136,10 @@ export class BillingController {
       };
     } else {
       // Use Stripe for international
+      // Note: Stripe priceId should be passed via dto.priceId
       const session = await this.stripeService.createCheckoutSession(
         user.tenantId,
-        dto.priceId || plan.stripePriceId || '',
+        dto.priceId || '',
         dto.successUrl,
         dto.cancelUrl,
       );

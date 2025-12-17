@@ -4,7 +4,7 @@
 
 export type Channel = 'email' | 'sms' | 'whatsapp';
 
-export type PlanTier = 'trial' | 'starter' | 'pro' | 'agency' | 'enterprise';
+export type PlanTier = 'TRIAL' | 'STARTER' | 'GROWTH' | 'PRO' | 'AGENCY' | 'ENTERPRISE';
 
 export type ProviderType = 'email' | 'sms' | 'whatsapp' | 'payment';
 

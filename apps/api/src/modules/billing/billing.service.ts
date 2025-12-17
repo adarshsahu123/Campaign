@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
 import { PlanTier, SubscriptionStatus, InvoiceStatus } from '@viziqo/database';
-import { SUBSCRIPTION_PLANS, getPlanById, getPlanLimits } from './subscription-plans.config';
+import { getPlanById, getPlanLimits } from './plans.config';
 
 export interface UsageMetrics {
   contacts: number;
@@ -242,12 +242,12 @@ export class BillingService {
 
     const limits: UsageLimits = {
       contacts: planLimits.contacts === -1 ? Number.MAX_SAFE_INTEGER : planLimits.contacts,
-      emailsPerMonth: planLimits.emailsPerMonth === -1 ? Number.MAX_SAFE_INTEGER : planLimits.emailsPerMonth,
-      smsPerMonth: planLimits.smsPerMonth === -1 ? Number.MAX_SAFE_INTEGER : planLimits.smsPerMonth,
-      whatsappPerMonth: planLimits.whatsappPerMonth === -1 ? Number.MAX_SAFE_INTEGER : planLimits.whatsappPerMonth,
+      emailsPerMonth: planLimits.emailCredits === -1 ? Number.MAX_SAFE_INTEGER : planLimits.emailCredits,
+      smsPerMonth: planLimits.smsCredits === -1 ? Number.MAX_SAFE_INTEGER : planLimits.smsCredits,
+      whatsappPerMonth: planLimits.waCredits === -1 ? Number.MAX_SAFE_INTEGER : planLimits.waCredits,
       automations: planLimits.automations === -1 ? Number.MAX_SAFE_INTEGER : planLimits.automations,
       workspaces: planLimits.workspaces === -1 ? Number.MAX_SAFE_INTEGER : planLimits.workspaces,
-      users: planLimits.users === -1 ? Number.MAX_SAFE_INTEGER : planLimits.users,
+      users: planLimits.seats === -1 ? Number.MAX_SAFE_INTEGER : planLimits.seats,
     };
 
     const usagePercentages = {

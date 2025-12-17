@@ -1170,6 +1170,7 @@ model AuditLog {
 enum PlanTier {
   TRIAL
   STARTER
+  GROWTH
   PRO
   AGENCY
   ENTERPRISE

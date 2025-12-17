@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Check, Sparkles, Zap, Building2, Crown } from 'lucide-react';
+import { Check, Sparkles, Zap, Building2, Crown, TrendingUp } from 'lucide-react';
 import type { SubscriptionPlan, Subscription, CheckoutSession } from '@/types/api';
 import { loadRazorpayScript } from '@/lib/razorpay-loader';
 
@@ -24,6 +24,7 @@ export default function PricingPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
+  const [expandedPlans, setExpandedPlans] = useState<Set<string>>(new Set());
 
   // Fetch plans
   const { data: plansData, isLoading: plansLoading } = useQuery<{ plans: SubscriptionPlan[] }>({
@@ -136,6 +137,7 @@ export default function PricingPage() {
     const icons: Record<string, React.ComponentType<{ className?: string }>> = {
       TRIAL: Sparkles,
       STARTER: Zap,
+      GROWTH: TrendingUp,
       PRO: Crown,
       AGENCY: Building2,
       ENTERPRISE: Building2,
@@ -162,8 +164,8 @@ export default function PricingPage() {
         </div>
 
         {plansLoading ? (
-          <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {[1, 2, 3, 4].map((i) => (
+          <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
             <Card key={i}>
               <CardHeader>
                 <Skeleton className="h-6 w-24" />
@@ -176,7 +178,7 @@ export default function PricingPage() {
           ))}
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => {
             const Icon = getPlanIcon(plan.id);
             const isCurrentPlan = subscription?.plan === plan.id;
@@ -210,24 +212,43 @@ export default function PricingPage() {
                   <CardDescription>{plan.description}</CardDescription>
                   <div className="mt-4">
                     <span className="text-3xl font-bold">
-                      {plan.price === 0 ? 'Free' : formatCurrency(plan.price, plan.currency)}
+                      {plan.price === 0 
+                        ? 'Free' 
+                        : plan.price === -1 
+                        ? 'Custom' 
+                        : formatCurrency(plan.price, plan.currency)}
                     </span>
                     {plan.price > 0 && (
-                      <span className="text-muted-foreground">/{plan.interval}</span>
+                      <span className="text-muted-foreground text-lg">/month</span>
                     )}
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1 flex flex-col">
                   <ul className="space-y-2 flex-1">
-                    {plan.features.slice(0, 6).map((feature, idx) => (
+                    {(expandedPlans.has(plan.id) ? plan.features : plan.features.slice(0, 6)).map((feature, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-sm">
                         <Check className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
                         <span>{feature}</span>
                       </li>
                     ))}
                     {plan.features.length > 6 && (
-                      <li className="text-sm text-muted-foreground">
-                        +{plan.features.length - 6} more features
+                      <li>
+                        <button
+                          onClick={() => {
+                            const newExpanded = new Set(expandedPlans);
+                            if (expandedPlans.has(plan.id)) {
+                              newExpanded.delete(plan.id);
+                            } else {
+                              newExpanded.add(plan.id);
+                            }
+                            setExpandedPlans(newExpanded);
+                          }}
+                          className="text-sm text-primary hover:text-primary/80 hover:underline transition-colors"
+                        >
+                          {expandedPlans.has(plan.id) 
+                            ? 'Show less' 
+                            : `+${plan.features.length - 6} more features`}
+                        </button>
                       </li>
                     )}
                   </ul>
@@ -235,13 +256,15 @@ export default function PricingPage() {
                   <Button
                     className="w-full mt-auto"
                     variant={plan.popular ? 'default' : 'outline'}
-                    disabled={isCurrentPlan || isProcessingThis}
+                    disabled={isCurrentPlan || isProcessingThis || plan.price === -1}
                     onClick={() => handleSelectPlan(plan)}
                   >
                     {isProcessingThis
                       ? 'Processing...'
                       : isCurrentPlan
                       ? 'Current Plan'
+                      : plan.price === -1
+                      ? 'Contact Sales'
                       : plan.price === 0
                       ? 'Get Started'
                       : 'Select Plan'}
@@ -275,53 +298,81 @@ export default function PricingPage() {
               <tbody>
                 <tr className="border-b">
                   <td className="p-2">Contacts</td>
-                  {plans.map((plan) => (
-                    <td key={plan.id} className="text-center p-2">
-                      {plan.limits.contacts === -1
-                        ? 'Unlimited'
-                        : plan.limits.contacts.toLocaleString()}
-                    </td>
-                  ))}
+                  {plans.map((plan) => {
+                    const contactLimit = plan.limits?.contacts ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {contactLimit === -1
+                          ? 'Unlimited'
+                          : contactLimit.toLocaleString()}
+                      </td>
+                    );
+                  })}
                 </tr>
                 <tr className="border-b">
-                  <td className="p-2">Emails/Month</td>
-                  {plans.map((plan) => (
-                    <td key={plan.id} className="text-center p-2">
-                      {plan.limits.emailsPerMonth === -1
-                        ? 'Unlimited'
-                        : plan.limits.emailsPerMonth.toLocaleString()}
-                    </td>
-                  ))}
+                  <td className="p-2">Email Credits</td>
+                  {plans.map((plan) => {
+                    const emailLimit = plan.limits.emailCredits ?? plan.limits.emailsPerMonth ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {emailLimit === -1
+                          ? 'Unlimited'
+                          : emailLimit.toLocaleString()}
+                      </td>
+                    );
+                  })}
                 </tr>
                 <tr className="border-b">
-                  <td className="p-2">SMS/Month</td>
-                  {plans.map((plan) => (
-                    <td key={plan.id} className="text-center p-2">
-                      {plan.limits.smsPerMonth === -1
-                        ? 'Unlimited'
-                        : plan.limits.smsPerMonth.toLocaleString()}
-                    </td>
-                  ))}
+                  <td className="p-2">SMS Credits</td>
+                  {plans.map((plan) => {
+                    const smsLimit = plan.limits.smsCredits ?? plan.limits.smsPerMonth ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {smsLimit === -1
+                          ? 'Unlimited'
+                          : smsLimit.toLocaleString()}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr className="border-b">
+                  <td className="p-2">WhatsApp Credits</td>
+                  {plans.map((plan) => {
+                    const waLimit = plan.limits.waCredits ?? plan.limits.whatsappPerMonth ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {waLimit === -1
+                          ? 'Unlimited'
+                          : waLimit.toLocaleString()}
+                      </td>
+                    );
+                  })}
                 </tr>
                 <tr className="border-b">
                   <td className="p-2">Automations</td>
-                  {plans.map((plan) => (
-                    <td key={plan.id} className="text-center p-2">
-                      {plan.limits.automations === -1
-                        ? 'Unlimited'
-                        : plan.limits.automations}
-                    </td>
-                  ))}
+                  {plans.map((plan) => {
+                    const automationLimit = plan.limits?.automations ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {automationLimit === -1
+                          ? 'Unlimited'
+                          : automationLimit}
+                      </td>
+                    );
+                  })}
                 </tr>
                 <tr>
                   <td className="p-2">Workspaces</td>
-                  {plans.map((plan) => (
-                    <td key={plan.id} className="text-center p-2">
-                      {plan.limits.workspaces === -1
-                        ? 'Unlimited'
-                        : plan.limits.workspaces}
-                    </td>
-                  ))}
+                  {plans.map((plan) => {
+                    const workspaceLimit = plan.limits?.workspaces ?? 0;
+                    return (
+                      <td key={plan.id} className="text-center p-2">
+                        {workspaceLimit === -1
+                          ? 'Unlimited'
+                          : workspaceLimit}
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
               </table>

@@ -7,7 +7,7 @@ import type { PlanConfig, PlanTier } from './types';
 
 export const plansConfig: PlanConfig[] = [
   {
-    id: 'trial',
+    id: 'TRIAL',
     name: 'Free Trial',
     price: 0,
     currency: 'INR',
@@ -33,9 +33,9 @@ export const plansConfig: PlanConfig[] = [
     },
   },
   {
-    id: 'starter',
+    id: 'STARTER',
     name: 'Starter',
-    price: 199,
+    price: 299,
     currency: 'INR',
     billingPeriod: 'monthly',
     features: [
@@ -58,9 +58,36 @@ export const plansConfig: PlanConfig[] = [
     },
   },
   {
-    id: 'pro',
+    id: 'GROWTH',
+    name: 'Growth',
+    price: 599,
+    currency: 'INR',
+    billingPeriod: 'monthly',
+    badge: 'Growing Businesses',
+    features: [
+      'Everything in Starter',
+      'SMS & WhatsApp campaigns',
+      'Advanced automation (10 active)',
+      'Multi-channel campaigns',
+      'Advanced analytics',
+      'API access',
+      'Priority email support',
+    ],
+    limits: {
+      contacts: 100000,
+      emailCredits: 10000,
+      smsCredits: 500,
+      waCredits: 200,
+      domains: 2,
+      seats: 3,
+      automations: 10,
+      workspaces: 1,
+    },
+  },
+  {
+    id: 'PRO',
     name: 'Pro',
-    price: 499,
+    price: 999,
     currency: 'INR',
     billingPeriod: 'monthly',
     popular: true,
@@ -77,20 +104,20 @@ export const plansConfig: PlanConfig[] = [
       'Priority support',
     ],
     limits: {
-      contacts: 200000,
-      emailCredits: 5000,
-      smsCredits: 0, // Buy separately
-      waCredits: 0, // Buy separately
-      domains: 3,
-      seats: 3,
+      contacts: 250000,
+      emailCredits: 25000,
+      smsCredits: 2000,
+      waCredits: 1000,
+      domains: 5,
+      seats: 5,
       automations: -1, // Unlimited
-      workspaces: 1,
+      workspaces: 3,
     },
   },
   {
-    id: 'agency',
+    id: 'AGENCY',
     name: 'Agency',
-    price: 1999,
+    price: 2999,
     currency: 'INR',
     billingPeriod: 'monthly',
     badge: 'Best for Agencies',
@@ -107,17 +134,17 @@ export const plansConfig: PlanConfig[] = [
     ],
     limits: {
       contacts: -1, // Unlimited
-      emailCredits: 10000,
-      smsCredits: 0, // Buy separately
-      waCredits: 0, // Buy separately
-      domains: 10,
-      seats: 10,
+      emailCredits: 100000,
+      smsCredits: 10000,
+      waCredits: 5000,
+      domains: -1,
+      seats: 15,
       automations: -1, // Unlimited
       workspaces: -1, // Unlimited
     },
   },
   {
-    id: 'enterprise',
+    id: 'ENTERPRISE',
     name: 'Enterprise',
     price: -1, // Custom pricing
     currency: 'INR',
