@@ -66,8 +66,10 @@ _Last updated: December 17, 2025_
 - ✅ Invoice generation (PDF with GST)
 - ✅ Trial management (14-day trial)
 - ✅ Pricing page with plan comparison
+- ✅ Competitor comparison table (vs Mailchimp, HubSpot, Klaviyo)
 - ✅ Billing settings page (usage bars, invoices)
 - ✅ Credit/wallet system
+- ✅ Dynamic Trial Status Card in sidebar (days remaining, usage limits)
 
 **Error Handling:**
 - ✅ Global error pages
