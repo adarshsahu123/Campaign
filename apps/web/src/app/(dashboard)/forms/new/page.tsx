@@ -86,6 +86,7 @@ export default function NewFormPage() {
   const [slug, setSlug] = useState('');
   const [successMessage, setSuccessMessage] = useState('Thank you for your submission!');
   const [redirectUrl, setRedirectUrl] = useState('');
+  const [createContacts, setCreateContacts] = useState(true);
   const [autoTags, setAutoTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [isPublished, setIsPublished] = useState(false);
@@ -121,6 +122,7 @@ export default function NewFormPage() {
         styles,
         successMessage,
         redirectUrl: redirectUrl || undefined,
+        createContacts,
         autoTags: autoTags.length > 0 ? autoTags : undefined,
         isPublished,
       });
@@ -407,29 +409,43 @@ export default function NewFormPage() {
                     placeholder="https://example.com/thank-you"
                   />
                 </div>
-                <div>
-                  <Label>Auto-tag contacts</Label>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Input
-                      value={tagInput}
-                      onChange={(e) => setTagInput(e.target.value)}
-                      placeholder="Enter tag"
-                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                    />
-                    <Button variant="outline" onClick={addTag}>
-                      Add
-                    </Button>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Add to Contacts</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Automatically create contacts from form submissions
+                    </p>
                   </div>
-                  {autoTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {autoTags.map((tag) => (
-                        <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => removeTag(tag)}>
-                          {tag} ×
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
+                  <Switch
+                    checked={createContacts}
+                    onCheckedChange={setCreateContacts}
+                  />
                 </div>
+                {createContacts && (
+                  <div>
+                    <Label>Auto-tag contacts</Label>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Input
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        placeholder="Enter tag"
+                        onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
+                      />
+                      <Button variant="outline" onClick={addTag}>
+                        Add
+                      </Button>
+                    </div>
+                    {autoTags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {autoTags.map((tag) => (
+                          <Badge key={tag} variant="secondary" className="cursor-pointer" onClick={() => removeTag(tag)}>
+                            {tag} ×
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

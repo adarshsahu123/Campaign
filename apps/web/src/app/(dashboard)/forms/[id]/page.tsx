@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
@@ -30,6 +30,8 @@ import {
   Download,
   ClipboardCopy,
   User,
+  UserPlus,
+  Loader2,
 } from 'lucide-react';
 import { formatDistanceToNow, format } from 'date-fns';
 
@@ -80,9 +82,36 @@ export default function FormSubmissionsPage() {
   const { toast } = useToast();
   const workspaceId = workspace?.id;
 
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [creatingContactFor, setCreatingContactFor] = useState<string | null>(null);
   const limit = 20;
+
+  // Create contact mutation
+  const createContactMutation = useMutation({
+    mutationFn: async (submissionId: string) => {
+      return api.post(`/forms/submissions/${submissionId}/create-contact?workspaceId=${workspaceId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['form-submissions', formId] });
+      toast({ title: 'Contact created', description: 'Contact has been added to your contacts list' });
+      setCreatingContactFor(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Failed to create contact',
+        description: error?.message || 'An error occurred',
+        variant: 'destructive',
+      });
+      setCreatingContactFor(null);
+    },
+  });
+
+  const handleCreateContact = (submissionId: string) => {
+    setCreatingContactFor(submissionId);
+    createContactMutation.mutate(submissionId);
+  };
 
   // Fetch form
   const { data: form, isLoading: isLoadingForm } = useQuery<Form>({
@@ -286,9 +315,10 @@ export default function FormSubmissionsPage() {
                       <TableRow>
                         <TableHead>Submitted</TableHead>
                         <TableHead>Contact</TableHead>
-                        {form.fields.slice(0, 4).map((field) => (
+                        {form.fields.slice(0, 3).map((field) => (
                           <TableHead key={field.id}>{field.label}</TableHead>
                         ))}
+                        <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -306,14 +336,33 @@ export default function FormSubmissionsPage() {
                                 </span>
                               </div>
                             ) : (
-                              <span className="text-muted-foreground">Anonymous</span>
+                              <span className="text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          {form.fields.slice(0, 4).map((field) => (
+                          {form.fields.slice(0, 3).map((field) => (
                             <TableCell key={field.id} className="max-w-[200px] truncate">
                               {submission.data[field.id] || '-'}
                             </TableCell>
                           ))}
+                          <TableCell className="text-right">
+                            {!submission.contact && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleCreateContact(submission.id)}
+                                disabled={creatingContactFor === submission.id}
+                              >
+                                {creatingContactFor === submission.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <>
+                                    <UserPlus className="h-4 w-4 mr-1" />
+                                    Add Contact
+                                  </>
+                                )}
+                              </Button>
+                            )}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

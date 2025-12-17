@@ -31,6 +31,13 @@ _Last updated: December 17, 2025_
 - ✅ Campaign analytics & metrics
 - ✅ Resend & duplicate campaigns
 
+**WhatsApp Campaigns:**
+- ✅ Meta Business API integration
+- ✅ WhatsApp template management
+- ✅ Template sync from Meta
+- ✅ WhatsApp campaign sending
+- ✅ Webhook handlers for delivery status
+
 **Automation:**
 - ✅ Journey builder (visual flow)
 - ✅ Triggers, delays, conditions, actions
@@ -213,10 +220,20 @@ _Last updated: December 17, 2025_
    - SMS composer
    - SMS delivery via provider (MSG91/Twilio)
 
-2. **WhatsApp Business** (2 weeks)
-   - Meta Business API integration
-   - WhatsApp template management
-   - WhatsApp campaigns
+2. ~~**WhatsApp Business**~~ ✅ **DONE**
+   - ✅ Meta Business API integration
+   - ✅ WhatsApp template management
+   - ✅ WhatsApp campaigns
+   - ✅ Webhook handlers
+
+3. ~~**Unified Inbox**~~ ✅ **DONE**
+   - ✅ 3-channel tabs (WhatsApp, SMS, Email)
+   - ✅ Conversation list with search
+   - ✅ Message thread view
+   - ✅ Reply via any channel
+   - ✅ Contact sidebar with full details
+   - ✅ Team assignment
+   - ✅ Real-time WebSocket updates
 
 ### Month 3: Platform Improvements
 1. **Mobile Optimization** (1 week)

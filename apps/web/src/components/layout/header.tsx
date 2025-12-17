@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { WebSocketStatus } from '@/components/websocket-status';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useAuthStore } from '@/stores/auth-store';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
@@ -322,6 +323,9 @@ export function Header({ title, description }: HeaderProps) {
 
           {/* WebSocket Status (dev mode or when disconnected) */}
           <WebSocketStatus />
+
+          {/* Theme Toggle */}
+          <ThemeToggle />
 
           {/* Notifications */}
           <Button variant="ghost" size="icon" className="relative">

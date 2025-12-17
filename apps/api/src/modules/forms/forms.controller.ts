@@ -153,5 +153,21 @@ export class FormsController {
       offset ? parseInt(offset, 10) : 0,
     );
   }
+
+  @Post('submissions/:submissionId/create-contact')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a contact from a form submission' })
+  @ApiResponse({ status: 201, description: 'Contact created successfully' })
+  @ApiResponse({ status: 400, description: 'Submission already has a contact or missing required data' })
+  async createContactFromSubmission(
+    @Param('submissionId') submissionId: string,
+    @Query('workspaceId') workspaceId: string,
+  ) {
+    if (!workspaceId) {
+      throw new BadRequestException('workspaceId query parameter is required');
+    }
+    return this.formsService.createContactFromSubmission(submissionId, workspaceId);
+  }
 }
 

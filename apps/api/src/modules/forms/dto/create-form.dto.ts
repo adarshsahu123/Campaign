@@ -88,6 +88,11 @@ export class CreateFormDto {
   @IsOptional()
   redirectUrl?: string;
 
+  @ApiPropertyOptional({ description: 'Auto-create contacts from submissions', default: true })
+  @IsBoolean()
+  @IsOptional()
+  createContacts?: boolean;
+
   @ApiPropertyOptional({ description: 'Auto-tag contacts with these tags', type: [String] })
   @IsArray()
   @IsString({ each: true })

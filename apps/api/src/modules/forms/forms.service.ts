@@ -59,6 +59,7 @@ export class FormsService {
         styles: (dto.styles || {}) as Prisma.InputJsonValue,
         successMessage: dto.successMessage || 'Thank you for your submission!',
         redirectUrl: dto.redirectUrl,
+        createContacts: dto.createContacts ?? true,
         autoTags: dto.autoTags || [],
         automationId: dto.automationId,
         slug,
@@ -213,6 +214,7 @@ export class FormsService {
         styles: dto.styles ? (dto.styles as Prisma.InputJsonValue) : undefined,
         successMessage: dto.successMessage,
         redirectUrl: dto.redirectUrl,
+        createContacts: dto.createContacts,
         autoTags: dto.autoTags,
         automationId: dto.automationId,
         slug,
@@ -271,30 +273,58 @@ export class FormsService {
       }
     }
 
-    // Extract email and phone from submission data
+    // Extract contact info from submission data based on field types and labels
     let email: string | undefined;
     let phone: string | undefined;
+    let firstName: string | undefined;
+    let lastName: string | undefined;
+    let fullName: string | undefined;
 
     for (const field of fields) {
-      if (field.type === 'email' && data[field.id]) {
-        email = data[field.id];
+      const value = data[field.id];
+      if (!value) continue;
+
+      // Match by field type
+      if (field.type === 'email') {
+        email = value;
       }
-      if (field.type === 'phone' && data[field.id]) {
-        phone = data[field.id];
+      if (field.type === 'phone') {
+        phone = value;
+      }
+
+      // Match name fields by label (case-insensitive)
+      const label = (field.label || '').toLowerCase();
+      if (field.type === 'text') {
+        if (label.includes('first') && label.includes('name')) {
+          firstName = value;
+        } else if (label.includes('last') && label.includes('name')) {
+          lastName = value;
+        } else if (label === 'name' || label === 'full name' || label === 'your name') {
+          fullName = value;
+        }
       }
     }
 
-    // Find or create contact
+    // If we have a full name but no first/last, split it
+    if (fullName && !firstName && !lastName) {
+      const parts = fullName.trim().split(/\s+/);
+      firstName = parts[0];
+      lastName = parts.slice(1).join(' ') || undefined;
+    }
+
+    // Find or create contact (only if createContacts is enabled, defaults to true)
     let contactId: string | undefined;
-    if (email || phone) {
+    const shouldCreateContacts = form.createContacts !== false; // Default to true if not set
+    
+    if (shouldCreateContacts && (email || phone)) {
       try {
         const contact = await this.contactsService.findOrCreateContact(
           form.workspaceId,
           {
             email,
             phone,
-            firstName: data.firstName || data['first-name'] || data['first_name'],
-            lastName: data.lastName || data['last-name'] || data['last_name'],
+            firstName,
+            lastName,
             source: 'form',
             sourceDetails: { formId: form.id, formName: form.name },
           },
@@ -433,6 +463,122 @@ export class FormsService {
   private isValidPhone(phone: string): boolean {
     // Basic phone validation - accepts digits, spaces, dashes, parentheses, plus
     return /^[\d\s\-+()]+$/.test(phone) && phone.replace(/\D/g, '').length >= 10;
+  }
+
+  /**
+   * Create a contact from an existing form submission
+   */
+  async createContactFromSubmission(submissionId: string, workspaceId: string) {
+    const submission = await this.db.formSubmission.findUnique({
+      where: { id: submissionId },
+      include: {
+        form: {
+          select: {
+            id: true,
+            name: true,
+            workspaceId: true,
+            fields: true,
+            autoTags: true,
+          },
+        },
+      },
+    });
+
+    if (!submission) {
+      throw new NotFoundException('Submission not found');
+    }
+
+    if (submission.form.workspaceId !== workspaceId) {
+      throw new BadRequestException('Submission does not belong to this workspace');
+    }
+
+    if (submission.contactId) {
+      throw new BadRequestException('This submission already has a contact');
+    }
+
+    const data = submission.data as Record<string, any>;
+    const fields = submission.form.fields as any[];
+
+    // Extract contact info from submission data
+    let email: string | undefined;
+    let phone: string | undefined;
+    let firstName: string | undefined;
+    let lastName: string | undefined;
+    let fullName: string | undefined;
+
+    for (const field of fields) {
+      const value = data[field.id];
+      if (!value) continue;
+
+      if (field.type === 'email') {
+        email = value;
+      }
+      if (field.type === 'phone') {
+        phone = value;
+      }
+
+      const label = (field.label || '').toLowerCase();
+      if (field.type === 'text') {
+        if (label.includes('first') && label.includes('name')) {
+          firstName = value;
+        } else if (label.includes('last') && label.includes('name')) {
+          lastName = value;
+        } else if (label === 'name' || label === 'full name' || label === 'your name') {
+          fullName = value;
+        }
+      }
+    }
+
+    if (fullName && !firstName && !lastName) {
+      const parts = fullName.trim().split(/\s+/);
+      firstName = parts[0];
+      lastName = parts.slice(1).join(' ') || undefined;
+    }
+
+    if (!email && !phone) {
+      throw new BadRequestException('Cannot create contact: no email or phone found in submission');
+    }
+
+    // Create the contact
+    const contact = await this.contactsService.findOrCreateContact(
+      workspaceId,
+      {
+        email,
+        phone,
+        firstName,
+        lastName,
+        source: 'form',
+        sourceDetails: { formId: submission.form.id, formName: submission.form.name },
+      },
+    );
+
+    // Apply auto-tags
+    if (submission.form.autoTags && submission.form.autoTags.length > 0) {
+      for (const tag of submission.form.autoTags) {
+        if (!contact.tags.includes(tag)) {
+          await this.contactsService.addTag(contact.id, workspaceId, tag);
+        }
+      }
+    }
+
+    // Link submission to contact
+    await this.db.formSubmission.update({
+      where: { id: submissionId },
+      data: { contactId: contact.id },
+    });
+
+    this.logger.log(`Contact created from submission: ${contact.id} (submission: ${submissionId})`);
+
+    return {
+      success: true,
+      contact: {
+        id: contact.id,
+        email: contact.email,
+        phone: contact.phone,
+        firstName: contact.firstName,
+        lastName: contact.lastName,
+      },
+    };
   }
 }
 

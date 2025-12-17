@@ -736,6 +736,9 @@ model Form {
   successMessage String?
   redirectUrl    String?
 
+  // Contact creation
+  createContacts Boolean @default(true)
+
   // Auto-tagging
   autoTags String[]
 
