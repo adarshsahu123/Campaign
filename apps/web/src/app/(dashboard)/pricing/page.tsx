@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Check, Sparkles, Zap, Building2, Crown, TrendingUp } from 'lucide-react';
+import { Check, Sparkles, Zap, Building2, Crown, TrendingUp, X } from 'lucide-react';
 import type { SubscriptionPlan, Subscription, CheckoutSession } from '@/types/api';
 import { loadRazorpayScript } from '@/lib/razorpay-loader';
 
@@ -377,6 +377,95 @@ export default function PricingPage() {
               </tbody>
               </table>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Competitor Comparison */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Why Choose VIZIQO?</CardTitle>
+            <CardDescription>See how we compare to other marketing platforms</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto -mx-4 px-4">
+              <table className="w-full min-w-[700px]">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-3 font-medium">Feature</th>
+                    <th className="text-center p-3">
+                      <div className="flex items-center justify-center gap-2">
+                        <Sparkles className="h-4 w-4 text-primary" />
+                        <span className="font-bold text-primary">VIZIQO</span>
+                      </div>
+                    </th>
+                    <th className="text-center p-3 text-muted-foreground">Mailchimp</th>
+                    <th className="text-center p-3 text-muted-foreground">HubSpot</th>
+                    <th className="text-center p-3 text-muted-foreground">Klaviyo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b">
+                    <td className="p-3">Starting Price (INR)</td>
+                    <td className="text-center p-3 font-semibold text-primary">₹299/mo</td>
+                    <td className="text-center p-3 text-muted-foreground">₹770/mo</td>
+                    <td className="text-center p-3 text-muted-foreground">₹3,700/mo</td>
+                    <td className="text-center p-3 text-muted-foreground">₹1,650/mo</td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">Email + SMS + WhatsApp</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Add-on</td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">AI-Powered Automation</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Basic</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Limited</td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">Indian Payment Gateway</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">INR Pricing (No FX)</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">WhatsApp Business API</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Add-on</td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                  <tr className="border-b">
+                    <td className="p-3">Multi-Workspace (Agency)</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Enterprise</td>
+                    <td className="text-center p-3 text-xs text-muted-foreground">Enterprise</td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                  <tr>
+                    <td className="p-3">Local Support (IST)</td>
+                    <td className="text-center p-3"><Check className="h-5 w-5 text-green-500 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                    <td className="text-center p-3"><X className="h-5 w-5 text-muted-foreground/50 mx-auto" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground mt-4 text-center">
+              * Prices are approximate and may vary. Last updated December 2024.
+            </p>
           </CardContent>
         </Card>
       </div>
