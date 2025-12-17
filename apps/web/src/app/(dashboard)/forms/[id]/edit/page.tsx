@@ -30,6 +30,7 @@ import {
   Save,
   Eye,
   Settings,
+  Palette,
 } from 'lucide-react';
 
 interface FormField {
@@ -74,7 +75,25 @@ const fieldTypes = [
   { value: 'checkbox', label: 'Checkbox' },
 ];
 
+const themePresets = [
+  { name: 'Blue', primary: '#3b82f6', bg: '#f8fafc', accent: '#dbeafe' },
+  { name: 'Purple', primary: '#8b5cf6', bg: '#faf5ff', accent: '#ede9fe' },
+  { name: 'Green', primary: '#10b981', bg: '#f0fdf4', accent: '#d1fae5' },
+  { name: 'Orange', primary: '#f97316', bg: '#fff7ed', accent: '#fed7aa' },
+  { name: 'Pink', primary: '#ec4899', bg: '#fdf2f8', accent: '#fce7f3' },
+  { name: 'Slate', primary: '#475569', bg: '#f8fafc', accent: '#e2e8f0' },
+  { name: 'Dark', primary: '#6366f1', bg: '#1e1e2e', accent: '#313244' },
+];
+
 const generateId = () => Math.random().toString(36).substring(2, 9);
+
+// Helper to get accent color from primary
+const getAccentColor = (primary: string, dark: boolean) => {
+  if (dark) return '#313244';
+  // Find matching theme preset
+  const theme = themePresets.find(t => t.primary === primary);
+  return theme?.accent || '#dbeafe';
+};
 
 export default function EditFormPage() {
   const router = useRouter();
@@ -94,7 +113,13 @@ export default function EditFormPage() {
   const [tagInput, setTagInput] = useState('');
   const [isPublished, setIsPublished] = useState(false);
   const [fields, setFields] = useState<FormField[]>([]);
-  const [styles, setStyles] = useState<FormStyles>({});
+  const [styles, setStyles] = useState<FormStyles>({
+    primaryColor: '#3b82f6',
+    backgroundColor: '#f8fafc',
+    borderRadius: '12px',
+    buttonStyle: 'filled',
+  });
+  const [accentColor, setAccentColor] = useState('#dbeafe');
 
   // Fetch form
   const { data: form, isLoading } = useQuery<Form>({
@@ -111,14 +136,31 @@ export default function EditFormPage() {
       setName(form.name);
       setDescription(form.description || '');
       setSlug(form.slug);
-      setSuccessMessage(form.successMessage);
+      setSuccessMessage(form.successMessage || 'Thank you for your submission!');
       setRedirectUrl(form.redirectUrl || '');
       setAutoTags(form.autoTags || []);
       setIsPublished(form.isPublished);
       setFields(form.fields || []);
-      setStyles(form.styles || {});
+      const formStyles = form.styles || {};
+      setStyles({
+        primaryColor: formStyles.primaryColor || '#3b82f6',
+        backgroundColor: formStyles.backgroundColor || '#f8fafc',
+        borderRadius: formStyles.borderRadius || '12px',
+        buttonStyle: formStyles.buttonStyle || 'filled',
+      });
+      const isDark = formStyles.backgroundColor === '#1e1e2e';
+      setAccentColor(getAccentColor(formStyles.primaryColor || '#3b82f6', isDark));
     }
   }, [form]);
+
+  const applyTheme = (theme: typeof themePresets[0]) => {
+    setStyles({
+      ...styles,
+      primaryColor: theme.primary,
+      backgroundColor: theme.bg,
+    });
+    setAccentColor(theme.accent);
+  };
 
   // Update mutation
   const updateMutation = useMutation({
@@ -213,6 +255,8 @@ export default function EditFormPage() {
     }
     updateMutation.mutate();
   };
+
+  const isDark = styles.backgroundColor === '#1e1e2e';
 
   if (isLoading) {
     return (
@@ -468,70 +512,192 @@ export default function EditFormPage() {
             </Card>
           </div>
 
-          {/* Preview */}
-          <div className="lg:sticky lg:top-4 h-fit">
+          {/* Theme & Preview */}
+          <div className="lg:sticky lg:top-4 h-fit space-y-4">
+            {/* Theme Picker */}
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Palette className="h-4 w-4" />
+                  Theme
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-7 gap-2">
+                  {themePresets.map((theme) => (
+                    <button
+                      key={theme.name}
+                      onClick={() => applyTheme(theme)}
+                      className="group relative"
+                      title={theme.name}
+                    >
+                      <div
+                        className="w-8 h-8 rounded-full border-2 transition-all hover:scale-110"
+                        style={{
+                          backgroundColor: theme.primary,
+                          borderColor: styles.primaryColor === theme.primary ? theme.primary : 'transparent',
+                          boxShadow: styles.primaryColor === theme.primary ? `0 0 0 2px ${theme.accent}` : 'none',
+                        }}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 pt-3 border-t">
+                  <Label className="text-xs text-muted-foreground">Custom Color</Label>
+                  <div className="flex gap-2 mt-1">
+                    <input
+                      type="color"
+                      value={styles.primaryColor}
+                      onChange={(e) => setStyles({ ...styles, primaryColor: e.target.value })}
+                      className="w-8 h-8 rounded cursor-pointer"
+                    />
+                    <Input
+                      value={styles.primaryColor}
+                      onChange={(e) => setStyles({ ...styles, primaryColor: e.target.value })}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Preview */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
                   <Eye className="h-4 w-4" />
                   Preview
                 </CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-0">
                 <div
-                  className="border rounded-lg p-6"
-                  style={{ backgroundColor: styles.backgroundColor || '#ffffff' }}
+                  className="rounded-b-lg p-6 transition-colors"
+                  style={{ 
+                    backgroundColor: styles.backgroundColor,
+                    borderRadius: styles.borderRadius,
+                  }}
                 >
-                  <h2 className="text-xl font-semibold mb-2">{name || 'Form Title'}</h2>
-                  {description && <p className="text-muted-foreground mb-4">{description}</p>}
+                  {/* Form Header */}
+                  <div 
+                    className="mb-6 pb-4 border-b"
+                    style={{ borderColor: accentColor }}
+                  >
+                    <h2 
+                      className="text-xl font-bold mb-1"
+                      style={{ color: isDark ? '#fff' : '#1f2937' }}
+                    >
+                      {name || 'Form Title'}
+                    </h2>
+                    {description && (
+                      <p 
+                        className="text-sm"
+                        style={{ color: isDark ? '#a1a1aa' : '#6b7280' }}
+                      >
+                        {description}
+                      </p>
+                    )}
+                  </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     {fields.map((field) => (
                       <div key={field.id}>
-                        <Label className="mb-1 block">
+                        <Label 
+                          className="mb-2 block font-medium"
+                          style={{ color: isDark ? '#e4e4e7' : '#374151' }}
+                        >
                           {field.label}
-                          {field.required && <span className="text-destructive ml-1">*</span>}
+                          {field.required && (
+                            <span style={{ color: styles.primaryColor }} className="ml-1">*</span>
+                          )}
                         </Label>
                         {field.type === 'textarea' ? (
-                          <Textarea placeholder={field.placeholder} disabled className="bg-background" />
+                          <textarea
+                            placeholder={field.placeholder}
+                            disabled
+                            className="w-full px-4 py-3 border-2 transition-colors focus:outline-none"
+                            style={{
+                              backgroundColor: isDark ? '#313244' : '#fff',
+                              borderColor: accentColor,
+                              borderRadius: styles.borderRadius,
+                              color: isDark ? '#fff' : '#1f2937',
+                            }}
+                            rows={3}
+                          />
                         ) : field.type === 'select' ? (
-                          <Select disabled>
-                            <SelectTrigger className="bg-background">
-                              <SelectValue placeholder={field.placeholder || 'Select...'} />
-                            </SelectTrigger>
-                          </Select>
+                          <select
+                            disabled
+                            className="w-full px-4 py-3 border-2 transition-colors focus:outline-none"
+                            style={{
+                              backgroundColor: isDark ? '#313244' : '#fff',
+                              borderColor: accentColor,
+                              borderRadius: styles.borderRadius,
+                              color: isDark ? '#fff' : '#1f2937',
+                            }}
+                          >
+                            <option>{field.placeholder || 'Select...'}</option>
+                            {(field.options || []).map((opt, i) => (
+                              <option key={i}>{opt}</option>
+                            ))}
+                          </select>
                         ) : field.type === 'radio' ? (
                           <div className="space-y-2">
                             {(field.options || []).map((opt, i) => (
-                              <div key={i} className="flex items-center gap-2">
-                                <input type="radio" disabled />
+                              <label 
+                                key={i} 
+                                className="flex items-center gap-3 cursor-pointer"
+                                style={{ color: isDark ? '#e4e4e7' : '#374151' }}
+                              >
+                                <input 
+                                  type="radio" 
+                                  disabled 
+                                  className="w-4 h-4"
+                                  style={{ accentColor: styles.primaryColor }}
+                                />
                                 <span className="text-sm">{opt}</span>
-                              </div>
+                              </label>
                             ))}
                           </div>
                         ) : field.type === 'checkbox' ? (
-                          <div className="flex items-center gap-2">
-                            <input type="checkbox" disabled />
+                          <label 
+                            className="flex items-center gap-3 cursor-pointer"
+                            style={{ color: isDark ? '#e4e4e7' : '#374151' }}
+                          >
+                            <input 
+                              type="checkbox" 
+                              disabled 
+                              className="w-4 h-4 rounded"
+                              style={{ accentColor: styles.primaryColor }}
+                            />
                             <span className="text-sm">{field.label}</span>
-                          </div>
+                          </label>
                         ) : (
-                          <Input
+                          <input
                             type={field.type === 'email' ? 'email' : field.type === 'phone' ? 'tel' : field.type}
                             placeholder={field.placeholder}
                             disabled
-                            className="bg-background"
+                            className="w-full px-4 py-3 border-2 transition-colors focus:outline-none"
+                            style={{
+                              backgroundColor: isDark ? '#313244' : '#fff',
+                              borderColor: accentColor,
+                              borderRadius: styles.borderRadius,
+                              color: isDark ? '#fff' : '#1f2937',
+                            }}
                           />
                         )}
                       </div>
                     ))}
 
-                    <Button
-                      className="w-full"
-                      style={{ backgroundColor: styles.primaryColor || '#3b82f6' }}
+                    <button
+                      className="w-full py-3 px-6 font-semibold text-white transition-all mt-6"
+                      style={{ 
+                        backgroundColor: styles.primaryColor,
+                        borderRadius: styles.borderRadius,
+                        boxShadow: `0 4px 14px ${styles.primaryColor}40`,
+                      }}
                       disabled
                     >
                       Submit
-                    </Button>
+                    </button>
                   </div>
                 </div>
               </CardContent>
@@ -542,4 +708,3 @@ export default function EditFormPage() {
     </>
   );
 }
-
