@@ -243,6 +243,28 @@ _Last updated: December 17, 2025_
    - WooCommerce
    - Zapier
 
+### Month 4-7: AI-Powered Features 🚀
+**📋 Complete AI roadmap: See `viziqo_ai_automation_intelligence.md`**
+
+**Planned: 35+ AI Features across 9 phases (16 weeks)**
+- 🤖 **VIZIQO Chatbot** (Standalone Python Service)
+  - AI Chatbot with Business Context (Auto-Reply WhatsApp/SMS/Email)
+  - Can be used by VIZIQO for their own customer support
+  - Can be used by VIZIQO's customers for their customer support
+  - Generic, reusable, API-first design
+  - See `viziqochatbot/` folder for details
+- ✍️ Content Generation (Email, SMS, WhatsApp, One-Click Campaigns)
+- 🛡️ Quality & Compliance (Spam Check, WhatsApp/DLT Compliance)
+- 🛒 E-commerce AI (Abandoned Cart, Order Bot, COD Confirmation)
+- 📊 Intelligence & Predictions (Smart Send Time, Churn Prediction, Auto-Segmentation)
+- 🚀 Advanced Automation (Journey Builder AI, Auto-Optimize, Learning System)
+
+**Key Differentiators:**
+- India-first: Hindi/Hinglish, DLT compliance, Festival templates
+- Business Context AI: Website crawler, auto-reply with business knowledge
+- One-Click Campaigns: Describe → Full campaign ready
+- **Standalone Chatbot Service:** Python-based, can be used independently or integrated
+
 ---
 
 ## 📝 Notes

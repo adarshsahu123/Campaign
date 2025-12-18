@@ -72,3 +72,4 @@ export class CreateScheduledReportDto {
   isActive?: boolean;
 }
 
+

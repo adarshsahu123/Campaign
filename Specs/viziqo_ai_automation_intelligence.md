@@ -1,9 +1,30 @@
 # VIZIQO – AI, Automation & Intelligence Specification
 
-_Last updated: 28 Nov 2025_
+_Last updated: December 17, 2025_
 
 ## 1) Overview
 This document defines the **Automation Engine**, **AI Assistants**, and **ML Intelligence Systems** powering VIZIQO. These features give the platform advanced capabilities similar to high-end enterprise tools at a fraction of the cost.
+
+**Total AI Features: 65** | **Implementation Timeline: 16 weeks (4 months)**
+
+### 📋 Document Structure
+
+**Sections 2-9: Architecture & Design** (What exists / How it works)
+- Core automation engine (already implemented)
+- AI tools architecture
+- ML predictive intelligence design
+- Smart send engine concepts
+- Analytics & recommendations framework
+
+**Section 10+: Implementation Roadmap** (What to build / When)
+- 35+ detailed AI features
+- Phased implementation plan (9 phases, 16 weeks)
+- Feature checklist with priorities
+- Technical architecture details
+
+**Both sections are essential:**
+- **Sections 2-9** = Foundation & existing capabilities
+- **Section 10+** = Future roadmap & detailed implementation plan
 
 ---
 
@@ -183,11 +204,309 @@ Suggests:
 
 ---
 
-## 10) Future AI Additions
-- Generative email builder (full page).
-- AI-powered segmentation.
-- Predictive unsubscribe avoidance.
-- Auto-healing inbox bots.
+## 10) Complete AI Features Roadmap
+
+### Phase 1: Foundation (Week 1-2) 🔴 Priority 1
+
+**Infrastructure:**
+- [ ] AI Module Base (NestJS service + providers)
+- [ ] Provider System (OpenAI/Anthropic/Gemini with fallback)
+- [ ] Business Profile DB Schema
+- [ ] Business Profile API (CRUD)
+- [ ] Business Profile Onboarding UI (wizard)
+- [ ] Website Crawler (auto-extract business info)
+- [ ] Document Upload Parser (PDF/Excel extraction)
+
+**Timeline:** 2 weeks | **Effort:** ~13 days
+
+---
+
+### Phase 2: Core Chatbot & Auto-Reply (Week 3-4) 🔴 Priority 1
+
+**📋 Note: Chatbot is now a standalone Python service - See `viziqochatbot/` folder**
+
+**Chatbot Features (Python FastAPI Service):**
+- [ ] Auto-Reply WhatsApp (AI responds using business context)
+- [ ] Auto-Reply SMS (AI responds using business context)
+- [ ] Auto-Reply Email (AI responds using business context)
+- [ ] Hindi/Hinglish AI Replies (language detection + translation)
+- [ ] Smart Handoff Logic (when to transfer to human)
+- [ ] Sentiment Analysis (detect angry/happy customers)
+- [ ] Business Hours Mode (auto-reply only outside hours)
+- [ ] Learn from Conversations (AI improves from human replies)
+- [ ] Priority Inbox (urgent messages first)
+- [ ] Auto-Categorize Conversations (lead, support, follow-up)
+- [ ] Smart Routing to Agents (route by category/expertise)
+- [ ] **API Integration** - VIZIQO calls chatbot via API
+- [ ] **Multi-tenant** - Supports multiple businesses/use cases
+
+**Timeline:** 2 weeks | **Effort:** ~22 days
+
+**Use Cases:**
+- VIZIQO uses it for their own customer support
+- VIZIQO's customers use it for their customer support
+- Standalone SaaS product
+
+---
+
+### Phase 3: Content Generation (Week 5-6) 🔴 Priority 1
+
+**Content AI:**
+- [ ] Email Subject Generator (5 variations with predictions)
+- [ ] Email Body Generator (full email from prompt)
+- [ ] SMS Generator (DLT-compliant SMS copy)
+- [ ] WhatsApp Template Generator (Meta-compliant templates)
+- [ ] One-Click Campaign (describe → full campaign ready)
+- [ ] Tone Adjuster (Formal ↔ Friendly ↔ Salesy ↔ Casual)
+- [ ] Hindi/Hinglish Translator (English → Hindi/Hinglish)
+- [ ] A/B Variations (generate test variants)
+- [ ] Festival Templates (Diwali, Holi, Eid content)
+- [ ] Regional Languages (Tamil, Marathi, Telugu, etc.)
+- [ ] Email Builder AI (suggest hero layout, CTA placement)
+- [ ] Preview Text Generator (optimize email preview)
+- [ ] Alt-Text Generator (AI-generated alt text for images)
+- [ ] Subject Line Emoji Suggestions (when to use emojis)
+- [ ] Content Length Optimizer (optimize for mobile)
+- [ ] Smart Merge Tags (suggest relevant merge tags)
+
+**Timeline:** 2 weeks | **Effort:** ~28 days
+
+---
+
+### Phase 4: Quality & Compliance (Week 7) 🔴 Priority 1
+
+**Quality Tools:**
+- [ ] Spam Score Checker (check before sending)
+- [ ] Subject Line Optimizer (predict open rates)
+- [ ] WhatsApp Compliance Check (will Meta approve?)
+- [ ] DLT SMS Helper (map to registered templates)
+- [ ] Email Deliverability Tips (improve inbox placement)
+- [ ] Email Accessibility Checker (WCAG compliance)
+- [ ] Link Safety Checker (check if links are safe)
+- [ ] Email Domain Reputation Checker (sender reputation)
+- [ ] Content Moderation (filter inappropriate content)
+- [ ] SMS Length Optimizer (reduce text, fix DLT format)
+
+**Timeline:** 1 week | **Effort:** ~15 days
+
+---
+
+### Phase 5: E-commerce Features (Week 8-9) 🔴 Priority 1
+
+**E-commerce AI:**
+- [ ] Abandoned Cart AI (smart recovery messages)
+- [ ] Order Status Bot (auto-reply order queries)
+- [ ] COD Confirmation Bot (reduce fake COD orders)
+- [ ] Payment Links in Chat (Razorpay integration)
+- [ ] Delivery Updates Bot (webhook-based updates)
+- [ ] Product Recommendations (AI suggests products)
+- [ ] Catalog Integration (connect product catalog)
+
+**Timeline:** 2 weeks | **Effort:** ~17 days
+
+---
+
+### Phase 6: Intelligence & Predictions (Week 10-11) 🟡 Priority 2
+
+**Predictive AI:**
+- [ ] Smart Send Time (best time per contact)
+- [ ] Churn Prediction (likely to leave)
+- [ ] Campaign Performance Predictor (predict open/click rates)
+- [ ] Auto-Segmentation (AI groups by behavior)
+- [ ] Engagement Scoring (Hot/Warm/Cold leads)
+- [ ] Proactive Alerts ("Re-engage these 500 contacts")
+- [ ] Revenue Attribution (campaign → revenue)
+- [ ] Customer Lifetime Value (predict customer worth)
+- [ ] Intent Prediction (high-intent lead identification)
+- [ ] Channel Recommendation (email vs WA vs SMS preference)
+- [ ] Unsubscribe Prediction (likely to unsubscribe)
+- [ ] Duplicate Contact Detection (AI-powered deduplication)
+
+**Timeline:** 2 weeks | **Effort:** ~28 days
+
+---
+
+### Phase 7: Advanced Automation (Week 12-13) 🟡 Priority 2
+
+**Advanced Features:**
+- [ ] Journey Builder AI ("Create welcome series" → auto-builds)
+- [ ] Auto-Optimize Campaigns (switch to winning variant live)
+- [ ] Conversational Campaign Builder (chat to create campaigns)
+- [ ] Learning System (AI learns what works for YOU)
+- [ ] Win-Back Sequences (automated re-engagement)
+- [ ] A/B Test Winner Auto-Selection (statistical significance)
+- [ ] Template Suggestions (suggest existing templates)
+- [ ] Best Segment Recommender (suggest segment for campaign)
+
+**Timeline:** 2 weeks | **Effort:** ~22 days
+
+---
+
+### Phase 8: Additional Features (Week 14-15) 🟢 Priority 3
+
+**Extended Features:**
+- [ ] Voice Message AI (transcribe & respond to voice notes)
+- [ ] Image Understanding (customer sends product photo → AI understands)
+- [ ] Review Request AI (smart timing for review asks)
+- [ ] Dynamic Content Blocks (different content per segment)
+- [ ] Instagram/FB Messenger (auto-reply on social)
+- [ ] Google Business Messages (reply on Google)
+
+**Timeline:** 2 weeks | **Effort:** ~15 days
+
+---
+
+### Phase 9: Integrations (Week 16) 🟡 Priority 2
+
+**AI-Enhanced Integrations:**
+- [ ] Shopify Connect (products, orders for context)
+- [ ] Google My Business (hours, location, reviews)
+- [ ] Product Catalog Sync (for recommendations)
+
+**Timeline:** 1 week | **Effort:** ~7 days
+
+---
+
+## 11) Feature Summary by Category
+
+### 🤖 Chatbot & Auto-Reply (12 features)
+Business Profile Setup, Website Crawler, Document Upload, Auto-Reply (WhatsApp/SMS/Email), Hindi/Hinglish Replies, Smart Handoff, Sentiment Analysis, Business Hours Mode, Learn from Conversations, Priority Inbox, Auto-Categorize Conversations, Smart Routing to Agents
+
+### ✍️ Content Generation (16 features)
+Email Subject/Body Generator, SMS/WhatsApp Generator, One-Click Campaign, Tone Adjuster, Hindi/Hinglish Translator, A/B Variations, Festival Templates, Regional Languages, Email Builder AI, Preview Text Generator, Alt-Text Generator, Subject Line Emoji Suggestions, Content Length Optimizer, Smart Merge Tags
+
+### 🛡️ Quality & Compliance (10 features)
+Spam Score Checker, Subject Line Optimizer, WhatsApp Compliance Check, DLT SMS Helper, Email Deliverability Tips, Email Accessibility Checker, Link Safety Checker, Email Domain Reputation Checker, Content Moderation, SMS Length Optimizer
+
+### 🛒 E-commerce (7 features)
+Abandoned Cart AI, Order Status Bot, COD Confirmation, Payment Links, Delivery Updates, Product Recommendations, Catalog Integration
+
+### 📊 Intelligence & Predictions (12 features)
+Smart Send Time, Churn Prediction, Campaign Predictor, Auto-Segmentation, Engagement Scoring, Proactive Alerts, Revenue Attribution, Customer Lifetime Value, Intent Prediction, Channel Recommendation, Unsubscribe Prediction, Duplicate Contact Detection
+
+### 🚀 Advanced Automation (8 features)
+Journey Builder AI, Auto-Optimize Campaigns, Conversational Builder, Learning System, Win-Back Sequences, A/B Test Winner Auto-Selection, Template Suggestions, Best Segment Recommender
+
+### 🔌 Integrations (3 features)
+Shopify Connect, Google My Business, Product Catalog Sync
+
+**Total: 65 AI Features** (Updated: Added 17 missing features from architecture sections)
+
+---
+
+## 12) User Settings & Configuration
+
+All AI features will be **opt-in** with granular controls:
+
+```
+AI Features Dashboard
+├── 🤖 Chatbot
+│   ├── [x] Enable Auto-Reply
+│   ├── [x] WhatsApp
+│   ├── [x] SMS
+│   ├── [ ] Email
+│   └── [x] Hindi/Hinglish Support
+│
+├── ✍️ Content Generation
+│   ├── [x] Email Generator
+│   ├── [x] SMS Generator
+│   ├── [x] WhatsApp Generator
+│   └── [x] One-Click Campaigns
+│
+├── 🛒 E-commerce
+│   ├── [x] Abandoned Cart Recovery
+│   ├── [x] Order Status Bot
+│   ├── [ ] COD Confirmation
+│   └── [ ] Payment Links
+│
+└── ⚙️ Advanced
+    ├── [ ] Churn Prediction
+    ├── [ ] Auto-Segmentation
+    └── [ ] Learning System
+```
+
+---
+
+## 13) Competitive Advantage
+
+**Unique Features (No Competitor Has):**
+- ✅ AI Chatbot with Hindi/Hinglish
+- ✅ One-Click Full Campaign Generator
+- ✅ WhatsApp Compliance Checker
+- ✅ DLT SMS Helper
+- ✅ Festival-Ready AI Templates
+- ✅ Business Context Auto-Reply
+- ✅ Website Crawler Onboarding
+- ✅ Journey Builder AI
+- ✅ Auto-Optimize Live Campaigns
+- ✅ Conversational Campaign Builder
+- ✅ Learning System
+- ✅ Campaign Performance Predictor
+
+**India-First Focus:**
+- Hindi/Hinglish support across all features
+- DLT compliance built-in
+- Festival templates (Diwali, Holi, Eid)
+- Regional language support
+- COD confirmation for Indian e-commerce
+
+---
+
+## 14) Technical Architecture
+
+**AI Service Architecture:**
+- **Chatbot Service:** Standalone Python FastAPI service (see `viziqochatbot/` folder)
+  - **Framework:** FastAPI (Python)
+  - **Database:** PostgreSQL + pgvector (separate schema/DB)
+  - **Providers:** OpenAI, Anthropic, Gemini (config-based switching)
+  - **RAG:** Embeddings + vector search for context-aware responses
+  - **API-First:** REST API for any UI integration
+- **Content Generation:** NestJS AI Module (for email/SMS content)
+  - **Providers:** OpenAI, Anthropic, Gemini (config-based switching)
+  - **Fallback:** Multi-provider fallback for reliability
+  - **Caching:** Redis for prompt templates and responses
+  - **Rate Limiting:** Per-tenant usage limits (aiGenerations)
+  - **Monitoring:** Token usage, latency, error tracking
+
+**Database Schema:**
+- **Chatbot DB:** `BusinessProfile`, `Conversation`, `Message`, `Embedding`, `AIGeneration` (see `schema-chatbot.prisma`)
+- **VIZIQO DB:** `AIGeneration` - Track content generation usage
+
+**API Endpoints:**
+
+**Chatbot Service (Python):**
+```
+POST /api/v1/chatbot/reply
+POST /api/v1/business/profile
+POST /webhooks/whatsapp
+POST /webhooks/sms
+POST /webhooks/email
+```
+
+**Content Generation (NestJS):**
+```
+POST /ai/generate/email-subject
+POST /ai/generate/email-body
+POST /ai/generate/sms
+POST /ai/generate/whatsapp
+POST /ai/generate/reply-suggestion
+POST /ai/rewrite
+POST /ai/translate
+POST /ai/spam-check
+POST /ai/variations
+```
+
+---
+
+## 15) Future AI Additions (Post-Phase 9)
+- Generative email builder (full page)
+- AI-powered segmentation
+- Predictive unsubscribe avoidance
+- Auto-healing inbox bots
+- Competitor messaging analysis
+- Real-time campaign optimization
+- Multi-touch attribution
+- Cohort analysis AI
 
 ---
 

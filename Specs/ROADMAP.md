@@ -174,43 +174,63 @@ This document outlines the future development phases for VIZIQO after MVP launch
 ---
 
 ### Phase 5: AI-Powered Features
-**Goal:** Differentiate with AI capabilities
+**Goal:** Differentiate with AI capabilities - India's most comprehensive AI marketing platform
 
-**Timeline:** Months 8-9 (8 weeks)
+**Timeline:** Months 8-11 (16 weeks / 4 months)
 
-#### AI Content Generation (3 weeks)
-- [ ] Email subject line generation
-- [ ] Email body generation (blocks)
-- [ ] SMS copy generation (DLT compliant)
-- [ ] WhatsApp message generation
-- [ ] Tone selection (Formal, Friendly, Salesy)
-- [ ] Length control
-- [ ] A/B variation generation
-- [ ] Festival-based messages (Diwali, Holi, etc.)
-- [ ] Hindi/Hinglish support
+**📋 For complete AI features list (35+ features), see `viziqo_ai_automation_intelligence.md`**
 
-#### AI Personalization (2 weeks)
-- [ ] Smart send time optimization (per contact)
-- [ ] Content recommendations
-- [ ] Subject line optimizer (predict performance)
-- [ ] Next best channel per contact
-- [ ] Dynamic content suggestions
+#### Phase 5.1: Foundation & Chatbot (Weeks 1-4)
+**📋 Chatbot is now a standalone Python service - See `viziqochatbot/` folder**
 
-#### AI Analytics (2 weeks)
-- [ ] Churn prediction (likely to leave)
-- [ ] Lead scoring (hot/warm/cold)
-- [ ] Purchase likelihood score
-- [ ] Sentiment analysis
-- [ ] Campaign performance prediction
+- [ ] **VIZIQO Chatbot Service** (Python FastAPI)
+  - [ ] Standalone Python service setup
+  - [ ] Database schema (PostgreSQL + pgvector)
+  - [ ] AI provider abstraction (OpenAI/Anthropic/Gemini)
+  - [ ] Embedding service (RAG architecture)
+  - [ ] Business Profile Setup (wizard + website crawler)
+  - [ ] Auto-Reply Chatbot (WhatsApp/SMS/Email)
+  - [ ] Hindi/Hinglish AI Support
+  - [ ] Smart Handoff & Sentiment Analysis
+  - [ ] API endpoints for integration
+- [ ] **VIZIQO Integration**
+  - [ ] API client in VIZIQO (NestJS)
+  - [ ] UI integration in VIZIQO Dashboard
+  - [ ] Can be used for VIZIQO's own support
+  - [ ] Can be used by VIZIQO's customers
 
-#### AI Journey Builder (1 week)
-- [ ] Industry-based journey templates
-- [ ] Goal-based journey suggestions
-- [ ] Channel mix optimization
-- [ ] Recommended timing & delays
-- [ ] Auto-generate journey content
+#### Phase 5.2: Content Generation (Weeks 5-6)
+- [ ] Email Subject/Body Generator
+- [ ] SMS/WhatsApp Generator
+- [ ] One-Click Campaign Generator
+- [ ] Tone Adjuster & Translator
+- [ ] Festival Templates & Regional Languages
 
-**Phase 5 Total:** 8 weeks
+#### Phase 5.3: Quality & E-commerce (Weeks 7-9)
+- [ ] Spam Checker & Compliance Tools
+- [ ] Abandoned Cart AI
+- [ ] Order Status Bot
+- [ ] COD Confirmation & Payment Links
+
+#### Phase 5.4: Intelligence & Automation (Weeks 10-13)
+- [ ] Smart Send Time & Predictions
+- [ ] Churn Prediction & Auto-Segmentation
+- [ ] Journey Builder AI
+- [ ] Auto-Optimize Campaigns
+- [ ] Learning System
+
+#### Phase 5.5: Advanced Features (Weeks 14-16)
+- [ ] Voice/Image Understanding
+- [ ] Social Media Auto-Reply
+- [ ] Integrations (Shopify, Google My Business)
+
+**Phase 5 Total:** 16 weeks (48 AI features)
+
+**Key Differentiators:**
+- ✅ India-first: Hindi/Hinglish, DLT compliance, Festival templates
+- ✅ Business Context AI: Website crawler, auto-reply with business knowledge
+- ✅ One-Click Campaigns: Describe → Full campaign ready
+- ✅ Learning System: AI improves from your data
 
 ---
 

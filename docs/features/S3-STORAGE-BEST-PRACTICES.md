@@ -288,3 +288,4 @@ const attachment = await api.get(`/uploads/${upload.id}`);
 expect(attachment.url).toContain('X-Amz-Signature'); // Presigned URL signature
 ```
 
+
