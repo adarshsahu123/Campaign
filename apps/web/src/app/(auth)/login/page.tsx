@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useAuthStore } from '@/stores/auth-store';
 import { api } from '@/lib/api-client';
+import { Separator } from '@/components/ui/separator';
 
 // Mark page as dynamic to prevent static generation
 export const dynamic = 'force-dynamic';
@@ -137,6 +138,37 @@ function LoginForm() {
           </div>
         </div>
       )}
+
+      <div className="space-y-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+            window.location.href = `${apiUrl}/api/v1/auth/google`;
+          }}
+        >
+          Continue with Google
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+            window.location.href = `${apiUrl}/api/v1/auth/linkedin`;
+          }}
+        >
+          Continue with LinkedIn
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="text-xs text-muted-foreground">or</span>
+        <Separator className="flex-1" />
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="space-y-4">

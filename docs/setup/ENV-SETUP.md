@@ -15,6 +15,31 @@ DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?sche
 # DATABASE_URL="postgresql://user:password@host:5432/database?schema=public&connection_limit=20&pool_timeout=30"
 ```
 
+## OAuth (Google + LinkedIn)
+
+These are optional, but required if you want social login.
+
+### API (`apps/api/.env`)
+
+```bash
+# Where the web app is hosted (used for OAuth redirect back to UI)
+WEB_URL="http://localhost:3000"
+
+# Google OAuth
+GOOGLE_CLIENT_ID="..."
+GOOGLE_CLIENT_SECRET="..."
+GOOGLE_CALLBACK_URL="http://localhost:4000/api/v1/auth/google/callback"
+
+# LinkedIn OAuth
+LINKEDIN_CLIENT_ID="..."
+LINKEDIN_CLIENT_SECRET="..."
+LINKEDIN_CALLBACK_URL="http://localhost:4000/api/v1/auth/linkedin/callback"
+```
+
+### Provider console redirect URIs
+- **Google**: `http://localhost:4000/api/v1/auth/google/callback`
+- **LinkedIn**: `http://localhost:4000/api/v1/auth/linkedin/callback`
+
 ### Redis (No changes needed)
 
 ```bash

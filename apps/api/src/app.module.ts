@@ -36,7 +36,15 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
     // Configuration
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['.env.local', '.env'],
+      // IMPORTANT:
+      // When running via turbo from repo root, cwd is often the monorepo root.
+      // Include apps/api env files explicitly so API always loads its own config.
+      envFilePath: [
+        'apps/api/.env.local',
+        'apps/api/.env',
+        '.env.local',
+        '.env',
+      ],
     }),
 
     // BullMQ (message queues)

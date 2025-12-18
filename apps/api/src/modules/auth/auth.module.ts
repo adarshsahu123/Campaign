@@ -5,6 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { GoogleStrategy } from './strategies/google.strategy';
+import { LinkedInStrategy } from './strategies/linkedin.strategy';
+import { GoogleOAuthGuard } from './guards/google-oauth.guard';
+import { LinkedInOAuthGuard } from './guards/linkedin-oauth.guard';
 import { UsersModule } from '../users/users.module';
 import { MessagingModule } from '../messaging/messaging.module';
 
@@ -24,7 +28,16 @@ import { MessagingModule } from '../messaging/messaging.module';
     forwardRef(() => MessagingModule), // Import for SendGridProvider and MetaProvider
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    GoogleOAuthGuard,
+    LinkedInOAuthGuard,
+    // Always register OAuth strategies so Passport has the strategies loaded.
+    // Guards will block requests until env vars are configured.
+    GoogleStrategy,
+    LinkedInStrategy,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}

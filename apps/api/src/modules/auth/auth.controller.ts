@@ -1,11 +1,14 @@
 import {
   Controller,
   Post,
+  Get,
   Body,
   Query,
   HttpCode,
   HttpStatus,
   UseGuards,
+  Req,
+  Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -21,6 +24,9 @@ import { Public } from '@/common/decorators/public.decorator';
 import { CurrentUser, CurrentUserPayload } from '@/common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RateLimits } from '@/common/decorators/rate-limit.decorator';
+import type { Response } from 'express';
+import { GoogleOAuthGuard } from './guards/google-oauth.guard';
+import { LinkedInOAuthGuard } from './guards/linkedin-oauth.guard';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -137,6 +143,69 @@ export class AuthController {
   @ApiResponse({ status: 400, description: 'Invalid OTP' })
   async verifyWhatsAppOtp(@Body() dto: VerifyWhatsAppOtpDto) {
     return this.authService.verifyWhatsAppOtp(dto);
+  }
+
+  // ============================
+  // OAuth (Google / LinkedIn)
+  // ============================
+
+  @Public()
+  @Get('google')
+  @UseGuards(GoogleOAuthGuard)
+  @ApiOperation({ summary: 'Start Google OAuth login' })
+  async googleAuth() {
+    // Passport guard handles redirect
+    return;
+  }
+
+  @Public()
+  @Get('google/callback')
+  @UseGuards(GoogleOAuthGuard)
+  @ApiOperation({ summary: 'Google OAuth callback' })
+  async googleCallback(@Req() req: any, @Res() res: Response) {
+    const result = await this.authService.oauthLogin(req.user);
+    const payload = Buffer.from(
+      JSON.stringify({ user: result.user, tenant: result.tenant, workspace: result.workspace }),
+    ).toString('base64url');
+
+    const webUrl = process.env.WEB_URL || process.env.APP_URL || 'http://localhost:3000';
+    const redirectUrl =
+      `${webUrl}/oauth/callback` +
+      `#accessToken=${encodeURIComponent(result.tokens.accessToken)}` +
+      `&refreshToken=${encodeURIComponent(result.tokens.refreshToken)}` +
+      `&payload=${encodeURIComponent(payload)}` +
+      `&provider=google`;
+
+    return res.redirect(redirectUrl);
+  }
+
+  @Public()
+  @Get('linkedin')
+  @UseGuards(LinkedInOAuthGuard)
+  @ApiOperation({ summary: 'Start LinkedIn OAuth login' })
+  async linkedinAuth() {
+    return;
+  }
+
+  @Public()
+  @Get('linkedin/callback')
+  @UseGuards(LinkedInOAuthGuard)
+  @ApiOperation({ summary: 'LinkedIn OAuth callback' })
+  async linkedinCallback(@Req() req: any, @Res() res: Response) {
+    const result = await this.authService.oauthLogin(req.user);
+    const payload = Buffer.from(
+      JSON.stringify({ user: result.user, tenant: result.tenant, workspace: result.workspace }),
+    ).toString('base64url');
+
+    const webUrl = process.env.WEB_URL || process.env.APP_URL || 'http://localhost:3000';
+    const redirectUrl =
+      `${webUrl}/oauth/callback` +
+      `#accessToken=${encodeURIComponent(result.tokens.accessToken)}` +
+      `&refreshToken=${encodeURIComponent(result.tokens.refreshToken)}` +
+      `&payload=${encodeURIComponent(payload)}` +
+      `&provider=linkedin`;
+
+    return res.redirect(redirectUrl);
   }
 }
 

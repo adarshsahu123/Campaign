@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
+import { randomBytes } from 'crypto';
 import { DatabaseService } from '@/common/database/database.service';
 import { LoggerService } from '@/common/logger/logger.service';
 import { RegisterDto } from './dto/register.dto';
@@ -422,6 +423,121 @@ export class AuthService {
           }
         : null,
       tokens,
+    };
+  }
+
+  /**
+   * OAuth login (Google/LinkedIn)
+   * - If user exists by email: mark emailVerified=true and login
+   * - Else: create tenant/workspace/user and login
+   */
+  async oauthLogin(profile: {
+    provider: 'google' | 'linkedin';
+    email?: string;
+    firstName?: string;
+    lastName?: string;
+  }) {
+    const email = profile.email?.toLowerCase();
+    if (!email) {
+      throw new BadRequestException('OAuth provider did not return an email address');
+    }
+
+    let user = await this.db.user.findFirst({
+      where: { email },
+      include: {
+        tenant: { include: { workspaces: true } },
+        workspace: true,
+      },
+    });
+
+    if (!user) {
+      // Create new tenant and workspace for OAuth signup
+      const trialDays = 14;
+      const now = new Date();
+      const trialEndAt = new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000);
+
+      const tenantName = profile.firstName ? `${profile.firstName}'s Workspace` : 'VIZIQO Workspace';
+      const tenantSlug = `t-${randomBytes(6).toString('hex')}`;
+
+      const tenant = await this.db.tenant.create({
+        data: {
+          name: tenantName,
+          slug: tenantSlug,
+          plan: 'TRIAL' as any,
+          trialStartAt: now,
+          trialEndAt,
+        },
+      });
+
+      const workspace = await this.db.workspace.create({
+        data: {
+          tenantId: tenant.id,
+          name: 'Main Workspace',
+          slug: 'main',
+        },
+      });
+
+      // Random password hash (not used for OAuth logins)
+      const passwordHash = await argon2.hash(randomBytes(24).toString('hex'));
+
+      user = await this.db.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          role: 'OWNER' as any,
+          isActive: true,
+          emailVerified: true,
+          tenantId: tenant.id,
+          workspaceId: workspace.id,
+        },
+        include: {
+          tenant: { include: { workspaces: true } },
+          workspace: true,
+        },
+      });
+    } else if (!user.emailVerified) {
+      // Social providers confirm email ownership; treat as verified
+      user = await this.db.user.update({
+        where: { id: user.id },
+        data: { emailVerified: true },
+        include: {
+          tenant: { include: { workspaces: true } },
+          workspace: true,
+        },
+      });
+    }
+
+    const tokens = await this.generateTokens(user.id, user.tenantId, user.email, user.role);
+    await this.storeRefreshToken(user.id, tokens.refreshToken);
+
+    const currentWorkspace = user.workspace || user.tenant?.workspaces?.[0] || null;
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        tenantId: user.tenantId,
+        workspaceId: currentWorkspace?.id || user.workspaceId,
+      },
+      tenant: {
+        id: user.tenantId,
+        name: user.tenant?.name,
+        plan: user.tenant?.plan,
+        trialEndAt: user.tenant?.trialEndAt,
+      },
+      workspace: currentWorkspace
+        ? {
+            id: currentWorkspace.id,
+            name: currentWorkspace.name,
+          }
+        : null,
+      tokens,
+      provider: profile.provider,
     };
   }
 
