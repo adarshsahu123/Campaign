@@ -75,7 +75,7 @@ This document is the **master QA checklist** for VIZIQO beta. It’s written to 
 ## 5) Campaign Images (S3) — Critical
 - **P0**: Upload image returns a usable URL (**Status:** NOT_STARTED)
 - **P0**: Image URL loads publicly (no auth) (**Status:** NOT_STARTED)
-- **P0**: Email images render in Gmail (**Status:** NOT_STARTED)
+- **P0**: Email images render in Gmail (**Status:** MANUAL) (confirmed)
 - **P0**: Email images render in Outlook (**Status:** NOT_STARTED)
 - **P1**: Email images render in Apple Mail (**Status:** NOT_STARTED)
 - **P1**: URLs do not expire (after hours/days) (**Status:** NOT_STARTED)

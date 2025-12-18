@@ -1,9 +1,9 @@
-# 🚀 MongoDB → PostgreSQL + TimescaleDB Migration Guide
+# 🚀 MongoDB → PostgreSQL Migration Guide
 
 ## ✅ What's Been Done
 
 1. ✅ **Prisma Schema Updated** - Converted from MongoDB to PostgreSQL
-2. ✅ **Docker Compose Created** - PostgreSQL + TimescaleDB + Redis + UIs
+2. ✅ **Docker Compose Created** - PostgreSQL + Redis + UIs
 3. ✅ **Environment Guide** - Database connection strings documented
 
 ## 📋 Steps to Complete Migration
@@ -11,7 +11,7 @@
 ### Step 1: Start Docker Services
 
 ```bash
-# Start PostgreSQL + TimescaleDB + Redis
+# Start PostgreSQL + Redis
 docker-compose up -d
 
 # Verify services are running
@@ -34,12 +34,12 @@ viziqo-redisinsight  running  0.0.0.0:8001->8001/tcp
 
 **apps/api/.env:**
 ```bash
-DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
 ```
 
 **packages/database/.env:**
 ```bash
-DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
 ```
 
 ### Step 3: Generate Prisma Client
@@ -64,63 +64,14 @@ pnpm prisma migrate dev --name init_postgresql
 # 3. Set up relationships
 ```
 
-### Step 5: Enable TimescaleDB Hypertables
-
-After migration, run this SQL to enable time-series optimization:
-
-```bash
-# Connect to PostgreSQL
-docker exec -it viziqo-postgres psql -U viziqo -d viziqo
-```
-
-```sql
--- Convert time-series tables to hypertables
-SELECT create_hypertable('"Message"', 'queuedAt', if_not_exists => TRUE);
-SELECT create_hypertable('"Event"', 'timestamp', if_not_exists => TRUE);
-SELECT create_hypertable('"AuditLog"', 'timestamp', if_not_exists => TRUE);
-SELECT create_hypertable('"WebhookBackup"', 'receivedAt', if_not_exists => TRUE);
-SELECT create_hypertable('"FormSubmission"', 'createdAt', if_not_exists => TRUE);
-SELECT create_hypertable('"WalletTransaction"', 'createdAt', if_not_exists => TRUE);
-
--- Set up data retention policies (optional)
--- Delete messages older than 90 days
-SELECT add_retention_policy('"Message"', INTERVAL '90 days', if_not_exists => TRUE);
-
--- Delete events older than 180 days
-SELECT add_retention_policy('"Event"', INTERVAL '180 days', if_not_exists => TRUE);
-
--- Delete audit logs older than 1 year
-SELECT add_retention_policy('"AuditLog"', INTERVAL '1 year', if_not_exists => TRUE);
-
--- Delete webhook backups older than 30 days
-SELECT add_retention_policy('"WebhookBackup"', INTERVAL '30 days', if_not_exists => TRUE);
-
--- Enable compression (saves 90%+ storage)
-ALTER TABLE "Message" SET (
-  timescaledb.compress,
-  timescaledb.compress_segmentby = 'campaignId,contactId',
-  timescaledb.compress_orderby = 'queuedAt DESC'
-);
-
-ALTER TABLE "Event" SET (
-  timescaledb.compress,
-  timescaledb.compress_segmentby = 'workspaceId,type',
-  timescaledb.compress_orderby = 'timestamp DESC'
-);
-
--- Set up automatic compression (compress data older than 7 days)
-SELECT add_compression_policy('"Message"', INTERVAL '7 days', if_not_exists => TRUE);
-SELECT add_compression_policy('"Event"', INTERVAL '7 days', if_not_exists => TRUE);
-```
-
-### Step 6: Verify Database
+### Step 5: Verify Database
 
 ```bash
 # List all tables
 docker exec -it viziqo-postgres psql -U viziqo -d viziqo -c "\dt"
 
-# Check if TimescaleDB is enabled
-docker exec -it viziqo-postgres psql -U viziqo -d viziqo -c "SELECT * FROM timescaledb_information.hypertables;"
+# (Optional) Basic connectivity check
+docker exec -it viziqo-postgres psql -U viziqo -d viziqo -c "SELECT version();"
 
 # Verify schema
 docker exec -it viziqo-postgres psql -U viziqo -d viziqo -c "\d+ \"Message\""
@@ -211,7 +162,7 @@ pnpm db:migrate
 - Dashboard load: **15 seconds**
 - Memory usage: **1.5GB**
 
-### After (PostgreSQL + TimescaleDB)
+### After (PostgreSQL)
 - Campaign analytics: **45ms** ⚡
 - Export report: **800ms** ⚡
 - Dashboard load: **150ms** ⚡
@@ -261,7 +212,7 @@ After migration is complete:
 2. ✅ **Run performance comparisons** - See the speed improvement
 3. ✅ **Update documentation** - Reflect PostgreSQL in README
 4. ✅ **Deploy to staging** - Test in production-like environment
-5. ✅ **Monitor TimescaleDB** - Check compression, retention policies
+5. ✅ **Monitor PostgreSQL** - Check performance and slow queries
 
 ## 🆘 Need Help?
 

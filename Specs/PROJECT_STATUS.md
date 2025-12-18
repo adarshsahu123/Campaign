@@ -120,8 +120,8 @@ _Last updated: December 17, 2025_
 ### Priority 1: Pre-Launch Testing 🔴
 1. **Email Campaign Testing**
    - [ ] Create test campaigns with images
-   - [ ] Verify images load correctly in emails
-   - [ ] Test across email clients (Gmail, Outlook, Apple Mail)
+   - [x] Verify images load correctly in emails (Gmail ✅)
+   - [ ] Test across email clients (Outlook, Apple Mail)
    - [ ] Verify public URLs don't expire
 
 2. **Database Verification**
@@ -130,7 +130,7 @@ _Last updated: December 17, 2025_
    - [ ] Test database connection pooling
 
 3. **S3 Configuration**
-   - [ ] Fix public access for campaign images
+   - [x] Fix public access for campaign images (bucket policy)
    - [ ] Document image upload process
    - [ ] Consider adding CloudFront CDN
 
@@ -162,7 +162,7 @@ _Last updated: December 17, 2025_
 - ✅ Database & migrations
 - ✅ Caching & queue
 - ✅ Error tracking
-- ⏳ S3 public access (pending)
+- ✅ S3 public access
 
 **Testing:** ⏳ 80% Complete
 - ✅ Individual feature testing
@@ -192,7 +192,7 @@ _Last updated: December 17, 2025_
 
 **Launch Readiness:** ⏳ 85% Complete
 - ⏳ GST registration (pending)
-- ⏳ S3 configuration (pending)
+- ⏳ S3 configuration (doc + optional CloudFront pending)
 - ⏳ Production testing (partial)
 - ✅ Billing system ready
 - ✅ Error handling ready

@@ -76,7 +76,10 @@ export class S3StorageService {
         Key: key,
         Body: file.buffer,
         ContentType: file.mimetype,
-        ACL: makePublic ? 'public-read' : undefined, // Make public for campaign images
+        // IMPORTANT: Do not use ACLs. Many buckets have Object Ownership set to "Bucket owner enforced",
+        // which disables ACLs and causes: "The bucket does not allow ACLs".
+        // Public access (for campaign images) should be handled via bucket policy / CloudFront,
+        // or by switching to presigned URLs.
         Metadata: {
           originalName: file.originalname,
           uploadedBy: userId || 'system',

@@ -7,8 +7,9 @@ Update your `.env` files with these PostgreSQL settings:
 ### Database Connection
 
 ```bash
-# PostgreSQL + TimescaleDB (replaces MongoDB)
-DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+# PostgreSQL (replaces MongoDB)
+# Note: we use schema=viziqo (not public)
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
 
 # For production, use connection pooling:
 # DATABASE_URL="postgresql://user:password@host:5432/database?schema=public&connection_limit=20&pool_timeout=30"
@@ -26,12 +27,12 @@ REDIS_PASSWORD=
 
 1. **Create/Update `apps/api/.env`:**
    ```bash
-   DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+   DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
    ```
 
 2. **Create/Update `packages/database/.env`:**
    ```bash
-   DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+   DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
    ```
 
 3. **Start Docker services:**
@@ -60,9 +61,25 @@ For production, use:
 DATABASE_URL="postgresql://user:password@your-db-host:5432/viziqo_prod?schema=public&sslmode=require&connection_limit=20"
 ```
 
-Recommended managed PostgreSQL + TimescaleDB providers:
-- **Timescale Cloud** (Best for time-series)
+Recommended managed PostgreSQL providers:
 - **Supabase** (Great free tier)
-- **AWS RDS** (with TimescaleDB extension)
+- **AWS RDS**
 - **Digital Ocean** (Managed PostgreSQL)
+
+## S3 uploads (campaign images)
+
+Campaign images are embedded in emails, so they must be **publicly readable** (email clients fetch without auth).
+
+### Important: buckets that do NOT allow ACLs
+
+If you see: **"The bucket does not allow ACLs"**, your bucket has Object Ownership set to **Bucket owner enforced**.
+In that mode, S3 ACLs are disabled and `public-read` ACL uploads will fail.
+
+✅ Fix:
+- Do **not** set ACLs during upload (API should only `PutObject`)
+- Use a **Bucket Policy** (or CloudFront) to allow public `GetObject` only for campaign images
+
+Example bucket policy scope for VIZIQO campaign images:
+- Upload path pattern: `/{tenantId}/{workspaceId}/campaigns/{file}`
+- Bucket policy resource: `arn:aws:s3:::YOUR_BUCKET/*/*/campaigns/*`
 

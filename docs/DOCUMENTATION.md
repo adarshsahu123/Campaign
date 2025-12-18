@@ -21,7 +21,7 @@ Welcome to VIZIQO - A production-ready, high-performance marketing automation pl
 
 ### Prerequisites
 - Node.js 20+
-- PostgreSQL 16+ (with TimescaleDB)
+- PostgreSQL 16+
 - Redis (for queues)
 - pnpm 8+
 
@@ -129,7 +129,7 @@ curl -X POST http://localhost:4000/admin/webhooks/replay
     │                 │
 ┌───▼────┐     ┌─────▼─────┐
 │PostgreSQL│   │   Redis   │
-│+TimescaleDB│  └───────────┘
+│           │  └───────────┘
 └────────┘
 ```
 
@@ -137,7 +137,7 @@ curl -X POST http://localhost:4000/admin/webhooks/replay
 
 **Backend:**
 - NestJS 10
-- Prisma (PostgreSQL + TimescaleDB)
+- Prisma (PostgreSQL)
 - BullMQ (Redis queues)
 - SendGrid, MSG91, Gupshup
 
@@ -151,7 +151,7 @@ curl -X POST http://localhost:4000/admin/webhooks/replay
 - Docker / Kubernetes
 - Nginx (load balancing)
 - Redis (queues & caching)
-- PostgreSQL + TimescaleDB (database)
+- PostgreSQL (database)
 
 ---
 
