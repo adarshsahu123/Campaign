@@ -171,6 +171,25 @@ _Last updated: December 17, 2025_
 - ⏳ Cross-browser testing (pending)
 - ⏳ Email client testing (pending)
 
+---
+
+## ✅ QA / E2E Progress Tracker
+
+**Master checklist:** `docs/testing/OVERALL_TEST_CASES.md`
+
+**Current counts (from checklist):**
+
+| Status | Count |
+|--------|-------|
+| E2E | 9 |
+| MANUAL | 0 |
+| IN_PROGRESS | 2 |
+| NOT_STARTED | 59 |
+
+**Notes:**
+- E2E coverage currently exists for **Auth login**, **Contacts basic flows**, **Campaign draft creation**, and **Automation basic flow**.
+- Biggest remaining P0 gaps are **S3 campaign images**, **test email sending**, and **billing (Stripe) end-to-end**.
+
 **Launch Readiness:** ⏳ 85% Complete
 - ⏳ GST registration (pending)
 - ⏳ S3 configuration (pending)

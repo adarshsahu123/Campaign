@@ -4,6 +4,11 @@
 
 This directory contains end-to-end tests for the Viziqo application using Playwright.
 
+## ✅ Master QA Checklist
+
+For the full beta checklist (manual QA + automation candidates), see:
+- `docs/testing/OVERALL_TEST_CASES.md`
+
 ## ⚠️ IMPORTANT: Setup Test User First!
 
 **Before running tests that require authentication, you MUST create a test user in your database.**
