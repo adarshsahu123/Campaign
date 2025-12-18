@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation } from '@tantml:parameter>
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, CheckCircle2, XCircle, Mail } from 'lucide-react';
+import { PageSuspense } from '@/components/ui/page-suspense';
 
 export const dynamic = 'force-dynamic';
 
@@ -200,13 +201,9 @@ function VerifyEmailContent() {
 
 export default function VerifyEmailPage() {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    }>
+    <PageSuspense loadingMessage="Verifying email..." withPadding={false}>
       <VerifyEmailContent />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

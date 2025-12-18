@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
+import { PageSuspense } from '@/components/ui/page-suspense';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -76,13 +77,9 @@ function InviteContent() {
 
 export default function InvitePage() {
   return (
-    <Suspense fallback={
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin" />
-      </div>
-    }>
+    <PageSuspense loadingMessage="Loading invitation..." withPadding={false}>
       <InviteContent />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

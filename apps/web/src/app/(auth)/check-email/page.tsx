@@ -1,9 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
-import { Mail, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
+import { Mail, CheckCircle2, ArrowRight } from 'lucide-react';
+import { PageSuspense } from '@/components/ui/page-suspense';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api-client';
@@ -120,15 +121,9 @@ function CheckEmailContent() {
 
 export default function CheckEmailPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      }
-    >
+    <PageSuspense loadingMessage="Loading..." withPadding={false}>
       <CheckEmailContent />
-    </Suspense>
+    </PageSuspense>
   );
 }
 
