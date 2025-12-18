@@ -1,18 +1,16 @@
 // ===========================================
-// VIZIQO Database Schema - PostgreSQL + TimescaleDB
+// VIZIQO Database Schema - PostgreSQL
 // Multi-tenant marketing automation platform
 // ===========================================
 
 generator client {
   provider        = "prisma-client-js"
-  previewFeatures = ["postgresqlExtensions"]
 }
 
 datasource db {
   provider          = "postgresql"
   url               = env("DATABASE_URL")
   shadowDatabaseUrl = env("SHADOW_DATABASE_URL") // Optional: defaults to main database if not set
-  extensions        = [timescaledb]
 }
 
 // ===========================================
@@ -427,7 +425,7 @@ model Campaign {
   @@index([createdAt])
 }
 
-// CRITICAL: This will become a TimescaleDB hypertable
+  // NOTE: Potential future time-series optimization (e.g., partitioning/hypertables)
 model Message {
   id         String    @id @default(cuid())
   campaignId String?
@@ -447,7 +445,7 @@ model Message {
   errorCode    String?
   errorMessage String?
 
-  // Timestamps (TIME-SERIES DATA - TimescaleDB optimized)
+  // Timestamps (time-series data)
   queuedAt    DateTime  @default(now())
   sentAt      DateTime?
   deliveredAt DateTime?
@@ -463,7 +461,7 @@ model Message {
   @@index([contactId])
   @@index([status])
   @@index([providerMsgId])
-  @@index([queuedAt]) // TimescaleDB will use this for hypertable
+  @@index([queuedAt])
   @@index([sentAt])
   @@index([deliveredAt])
   @@index([openedAt])
@@ -938,7 +936,7 @@ model Attachment {
 }
 
 // ===========================================
-// EVENTS & ANALYTICS (TimescaleDB Hypertable)
+// EVENTS & ANALYTICS
 // ===========================================
 
 model Event {
@@ -971,7 +969,7 @@ model Event {
   @@index([workspaceId])
   @@index([type])
   @@index([contactId])
-  @@index([timestamp]) // TimescaleDB will partition by this
+  @@index([timestamp])
   @@index([campaignId])
 }
 

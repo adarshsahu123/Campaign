@@ -1,25 +1,5 @@
--- ===========================================
--- PostgreSQL Extensions
--- ===========================================
-
--- Enable TimescaleDB extension (for time-series data)
-CREATE EXTENSION IF NOT EXISTS timescaledb;
-
--- Enable UUID extension for CUID compatibility
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- Enable PG_TRGM for fuzzy text search
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
--- Enable BTREE_GIN for composite indexes
-CREATE EXTENSION IF NOT EXISTS btree_gin;
-
--- ===========================================
--- Enums
--- ===========================================
-
 -- CreateEnum
-CREATE TYPE "PlanTier" AS ENUM ('TRIAL', 'STARTER', 'PRO', 'AGENCY', 'ENTERPRISE');
+CREATE TYPE "PlanTier" AS ENUM ('TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE');
 
 -- CreateEnum
 CREATE TYPE "SubscriptionStatus" AS ENUM ('ACTIVE', 'PAST_DUE', 'CANCELLED', 'PAUSED');
@@ -459,6 +439,7 @@ CREATE TABLE "Form" (
     "styles" JSONB,
     "successMessage" TEXT,
     "redirectUrl" TEXT,
+    "createContacts" BOOLEAN NOT NULL DEFAULT true,
     "autoTags" TEXT[],
     "automationId" TEXT,
     "slug" TEXT NOT NULL,

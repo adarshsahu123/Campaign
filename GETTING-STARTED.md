@@ -88,12 +88,20 @@ API_URL="http://localhost:4000"
 # Generate Prisma client
 pnpm db:generate
 
-# Run migrations (creates all tables in 'viziqo' schema)
-pnpm db:migrate
+# Apply migrations
+# - Local dev: `pnpm db:migrate` (creates migrations if schema changed; can be interactive)
+# - Fresh DB / CI / Prod: `pnpm db:migrate:deploy` (applies existing migrations only; non-interactive)
+pnpm db:migrate:deploy
 
 # (Optional) Seed sample data
 pnpm db:seed
 ```
+
+### Reset Database (Fresh DB)
+
+If your local DB gets into a bad state or you want a clean database (recommended during setup changes):
+
+- See `docs/setup/DB-RESET.md`
 
 **Note:** Migrations are tracked in git, so fresh setups will automatically apply all database changes.
 

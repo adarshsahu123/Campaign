@@ -1,6 +1,6 @@
 # @viziqo/database
 
-PostgreSQL database package using Prisma ORM with TimescaleDB extension.
+PostgreSQL database package using Prisma ORM.
 
 ## Setup
 
@@ -14,9 +14,8 @@ docker-compose up -d
 
 **Option B: Local PostgreSQL**
 1. Install PostgreSQL 16+
-2. Install TimescaleDB extension
 3. Create database: `CREATE DATABASE viziqo;`
-4. Enable extension: `CREATE EXTENSION IF NOT EXISTS timescaledb;`
+4. (Optional) Enable useful extensions (see migrations)
 
 ### 2. Environment Variable
 
@@ -24,7 +23,7 @@ Add to your `.env` file:
 
 ```env
 # PostgreSQL (Docker)
-DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=public"
+DATABASE_URL="postgresql://viziqo:viziqo_dev_password@localhost:5432/viziqo?schema=viziqo"
 
 # OR Local PostgreSQL
 DATABASE_URL="postgresql://postgres:password@localhost:5432/viziqo?schema=public"
@@ -69,11 +68,9 @@ The schema is defined in `prisma/schema.prisma` and includes:
 - **Billing** - Wallet & invoices
 - **Event** - Analytics events
 
-## TimescaleDB
+## Time-series notes
 
-TimescaleDB extension is enabled for time-series data optimization. Tables like `Message`, `Event`, and `AuditLog` can be converted to hypertables for better performance.
-
-**Note:** Hypertables require composite primary keys. See migration guide for details.
+We currently use plain PostgreSQL. If we reintroduce a time-series database (e.g., TimescaleDB) later, it will be done with a schema designed for hypertables/partitioning.
 
 ## Migration from MongoDB
 
