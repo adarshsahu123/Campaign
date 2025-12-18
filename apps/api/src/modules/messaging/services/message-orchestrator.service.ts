@@ -142,6 +142,7 @@ export class MessageOrchestratorService {
         where: { id: workspaceId },
         select: {
           id: true,
+          name: true,
           tenant: { select: { plan: true } },
           whatsappConfig: true,
           settings: true,
@@ -246,6 +247,47 @@ export class MessageOrchestratorService {
           continue;
         }
 
+        const applyMergeTags = (input?: string | null): string | undefined => {
+          if (!input) return undefined;
+          const vars: Record<string, string> = {
+            firstName: contact.firstName || '',
+            lastName: contact.lastName || '',
+            email: contact.email || '',
+            phone: contact.phone || '',
+            companyName: workspace?.name || '',
+          };
+          let out = input;
+          for (const [key, value] of Object.entries(vars)) {
+            out = out.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), value);
+          }
+          return out;
+        };
+
+        // Personalize email subject + html per contact
+        const personalizedSubject =
+          campaign.channel === Channel.EMAIL ? applyMergeTags(campaign.subject || undefined) : campaign.subject || undefined;
+
+        let personalizedContent: any = campaign.content as any;
+        if (campaign.channel === Channel.EMAIL) {
+          if (typeof personalizedContent === 'string') {
+            personalizedContent = applyMergeTags(personalizedContent) || '';
+          } else if (personalizedContent && typeof personalizedContent === 'object') {
+            // Prefer html, keep blocks as-is (they're editor data)
+            if (typeof personalizedContent.html === 'string') {
+              personalizedContent = {
+                ...personalizedContent,
+                html: applyMergeTags(personalizedContent.html) || personalizedContent.html,
+              };
+            }
+            if (typeof personalizedContent.text === 'string') {
+              personalizedContent = {
+                ...personalizedContent,
+                text: applyMergeTags(personalizedContent.text) || personalizedContent.text,
+              };
+            }
+          }
+        }
+
         // WhatsApp sandbox guardrail: only allow sending to OTP-verified phones in TRIAL
         if (campaign.channel === Channel.WHATSAPP && waSandboxMode) {
           const toDigits = String(to).replace(/\D/g, '');
@@ -279,8 +321,8 @@ export class MessageOrchestratorService {
           contactId: contact.id,
           channel: campaign.channel,
           to,
-          subject: campaign.subject || undefined,
-          content: campaign.content as any,
+          subject: personalizedSubject,
+          content: personalizedContent,
           metadata: {
             campaignId: campaign.id,
             campaignName: campaign.name,

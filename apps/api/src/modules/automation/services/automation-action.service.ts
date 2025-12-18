@@ -60,6 +60,27 @@ export class AutomationActionService {
   private async sendEmail(run: any, node: any) {
     const contact = run.contact;
     const config = node.data.config || {};
+    const workspace = await this.db.workspace.findUnique({
+      where: { id: run.automation.workspaceId },
+      select: { name: true },
+    });
+
+    const applyMergeTags = (input?: string | null): string => {
+      const raw = String(input || '');
+      const vars: Record<string, string> = {
+        firstName: contact.firstName || '',
+        lastName: contact.lastName || '',
+        email: contact.email || '',
+        phone: contact.phone || '',
+        companyName: workspace?.name || '',
+      };
+
+      let out = raw;
+      for (const [key, value] of Object.entries(vars)) {
+        out = out.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), value);
+      }
+      return out;
+    };
 
     this.logger.log(`📧 Sending email from node ${node.id} - ${node.data?.label || 'No label'}`);
     this.logger.log(`   Subject: ${config.subject || 'No subject'}`);
@@ -87,14 +108,27 @@ export class AutomationActionService {
     });
 
     // Prepare job
+    const renderedSubject = applyMergeTags(config.subject || 'Automated Email');
+    let renderedContent: any = config.content || config.templateId || '';
+    if (typeof renderedContent === 'string') {
+      renderedContent = applyMergeTags(renderedContent);
+    } else if (renderedContent && typeof renderedContent === 'object') {
+      if (typeof renderedContent.html === 'string') {
+        renderedContent = { ...renderedContent, html: applyMergeTags(renderedContent.html) };
+      }
+      if (typeof renderedContent.text === 'string') {
+        renderedContent = { ...renderedContent, text: applyMergeTags(renderedContent.text) };
+      }
+    }
+
     const job: SendMessageJob = {
       messageId: message.id,
       workspaceId: run.automation.workspaceId,
       contactId: contact.id,
       channel: Channel.EMAIL,
       to: contact.email,
-      subject: config.subject || 'Automated Email',
-      content: config.content || config.templateId || '',
+      subject: renderedSubject,
+      content: renderedContent,
       variables: {
         firstName: contact.firstName || '',
         lastName: contact.lastName || '',
