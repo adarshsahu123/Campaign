@@ -34,8 +34,23 @@ import { SendTestEmailModal } from '@/components/campaigns/send-test-email-modal
 import { ValidationResults, ValidationIssue } from '@/components/campaigns/validation-results';
 import { SaveTemplateDialog } from '@/components/templates/save-template-dialog';
 import { WATemplateSelector } from '@/components/whatsapp/wa-template-selector';
+import { WhatsAppSetupModal } from '@/components/whatsapp/whatsapp-setup-modal';
 import { generateEmailHtml } from '@viziqo/shared';
-import { WATemplatesResponse, WATemplate } from '@/types/api';
+
+interface WATemplate {
+  id: string;
+  workspaceId: string;
+  name: string;
+  bspTemplateId?: string | null;
+  language?: string | null;
+  category?: string | null;
+  status?: string | null;
+  variables?: Record<string, any> | null;
+}
+
+interface WATemplatesResponse {
+  data: WATemplate[];
+}
 
 interface WizardStep {
   id: number;
@@ -107,9 +122,10 @@ const channels = [
 function NewCampaignPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { workspace } = useAuthStore();
+  const { workspace, tenant } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [showWhatsAppSetup, setShowWhatsAppSetup] = useState(false);
 
   // Get channel, edit ID, and template from URL query params
   const channelFromUrl = searchParams.get('channel') || '';
@@ -168,6 +184,39 @@ function NewCampaignPageContent() {
     },
     enabled: !!templateName && !isEditMode && channelFromUrl === 'WHATSAPP' && !!workspace?.id,
   });
+
+  // Workspace WhatsApp integration status (used to block WhatsApp sending if not connected)
+  const { data: waProviderConfig } = useQuery<{
+    provider: 'meta' | null;
+    phoneNumberId?: string | null;
+    isActive: boolean;
+    hasAccessToken: boolean;
+  }>({
+    queryKey: ['providers', 'whatsapp', workspace?.id],
+    queryFn: async () => {
+      if (!workspace?.id) return { provider: null, isActive: false, hasAccessToken: false, phoneNumberId: null };
+      return api.get(`/workspaces/${workspace.id}/providers/whatsapp`);
+    },
+    enabled: !!workspace?.id,
+  });
+  const waProviderConfigLoaded = waProviderConfig !== undefined;
+
+  // WhatsApp sandbox status (trial-only): which phones are verified to receive test messages
+  const { data: waSandboxStatus } = useQuery<{ verifiedPhones: string[] }>({
+    queryKey: ['providers', 'whatsapp', 'sandbox', workspace?.id],
+    queryFn: async () => {
+      if (!workspace?.id) return { verifiedPhones: [] };
+      return api.get(`/workspaces/${workspace.id}/providers/whatsapp/sandbox`);
+    },
+    enabled: !!workspace?.id,
+  });
+  const waSandboxLoaded = waSandboxStatus !== undefined;
+
+  const isTrial = tenant?.plan === 'TRIAL';
+  const isWaConnected =
+    !!waProviderConfig?.isActive &&
+    !!waProviderConfig?.hasAccessToken &&
+    !!waProviderConfig?.phoneNumberId;
 
   // Fetch campaign data if in edit mode
   const { data: existingCampaign, isLoading: isLoadingCampaign } = useQuery<ExistingCampaign>({
@@ -486,6 +535,43 @@ function NewCampaignPageContent() {
         return;
       }
       if (formData.channel === 'WHATSAPP') {
+        // Don't block/redirect while provider config is still loading
+        if (!waProviderConfigLoaded) {
+          toast({
+            title: 'Checking WhatsApp connection…',
+            description: 'Please wait a moment and try again.',
+          });
+          return;
+        }
+        const isConnected = isWaConnected;
+
+        if (!isConnected && isTrial) {
+          // If user has not verified any sandbox recipient phone, block and route to verification
+          if (!waSandboxLoaded) {
+            toast({
+              title: 'Checking WhatsApp sandbox…',
+              description: 'Please wait a moment and try again.',
+            });
+            return;
+          }
+
+          const verifiedPhones = waSandboxStatus?.verifiedPhones || [];
+          if (verifiedPhones.length === 0) {
+            toast({
+              title: 'Verify your phone for WhatsApp Sandbox',
+              description: 'In trial mode, WhatsApp test messages can only be sent to OTP-verified phone numbers. Go to Settings → Integrations → WhatsApp Sandbox (Trial).',
+              variant: 'destructive',
+            });
+            setShowWhatsAppSetup(true);
+            return;
+          }
+        }
+
+        if (!isConnected && !isTrial) {
+          setShowWhatsAppSetup(true);
+          return;
+        }
+
         if (!formData.waTemplate) {
           toast({
             title: 'Select a template',
@@ -531,6 +617,70 @@ function NewCampaignPageContent() {
   };
 
   const handleSubmit = () => {
+    if (formData.channel === 'WHATSAPP') {
+      if (!waProviderConfigLoaded) {
+        toast({
+          title: 'Checking WhatsApp connection…',
+          description: 'Please wait a moment and try again.',
+        });
+        return;
+      }
+
+      const isConnected =
+        isWaConnected;
+
+      if (!isConnected && !isTrial) {
+        setShowWhatsAppSetup(true);
+        return;
+      }
+
+      if (!isConnected && isTrial) {
+        if (!waSandboxLoaded) {
+          toast({
+            title: 'Checking WhatsApp sandbox…',
+            description: 'Please wait a moment and try again.',
+          });
+          return;
+        }
+
+        const verifiedPhones = waSandboxStatus?.verifiedPhones || [];
+        if (verifiedPhones.length === 0) {
+          toast({
+            title: 'Verify your phone for WhatsApp Sandbox',
+            description: 'In trial mode, WhatsApp test messages can only be sent to OTP-verified phone numbers. Go to Settings → Integrations → WhatsApp Sandbox (Trial).',
+            variant: 'destructive',
+          });
+          setShowWhatsAppSetup(true);
+          return;
+        }
+
+        // If audience is explicit contacts, ensure at least one selected contact matches a verified phone
+        if (formData.audienceType === 'contacts') {
+          const selectedIds = new Set(formData.contactIds);
+          const selected = (contacts || []).filter((c: any) => selectedIds.has(c.id));
+          const verifiedDigits = new Set(verifiedPhones.map((p) => String(p).replace(/\D/g, '')));
+          const eligible = selected.filter((c: any) => {
+            const digits = String(c.phone || '').replace(/\D/g, '');
+            return digits && verifiedDigits.has(digits);
+          });
+
+          if (selected.length > 0 && eligible.length === 0) {
+            toast({
+              title: 'No eligible recipients (Sandbox)',
+              description: 'In trial sandbox mode, messages will only go to your verified phone number(s). Select that contact or verify another number in Settings → Integrations.',
+              variant: 'destructive',
+            });
+            return;
+          }
+        }
+
+        toast({
+          title: 'Using WhatsApp Sandbox (Trial)',
+          description: 'You can send test messages in trial mode. Delivery is restricted to OTP-verified phone numbers from Settings → Integrations.',
+        });
+      }
+    }
+
     // Uses shared @viziqo/shared package for HTML generation (DRY principle - single source of truth)
     const payload: any = {
       name: formData.name,
@@ -576,6 +726,11 @@ function NewCampaignPageContent() {
 
   return (
     <>
+      <WhatsAppSetupModal
+        open={showWhatsAppSetup}
+        onOpenChange={setShowWhatsAppSetup}
+        isTrial={!!isTrial}
+      />
       <Header
         title={isEditMode ? 'Edit Campaign' : 'Create Campaign'}
         description={isEditMode ? 'Update your marketing campaign' : 'Build and send your marketing campaign'}

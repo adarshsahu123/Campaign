@@ -10,6 +10,7 @@ import { SESProvider } from './providers/email/ses.provider';
 import { SendGridProvider } from './providers/email/sendgrid.provider';
 import { MSG91Provider } from './providers/sms/msg91.provider';
 import { MetaProvider } from './providers/whatsapp/meta.provider';
+import { ProviderCredentialsModule } from '@/common/provider-credentials/provider-credentials.module';
 
 // Services
 import { MessageOrchestratorService } from './services/message-orchestrator.service';
@@ -38,6 +39,7 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
 @Module({
   imports: [
     DatabaseModule,
+    ProviderCredentialsModule,
     forwardRef(() => ContactsModule), // Import for UnsubscribeService
     forwardRef(() => AutomationModule), // Import for automation triggers
     // Import BullMQ queues (registered in app.module, imported here for use)

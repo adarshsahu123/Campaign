@@ -27,13 +27,9 @@ import {
 } from 'lucide-react';
 import {
   AreaChart,
-  Area,
   BarChart,
-  Bar,
   DonutChart,
   LineChart,
-  Line,
-  Legend,
 } from '@tremor/react';
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
 import {

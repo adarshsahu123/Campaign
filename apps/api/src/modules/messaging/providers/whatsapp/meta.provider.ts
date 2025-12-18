@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import { IWhatsAppProvider, SendMessageOptions, SendMessageResult } from '../../interfaces/provider.interface';
+import { ProviderCredentialsService } from '@/common/provider-credentials/provider-credentials.service';
 
 interface MetaSendOptions extends SendMessageOptions {
   templateId?: string;
@@ -25,14 +26,16 @@ interface MetaMessageResponse {
 @Injectable()
 export class MetaProvider implements IWhatsAppProvider {
   private readonly logger = new Logger(MetaProvider.name);
-  private readonly client: AxiosInstance;
   private readonly accessToken: string;
   private readonly phoneNumberId: string;
   private readonly businessAccountId: string;
   private readonly apiVersion: string;
   private readonly baseUrl: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly providerCredentials: ProviderCredentialsService,
+  ) {
     this.accessToken = this.configService.get<string>('META_WHATSAPP_ACCESS_TOKEN') || '';
     this.phoneNumberId = this.configService.get<string>('META_WHATSAPP_PHONE_NUMBER_ID') || '';
     this.businessAccountId = this.configService.get<string>('META_WHATSAPP_BUSINESS_ACCOUNT_ID') || '';
@@ -42,14 +45,6 @@ export class MetaProvider implements IWhatsAppProvider {
     if (!this.accessToken || !this.phoneNumberId) {
       this.logger.warn('Meta WhatsApp credentials not configured. WhatsApp provider will not work.');
     }
-
-    this.client = axios.create({
-      baseURL: this.baseUrl,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.accessToken}`,
-      },
-    });
   }
 
   async send(options: MetaSendOptions): Promise<SendMessageResult> {
@@ -57,6 +52,26 @@ export class MetaProvider implements IWhatsAppProvider {
       const { to, templateId, templateName, variables, mediaUrl, mediaType, content, metadata } = options;
       // Extract text from content if it's a string
       const text = typeof content === 'string' ? content : '';
+
+      const workspaceId = (metadata as any)?.workspaceId as string | undefined;
+      const creds = await this.providerCredentials.resolveWhatsAppSendCredentials(workspaceId);
+
+      if (!creds.accessToken || !creds.phoneNumberId) {
+        return {
+          success: false,
+          error: 'WhatsApp provider is not configured for this workspace (missing access token / phone number id)',
+        };
+      }
+
+      const apiVersion = creds.apiVersion || this.apiVersion;
+      const baseUrl = `https://graph.facebook.com/${apiVersion}`;
+      const client: AxiosInstance = axios.create({
+        baseURL: baseUrl,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${creds.accessToken}`,
+        },
+      });
 
       if (!this.validatePhone(to)) {
         return {
@@ -87,6 +102,8 @@ export class MetaProvider implements IWhatsAppProvider {
         }
         
         return await this.sendTemplateMessage(
+          client,
+          creds.phoneNumberId,
           phoneNumber, 
           templateName, 
           variables || {},
@@ -97,7 +114,7 @@ export class MetaProvider implements IWhatsAppProvider {
       // If text is provided and no template, try to send as session message
       // Note: This only works if there's an active conversation (24-hour window)
       if (text) {
-        return await this.sendSessionMessage(phoneNumber, text, mediaUrl, mediaType);
+        return await this.sendSessionMessageWithClient(client, creds.phoneNumberId, phoneNumber, text, mediaUrl, mediaType);
       }
 
       return {
@@ -117,6 +134,8 @@ export class MetaProvider implements IWhatsAppProvider {
    * Send template message (can be sent anytime)
    */
   private async sendTemplateMessage(
+    client: AxiosInstance,
+    phoneNumberId: string,
     to: string,
     templateName: string,
     variables: Record<string, string>,
@@ -165,8 +184,8 @@ export class MetaProvider implements IWhatsAppProvider {
       this.logger.log(`Sending WhatsApp template message: ${templateName} to ${to} with ${Object.keys(variables).length} variables`);
       this.logger.debug(`Template payload: ${JSON.stringify(payload, null, 2)}`);
 
-      const response = await this.client.post<MetaMessageResponse>(
-        `/${this.phoneNumberId}/messages`,
+      const response = await client.post<MetaMessageResponse>(
+        `/${phoneNumberId}/messages`,
         payload,
       );
 
@@ -226,6 +245,35 @@ export class MetaProvider implements IWhatsAppProvider {
     mediaUrl?: string,
     mediaType?: 'image' | 'video' | 'document' | 'audio',
   ): Promise<SendMessageResult> {
+    const creds = await this.providerCredentials.resolveWhatsAppSendCredentials(null);
+    if (!creds.accessToken || !creds.phoneNumberId) {
+      return {
+        success: false,
+        error: 'WhatsApp provider is not configured (missing access token / phone number id)',
+      };
+    }
+
+    const apiVersion = creds.apiVersion || this.apiVersion;
+    const baseUrl = `https://graph.facebook.com/${apiVersion}`;
+    const client: AxiosInstance = axios.create({
+      baseURL: baseUrl,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${creds.accessToken}`,
+      },
+    });
+
+    return this.sendSessionMessageWithClient(client, creds.phoneNumberId, to, text, mediaUrl, mediaType);
+  }
+
+  private async sendSessionMessageWithClient(
+    client: AxiosInstance,
+    phoneNumberId: string,
+    to: string,
+    text: string,
+    mediaUrl?: string,
+    mediaType?: 'image' | 'video' | 'document' | 'audio',
+  ): Promise<SendMessageResult> {
     try {
       const cleanPhone = to.replace(/[\s+]/g, '');
       const phoneNumber = cleanPhone.startsWith('91') 
@@ -261,8 +309,8 @@ export class MetaProvider implements IWhatsAppProvider {
         };
       }
 
-      const response = await this.client.post<MetaMessageResponse>(
-        `/${this.phoneNumberId}/messages`,
+      const response = await client.post<MetaMessageResponse>(
+        `/${phoneNumberId}/messages`,
         payload,
       );
 
@@ -309,7 +357,11 @@ export class MetaProvider implements IWhatsAppProvider {
    */
   async getPhoneNumberInfo(): Promise<any> {
     try {
-      const response = await this.client.get(`/${this.phoneNumberId}`);
+      const response = await axios.get(`${this.baseUrl}/${this.phoneNumberId}`, {
+        headers: {
+          'Authorization': `Bearer ${this.accessToken}`,
+        },
+      });
       return response.data;
     } catch (error: any) {
       this.logger.error('Failed to get phone number info:', error.response?.data || error.message);

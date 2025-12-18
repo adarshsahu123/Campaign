@@ -174,7 +174,7 @@ export default function ImportContactsPage() {
       // Transform response to match expected format
       return {
         total: contacts.length,
-        success: response.success || 0,
+        success: response.imported || (response.success ? contacts.length : 0),
         failed: response.failed || 0,
         skipped: response.skipped || 0,
         updated: response.updated || 0,

@@ -6,7 +6,6 @@ import { WebSocketProvider } from '@/components/providers/websocket-provider';
 import { TokenRefreshProvider } from '@/components/providers/token-refresh-provider';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
-import { Toaster as SonnerToaster } from 'sonner';
 import './globals.css';
 
 const fontBody = Plus_Jakarta_Sans({
@@ -66,7 +65,6 @@ export default function RootLayout({
                 <WebSocketProvider>
                   {children}
                   <Toaster />
-                  <SonnerToaster position="top-right" />
                 </WebSocketProvider>
               </TokenRefreshProvider>
             </QueryProvider>

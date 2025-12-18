@@ -1,11 +1,18 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Mail, User, Bell, Key, CreditCard, Users, Shield, Palette } from 'lucide-react';
+import { Mail, User, Bell, Key, CreditCard, Users, Shield, Palette, Plug } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
 const settingsCategories = [
+  {
+    id: 'integrations',
+    title: 'Integrations',
+    description: 'Connect WhatsApp and other provider credentials for your workspace',
+    icon: Plug,
+    href: '/settings/integrations',
+  },
   {
     id: 'email-auth',
     title: 'Email Authentication',

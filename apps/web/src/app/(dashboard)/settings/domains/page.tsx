@@ -9,9 +9,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
+import { useToast } from '@/hooks/use-toast';
 
 interface Domain {
   id: string;
@@ -44,6 +44,7 @@ interface DNSRecords {
 export default function DomainsPage() {
   const queryClient = useQueryClient();
   const { workspace } = useAuthStore();
+  const { toast } = useToast();
   const [showAddDomain, setShowAddDomain] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<Domain | null>(null);
   const [newDomainName, setNewDomainName] = useState('');
@@ -68,7 +69,7 @@ export default function DomainsPage() {
       return response;
     },
     onSuccess: (data) => {
-      toast.success(`Domain ${data.domain} added successfully!`);
+      toast({ title: `Domain ${data.domain} added successfully!` });
       queryClient.invalidateQueries({ queryKey: ['domains'] });
       setShowAddDomain(false);
       setNewDomainName('');
@@ -76,7 +77,11 @@ export default function DomainsPage() {
     },
     onError: (error: any) => {
       console.error('onError:', error);
-      toast.error(error.response?.data?.message || error.message || 'Failed to add domain');
+      toast({
+        title: 'Failed to add domain',
+        description: error.response?.data?.message || error.message || 'Failed to add domain',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -86,12 +91,16 @@ export default function DomainsPage() {
       await api.delete(`/domains/${id}?workspaceId=${workspace?.id}`);
     },
     onSuccess: () => {
-      toast.success('Domain deleted successfully');
+      toast({ title: 'Domain deleted successfully' });
       queryClient.invalidateQueries({ queryKey: ['domains'] });
       setSelectedDomain(null);
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to delete domain');
+      toast({
+        title: 'Failed to delete domain',
+        description: error.response?.data?.message || 'Failed to delete domain',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -103,17 +112,24 @@ export default function DomainsPage() {
       });
     },
     onSuccess: () => {
-      toast.success('Default domain updated');
+      toast({ title: 'Default domain updated' });
       queryClient.invalidateQueries({ queryKey: ['domains'] });
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to update default domain');
+      toast({
+        title: 'Failed to update default domain',
+        description: error.response?.data?.message || 'Failed to update default domain',
+        variant: 'destructive',
+      });
     },
   });
 
   const handleAddDomain = () => {
     if (!newDomainName.trim()) {
-      toast.error('Please enter a valid domain name');
+      toast({
+        title: 'Please enter a valid domain name',
+        variant: 'destructive',
+      });
       return;
     }
     addDomainMutation.mutate(newDomainName.toLowerCase().trim());
@@ -292,6 +308,7 @@ function DomainDetails({
   onRefresh: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Fetch DNS records
   const { data: dnsRecords } = useQuery<DNSRecords>({
@@ -311,21 +328,28 @@ function DomainDetails({
     },
     onSuccess: (data) => {
       if (data.isVerified) {
-        toast.success('Domain verified successfully! 🎉');
+        toast({ title: 'Domain verified successfully!' });
       } else {
-        toast.info('Verification pending. Please check your DNS records.');
+        toast({
+          title: 'Verification pending',
+          description: 'Please check your DNS records.',
+        });
       }
       queryClient.invalidateQueries({ queryKey: ['domains'] });
       onRefresh();
     },
     onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Failed to verify domain');
+      toast({
+        title: 'Failed to verify domain',
+        description: error.response?.data?.message || 'Failed to verify domain',
+        variant: 'destructive',
+      });
     },
   });
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
-    toast.success(`${label} copied to clipboard!`);
+    toast({ title: `${label} copied to clipboard!` });
   };
 
   return (

@@ -50,24 +50,24 @@ This document outlines the future development phases for VIZIQO after MVP launch
 - [ ] SMS analytics
 
 #### WhatsApp Business (2 weeks)
-- [ ] Meta Business API integration
-- [ ] WhatsApp Business Account setup
-- [ ] Template management (create, approve, list)
-- [ ] Template variable mapping
-- [ ] Media attachment handling
-- [ ] WhatsApp campaign composer
-- [ ] Delivery tracking
-- [ ] WhatsApp analytics
+- [x] Meta Business API integration ✅ (Implemented)
+- [x] WhatsApp Business Account setup ✅ (Docs + config; see `docs/setup/META_WHATSAPP_SETUP.md`)
+- [x] Template management (create, approve, list) ✅ (Implemented; UI: Templates → WhatsApp tab)
+- [x] Template variable mapping ✅
+- [x] Media attachment handling ✅
+- [x] WhatsApp campaign composer ✅ (Campaign wizard supports WhatsApp)
+- [x] Delivery tracking ✅ (Meta webhooks)
+- [ ] WhatsApp analytics (channel-specific dashboards) ⏳ (Needs verification / polish)
 
 #### Unified Inbox (2 weeks)
-- [ ] Centralized inbox (Email, SMS, WhatsApp)
-- [ ] Conversation threads
-- [ ] Reply functionality
-- [ ] Quick replies & canned responses
-- [ ] Assignment to team members
-- [ ] Status tracking (Open, Pending, Closed)
-- [ ] Internal notes
-- [ ] Search & filters
+- [x] Centralized inbox (Email, SMS, WhatsApp) ✅ (Implemented; route `/inbox`)
+- [x] Conversation threads ✅
+- [x] Reply functionality ✅
+- [x] Quick replies & canned responses ✅ (Basic quick actions; can expand canned responses)
+- [x] Assignment to team members ✅
+- [x] Status tracking (Open, Pending, Closed) ✅ (Backend supports status)
+- [ ] Internal notes ⏳ (Not confirmed in current UI)
+- [x] Search & filters ✅
 
 #### Push Notifications (1 week)
 - [ ] Web push notification setup

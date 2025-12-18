@@ -137,6 +137,44 @@ export class MessageOrchestratorService {
     contactIds: string[],
   ): Promise<number> {
     try {
+      // Workspace / tenant context for sandbox rules
+      const workspace = await this.db.workspace.findUnique({
+        where: { id: workspaceId },
+        select: {
+          id: true,
+          tenant: { select: { plan: true } },
+          whatsappConfig: true,
+          settings: true,
+          users: { select: { phone: true } },
+          workspaceMembers: { select: { user: { select: { phone: true } } } },
+        },
+      });
+
+      const tenantPlan = workspace?.tenant?.plan;
+      const waCfg = (workspace?.whatsappConfig || null) as any;
+      const waIsActive = !!waCfg?.isActive && !!waCfg?.phoneNumberId && !!waCfg?.accessToken;
+      const waSandboxMode = !waIsActive && tenantPlan === 'TRIAL';
+
+      // Allowed recipient phones for WhatsApp sandbox mode
+      // We require OTP-verified phones stored in workspace.settings.whatsappSandbox.verifiedPhones.
+      // (This ensures trial users can only message phone numbers they actually control.)
+      const allowedPhones = new Set<string>();
+      const addPhone = (p?: string | null) => {
+        if (!p) return;
+        const digits = String(p).replace(/\D/g, '');
+        if (!digits) return;
+        allowedPhones.add(digits);
+        allowedPhones.add(`+${digits}`);
+        // Add India normalization as convenience (existing code defaults to 91)
+        const normalized = digits.startsWith('91') ? digits : `91${digits}`;
+        allowedPhones.add(normalized);
+        allowedPhones.add(`+${normalized}`);
+      };
+      const sandboxVerified: string[] = Array.isArray((workspace as any)?.settings?.whatsappSandbox?.verifiedPhones)
+        ? ((workspace as any).settings.whatsappSandbox.verifiedPhones as string[])
+        : [];
+      sandboxVerified.forEach((p) => addPhone(p));
+
       // Get campaign details (include templateId for WhatsApp)
       const campaign = await this.db.campaign.findFirst({
         where: { id: campaignId, workspaceId },
@@ -206,6 +244,17 @@ export class MessageOrchestratorService {
         if (!to) {
           this.logger.warn(`Contact ${contact.id} has no ${campaign.channel} address`);
           continue;
+        }
+
+        // WhatsApp sandbox guardrail: only allow sending to OTP-verified phones in TRIAL
+        if (campaign.channel === Channel.WHATSAPP && waSandboxMode) {
+          const toDigits = String(to).replace(/\D/g, '');
+          if (!allowedPhones.has(to) && !allowedPhones.has(toDigits)) {
+            this.logger.warn(
+              `WhatsApp sandbox mode: skipping contact ${contact.id} (to=${to}) - not in allowlist`,
+            );
+            continue;
+          }
         }
 
         // Create message record

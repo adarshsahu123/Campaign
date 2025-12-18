@@ -166,6 +166,7 @@ export class WhatsAppProcessor extends WorkerHost {
         mediaUrl,
         metadata: {
           ...metadata,
+          workspaceId, // required for workspace-scoped provider credentials
           templateLanguage,
         },
       });
