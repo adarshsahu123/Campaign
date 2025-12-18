@@ -13,6 +13,7 @@ import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { Search, Eye, Loader2, Sparkles, Mail, MessageCircle, RefreshCw, CheckCircle2, Clock, XCircle, Download, Plus } from 'lucide-react';
 import { TemplatePreviewModal } from '@/components/templates/template-preview-modal';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { CreateWATemplateDialog } from '@/components/whatsapp/create-wa-template-dialog';
 import { useToast } from '@/hooks/use-toast';
 import type { WATemplate, WATemplatesResponse, WATemplateSyncResponse } from '@/types/api';

@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { X, Mail, Phone, User, Building, MapPin, Tag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -12,26 +11,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuthStore } from '@/stores/auth-store';
+import { contactSchema, type ContactFormData } from '@/schemas/contact.schema';
 
-const contactSchema = z.object({
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
-  phone: z.string().optional(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-  company: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  country: z.string().optional(),
-  tags: z.string().optional(),
-  consentEmail: z.boolean(),
-  consentSMS: z.boolean(),
-  consentWA: z.boolean(),
-}).refine((data) => data.email || data.phone, {
-  message: 'Either email or phone is required',
-  path: ['email'],
-});
-
-type ContactForm = z.infer<typeof contactSchema>;
+type ContactForm = ContactFormData;
 
 interface AddContactDialogProps {
   open: boolean;

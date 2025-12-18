@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { PageSuspense } from '@/components/ui/page-suspense';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 
 // Mark page as dynamic to prevent static generation
@@ -859,16 +860,9 @@ function CampaignsPageContent() {
 
 export default function CampaignsPage() {
   return (
-    <Suspense fallback={
-      <div className="p-6">
-        <div className="text-center py-12">
-          <div className="w-8 h-8 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin mb-4" />
-          <p className="text-muted-foreground">Loading campaigns...</p>
-        </div>
-      </div>
-    }>
+    <PageSuspense loadingMessage="Loading campaigns...">
       <CampaignsPageContent />
-    </Suspense>
+    </PageSuspense>
   );
 }
 

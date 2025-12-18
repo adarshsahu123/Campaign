@@ -341,10 +341,7 @@ function InboxPageContent() {
             </CardHeader>
             <CardContent className="flex-1 overflow-y-auto p-0 scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent hover:scrollbar-thumb-muted-foreground/30">
               {isLoading ? (
-                <div className="text-center py-12">
-                  <div className="w-8 h-8 mx-auto rounded-full border-4 border-primary border-t-transparent animate-spin mb-4" />
-                  <p className="text-muted-foreground">Loading conversations...</p>
-                </div>
+                <LoadingSpinner message="Loading conversations..." />
               ) : conversations.length === 0 ? (
                 <div className="text-center py-12">
                   {selectedChannel === 'WHATSAPP' && <MessageCircle className="w-12 h-12 mx-auto text-muted-foreground mb-4" />}

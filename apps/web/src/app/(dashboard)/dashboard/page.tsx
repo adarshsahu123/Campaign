@@ -18,6 +18,7 @@ import {
   Clock,
   Loader2,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Header } from '@/components/layout/header';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -249,9 +250,7 @@ export default function DashboardPage() {
           title="Dashboard"
           description="Welcome back! Here's your marketing overview."
         />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        </div>
+        <LoadingSpinner message="Loading dashboard..." className="min-h-[400px]" />
       </>
     );
   }
