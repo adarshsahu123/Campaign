@@ -10,6 +10,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { X, Trash2 } from 'lucide-react';
 import type { FlowNode } from '../types';
 import { NodeType } from '../types';
+import { EmailTemplatePicker, type SystemEmailTemplate } from './email-template-picker';
+import { SmsTemplatePicker, type WorkspaceTemplate } from './sms-template-picker';
+import { generateEmailHtml } from '@viziqo/shared';
+import { useAuthStore } from '@/stores/auth-store';
+import { WATemplateSelector } from '@/components/whatsapp/wa-template-selector';
+import type { WATemplate } from '@/types/api';
+import { api } from '@/lib/api-client';
+import { MessagePreviewModal } from './message-preview-modal';
+import { Eye } from 'lucide-react';
 
 interface NodeConfigPanelProps {
   node: FlowNode | null;
@@ -19,7 +28,66 @@ interface NodeConfigPanelProps {
 }
 
 export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfigPanelProps) {
+  console.log('🔵 NodeConfigPanel rendered, onUpdate:', onUpdate);
+  console.log('🔵 onUpdate.toString():', onUpdate.toString().substring(0, 200));
   if (!node) return null;
+  const { workspace } = useAuthStore();
+  const workspaceId = workspace?.id || '';
+  const [showActionTypePicker, setShowActionTypePicker] = React.useState(() => !node.data?.config?.actionType);
+  const [showPreview, setShowPreview] = React.useState(false);
+  const [previewType, setPreviewType] = React.useState<'email' | 'sms' | 'whatsapp'>('email');
+  
+  // Load template content on mount if templateName exists but content is empty
+  React.useEffect(() => {
+    const loadTemplateContent = async () => {
+      const config = node.data?.config;
+      if (!config) return;
+      
+      // For Email templates
+      if (config.actionType === 'SEND_EMAIL' && config.templateName && !config.content) {
+        try {
+          console.log('🔄 Auto-loading email template:', config.templateName);
+          const template: SystemEmailTemplate = await api.get(`/templates/system/by-name/${encodeURIComponent(config.templateName)}`);
+          const htmlContent = generateEmailHtml(template.blocks);
+          
+          onUpdate(node.id, {
+            ...node.data,
+            config: {
+              ...(node.data.config || {}),
+              subject: template.subject,
+              content: htmlContent,
+            },
+          });
+          console.log('✅ Email template auto-loaded:', template.name);
+        } catch (error) {
+          console.error('❌ Failed to auto-load email template:', error);
+        }
+      }
+      
+      // For SMS templates - similar logic
+      if (config.actionType === 'SEND_SMS' && config.templateName && !config.content) {
+        try {
+          console.log('🔄 Auto-loading SMS template:', config.templateName);
+          const templates: WorkspaceTemplate[] = await api.get(`/templates?workspaceId=${workspaceId}&channel=SMS`);
+          const template = templates.find(t => t.name === config.templateName);
+          if (template) {
+            onUpdate(node.id, {
+              ...node.data,
+              config: {
+                ...(node.data.config || {}),
+                content: template.content.body || '',
+              },
+            });
+            console.log('✅ SMS template auto-loaded:', template.name);
+          }
+        } catch (error) {
+          console.error('❌ Failed to auto-load SMS template:', error);
+        }
+      }
+    };
+    
+    loadTemplateContent();
+  }, [node.id]); // Only run when node changes
 
   // Handle both string and enum node types
   const nodeType = typeof node.type === 'string' 
@@ -54,6 +122,16 @@ export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfi
       },
     });
   };
+
+
+
+
+  // Keep the picker hidden once an action type is set, unless user explicitly opens it
+  React.useEffect(() => {
+    if (!node.data?.config?.actionType) {
+      setShowActionTypePicker(true);
+    }
+  }, [node.data?.config?.actionType]);
 
   return (
     <Card className="w-80 h-full overflow-y-auto border-l border-border shadow-lg">
@@ -94,53 +172,203 @@ export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfi
 
         {isActionNode && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="action-type">Action Type</Label>
-              <Select
-                value={node.data.config?.actionType || ''}
-                onValueChange={(value) => handleConfigUpdate('actionType', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select action" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SEND_EMAIL">Send Email</SelectItem>
-                  <SelectItem value="SEND_SMS">Send SMS</SelectItem>
-                  <SelectItem value="SEND_WHATSAPP">Send WhatsApp</SelectItem>
-                  <SelectItem value="ADD_TAG">Add Tag</SelectItem>
-                  <SelectItem value="REMOVE_TAG">Remove Tag</SelectItem>
-                  <SelectItem value="UPDATE_FIELD">Update Field</SelectItem>
-                  <SelectItem value="CALL_WEBHOOK">Call Webhook</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {showActionTypePicker ? (
+              <div className="space-y-2">
+                <Label htmlFor="action-type">Action Type</Label>
+                <Select
+                  value={node.data.config?.actionType || ''}
+                  onValueChange={(value) => {
+                    handleConfigUpdate('actionType', value);
+                    setShowActionTypePicker(false);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select action" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="SEND_EMAIL">Send Email</SelectItem>
+                    <SelectItem value="SEND_SMS">Send SMS</SelectItem>
+                    <SelectItem value="SEND_WHATSAPP">Send WhatsApp</SelectItem>
+                    <SelectItem value="ADD_TAG">Add Tag</SelectItem>
+                    <SelectItem value="REMOVE_TAG">Remove Tag</SelectItem>
+                    <SelectItem value="UPDATE_FIELD">Update Field</SelectItem>
+                    <SelectItem value="CALL_WEBHOOK">Call Webhook</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
+                <div className="text-sm">
+                  <span className="text-muted-foreground">Action:</span>{' '}
+                  <span className="font-medium">{node.data.config?.actionType}</span>
+                </div>
+              </div>
+            )}
 
             {/* Email Configuration */}
             {node.data.config?.actionType === 'SEND_EMAIL' && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="email-subject">Email Subject</Label>
-                  <Input
-                    id="email-subject"
-                    value={node.data.config?.subject || ''}
-                    onChange={(e) => handleConfigUpdate('subject', e.target.value)}
-                    placeholder="Welcome to our platform!"
+                  <Label>Select Template</Label>
+                  <div className="text-xs text-muted-foreground mb-1">
+                    Current: {node.data.config?.templateName || '(none)'}
+                  </div>
+                  <EmailTemplatePicker
+                    value={node.data.config?.templateName || ''}
+                    onSelectTemplate={(tpl) => {
+                      console.log('🎯 Template selected:', tpl.name);
+                      const html = generateEmailHtml(tpl.blocks || []);
+                      const newConfig = {
+                        ...node.data,
+                        config: {
+                          ...(node.data.config || {}),
+                          templateName: tpl.name,
+                          subject: tpl.subject || '',
+                          content: html,
+                        },
+                      };
+                      console.log('🎯 Calling onUpdate with:', newConfig);
+                      onUpdate(node.id, newConfig);
+                      console.log('🎯 onUpdate completed');
+                    }}
                   />
                 </div>
+                
+                {node.data.config?.templateName && (
+                  <>
+                    <div className="rounded-md bg-muted/50 p-3 space-y-2">
+                      <div>
+                        <div className="text-xs font-medium text-muted-foreground mb-1">Subject</div>
+                        <div className="text-sm">{node.data.config?.subject || 'No subject'}</div>
+                      </div>
+                      <div>
+                        <div className="text-xs font-medium text-muted-foreground mb-1">Content Preview</div>
+                        <div className="text-xs text-muted-foreground max-h-32 overflow-y-auto">
+                          {node.data.config?.content ? (
+                            <div dangerouslySetInnerHTML={{ __html: node.data.config.content.substring(0, 500) + '...' }} />
+                          ) : (
+                            'No content'
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => {
+                        setPreviewType('email');
+                        setShowPreview(true);
+                      }}
+                      disabled={!node.data.config?.content}
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      Preview Email
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* SMS Configuration */}
+            {node.data.config?.actionType === 'SEND_SMS' && (
+              <>
                 <div className="space-y-2">
-                  <Label htmlFor="email-content">Email Content (HTML)</Label>
-                  <Textarea
-                    id="email-content"
-                    value={node.data.config?.content || ''}
-                    onChange={(e) => handleConfigUpdate('content', e.target.value)}
-                    placeholder="<h1>Welcome {{firstName}}!</h1><p>Thank you for joining us.</p>"
-                    rows={8}
-                    className="font-mono text-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Use HTML format. Variables: {'{{firstName}}'}, {'{{lastName}}'}, {'{{email}}'}
-                  </p>
+                  <Label>Select SMS Template</Label>
+                  {workspaceId ? (
+                    <SmsTemplatePicker
+                      workspaceId={workspaceId}
+                      value={node.data.config?.templateId || ''}
+                      onSelectTemplate={(tpl) => {
+                        const raw = tpl.content;
+                        const text =
+                          typeof raw === 'string'
+                            ? raw
+                            : (raw?.text as string) || (raw?.content as string) || '';
+                        onUpdate(node.id, {
+                          ...node.data,
+                          config: {
+                            ...(node.data.config || {}),
+                            templateId: tpl.id,
+                            templateName: tpl.name,
+                            content: text,
+                          },
+                        });
+                      }}
+                    />
+                  ) : (
+                    <div className="text-xs text-muted-foreground">Select a workspace to load SMS templates.</div>
+                  )}
                 </div>
+                
+                {node.data.config?.templateName && (
+                  <>
+                    <div className="rounded-md bg-muted/50 p-3 space-y-2">
+                      <div className="text-xs font-medium text-muted-foreground mb-1">Message</div>
+                      <div className="text-sm whitespace-pre-wrap">{node.data.config?.content || 'No message'}</div>
+                    </div>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => {
+                        setPreviewType('sms');
+                        setShowPreview(true);
+                      }}
+                      disabled={!node.data.config?.content}
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      Preview SMS
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* WhatsApp Configuration */}
+            {node.data.config?.actionType === 'SEND_WHATSAPP' && (
+              <>
+                <WATemplateSelector
+                  selectedTemplate={node.data.config?.waTemplate || null}
+                  onSelectTemplate={(tpl: WATemplate) => {
+                    onUpdate(node.id, {
+                      ...node.data,
+                      config: {
+                        ...(node.data.config || {}),
+                        waTemplate: tpl,
+                        templateId: tpl.id,
+                        templateName: tpl.name,
+                      },
+                    });
+                  }}
+                  onVariablesChange={(vars) => {
+                    onUpdate(node.id, {
+                      ...node.data,
+                      config: {
+                        ...(node.data.config || {}),
+                        templateVariables: vars,
+                      },
+                    });
+                  }}
+                  compact
+                />
+                
+                {node.data.config?.waTemplate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-2"
+                    onClick={() => {
+                      setPreviewType('whatsapp');
+                      setShowPreview(true);
+                    }}
+                  >
+                    <Eye className="w-4 h-4 mr-2" />
+                    Preview WhatsApp
+                  </Button>
+                )}
               </>
             )}
           </>
@@ -323,6 +551,21 @@ export function NodeConfigPanel({ node, onClose, onUpdate, onDelete }: NodeConfi
           </>
         )}
       </CardContent>
+
+      {/* Preview Modal */}
+      <MessagePreviewModal
+        isOpen={showPreview}
+        onClose={() => setShowPreview(false)}
+        type={previewType}
+        subject={previewType === 'email' ? node.data.config?.subject : undefined}
+        content={
+          previewType === 'email' 
+            ? (node.data.config?.content || '')
+            : previewType === 'sms'
+            ? (node.data.config?.content || '')
+            : (node.data.config?.waTemplate?.body || '')
+        }
+      />
     </Card>
   );
 }

@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Mail, MessageSquare, MessageCircle, Clock, GitBranch, UserPlus, Tag, Calendar, Webhook } from 'lucide-react';
+import { Mail, MessageSquare, MessageCircle, Clock, GitBranch, UserPlus, Tag, Calendar, Webhook, Zap } from 'lucide-react';
 import { NodeType, ActionType, AutomationTrigger } from '../types';
 
 interface NodePaletteItem {
@@ -52,6 +52,14 @@ const nodeItems: NodePaletteItem[] = [
     config: { triggerType: AutomationTrigger.WEBHOOK },
   },
   // Actions
+  {
+    type: NodeType.ACTION,
+    label: 'Action (Choose)',
+    icon: Zap,
+    description: 'Add an action and choose the type later',
+    category: 'action',
+    config: {},
+  },
   {
     type: NodeType.ACTION,
     label: 'Send Email',

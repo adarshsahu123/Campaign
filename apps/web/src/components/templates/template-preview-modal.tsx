@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { EmailPreview } from '@/components/shared';
+import { generateEmailHtml } from '@viziqo/shared';
 
 interface SystemTemplate {
   name: string;
@@ -38,60 +40,8 @@ export function TemplatePreviewModal({ template, isOpen, onClose, onUse }: Templ
 
   if (!isOpen) return null;
 
-  // Generate HTML preview
-  const generatePreviewHtml = () => {
-    let html = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5; }
-    .email-container { max-width: 600px; margin: 0 auto; background-color: #ffffff; }
-    .block { padding: 20px; }
-    .text-left { text-align: left; }
-    .text-center { text-align: center; }
-    .text-right { text-align: right; }
-    img { max-width: 100%; height: auto; }
-    .button { display: inline-block; padding: 12px 24px; text-decoration: none; border-radius: 4px; font-weight: bold; }
-    .divider { border: 0; border-top: 1px solid #e0e0e0; margin: 0; }
-  </style>
-</head>
-<body>
-  <div class="email-container">
-`;
-
-    template.blocks.forEach((block: any) => {
-      const align = block.content?.align || 'left';
-      html += `    <div class="block text-${align}">\n`;
-
-      switch (block.type) {
-        case 'text':
-          html += block.content?.text || '';
-          break;
-        case 'image':
-          if (block.content?.imageUrl) {
-            html += `<img src="${block.content.imageUrl}" alt="${block.content.altText || 'Image'}" style="max-width: 100%; height: auto;" />`;
-          }
-          break;
-        case 'button':
-          html += `<a href="${block.content?.url || '#'}" class="button" style="background-color: ${block.content?.backgroundColor || '#007bff'}; color: ${block.content?.textColor || '#ffffff'};">${block.content?.text || 'Click here'}</a>`;
-          break;
-        case 'divider':
-          html += `<hr class="divider" />`;
-          break;
-        case 'spacer':
-          html += `<div style="height: ${block.content?.height || 20}px;"></div>`;
-          break;
-      }
-
-      html += `    </div>\n`;
-    });
-
-    html += `  </div>\n</body>\n</html>`;
-    return html;
-  };
+  // Use shared HTML generation utility
+  const htmlContent = generateEmailHtml(template.blocks);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -144,7 +94,7 @@ export function TemplatePreviewModal({ template, isOpen, onClose, onUse }: Templ
               }}
             >
               <iframe
-                srcDoc={generatePreviewHtml()}
+                srcDoc={htmlContent}
                 className="w-full h-full border-0"
                 style={{ minHeight: previewMode === 'desktop' ? '600px' : 'auto' }}
                 title="Email Preview"

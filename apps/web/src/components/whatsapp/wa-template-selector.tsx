@@ -8,6 +8,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Search, CheckCircle2, Clock, XCircle, RefreshCw, Plus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -30,14 +32,19 @@ interface WATemplateSelectorProps {
   selectedTemplate?: WATemplate | null;
   onSelectTemplate: (template: WATemplate) => void;
   onVariablesChange?: (variables: Record<string, string>) => void;
+  /**
+   * Compact mode for embedding in other UIs (like Automation action config).
+   * Hides create button + status tabs and shows only a refresh icon.
+   */
+  compact?: boolean;
 }
 
-export function WATemplateSelector({ selectedTemplate, onSelectTemplate, onVariablesChange }: WATemplateSelectorProps) {
+export function WATemplateSelector({ selectedTemplate, onSelectTemplate, onVariablesChange, compact = false }: WATemplateSelectorProps) {
   const { workspace } = useAuthStore();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'APPROVED' | 'PENDING' | 'REJECTED' | 'All'>('APPROVED');
+  const [statusFilter, setStatusFilter] = useState<'APPROVED' | 'PENDING' | 'REJECTED' | 'All'>(compact ? 'APPROVED' : 'APPROVED');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [templateVariables, setTemplateVariables] = useState<Record<string, string>>({});
 
@@ -113,75 +120,134 @@ export function WATemplateSelector({ selectedTemplate, onSelectTemplate, onVaria
     return Object.keys(template.variables);
   };
 
+  const selectedId = selectedTemplate?.id || '';
+
   return (
     <div className="space-y-4">
       {/* Header with Sync and Create buttons */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold">Select WhatsApp Template</h3>
-          <p className="text-sm text-muted-foreground">
-            Choose an approved template or create a new one
-          </p>
+          <h3 className={`${compact ? 'text-base' : 'text-lg'} font-semibold`}>Select WhatsApp Template</h3>
+          {!compact && (
+            <p className="text-sm text-muted-foreground">
+              Choose an approved template or create a new one
+            </p>
+          )}
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => syncMutation.mutate()}
-            disabled={syncMutation.isPending}
-          >
-            {syncMutation.isPending ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Syncing...
-              </>
-            ) : (
-              <>
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Sync
-              </>
-            )}
-          </Button>
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => setShowCreateDialog(true)}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Create Template
-          </Button>
+          {compact ? (
+            <Button
+              variant="outline"
+              size="icon"
+              title="Sync templates"
+              onClick={() => syncMutation.mutate()}
+              disabled={syncMutation.isPending}
+            >
+              {syncMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+              >
+                {syncMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Syncing...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Sync
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setShowCreateDialog(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create Template
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search templates..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
+      {!compact && (
         <div className="flex gap-2">
-          {['All', 'APPROVED', 'PENDING', 'REJECTED'].map((status) => (
-            <Button
-              key={status}
-              variant={statusFilter === status ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setStatusFilter(status as any)}
-            >
-              {status}
-            </Button>
-          ))}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search templates..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          <div className="flex gap-2">
+            {['All', 'APPROVED', 'PENDING', 'REJECTED'].map((status) => (
+              <Button
+                key={status}
+                variant={statusFilter === status ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setStatusFilter(status as any)}
+              >
+                {status}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Templates List */}
       {isLoading ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      ) : compact ? (
+        <div className="space-y-3">
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Template Name</label>
+            <Select
+              value={selectedId}
+              onValueChange={(id) => {
+                const tpl = filteredTemplates.find((t) => t.id === id);
+                if (tpl) handleSelectTemplate(tpl);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select template" />
+              </SelectTrigger>
+              <SelectContent>
+                {filteredTemplates.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Content</label>
+            <Textarea
+              value={selectedTemplate?.bodyText || ''}
+              placeholder="Template preview will appear here"
+              rows={6}
+              readOnly
+              className="font-mono text-sm"
+            />
+          </div>
         </div>
       ) : filteredTemplates.length === 0 ? (
         <Card>
@@ -265,14 +331,16 @@ export function WATemplateSelector({ selectedTemplate, onSelectTemplate, onVaria
       )}
 
       {/* Create Template Dialog */}
-      <CreateWATemplateDialog
-        open={showCreateDialog}
-        onOpenChange={setShowCreateDialog}
-        onSuccess={() => {
-          setShowCreateDialog(false);
-          syncMutation.mutate();
-        }}
-      />
+      {!compact && (
+        <CreateWATemplateDialog
+          open={showCreateDialog}
+          onOpenChange={setShowCreateDialog}
+          onSuccess={() => {
+            setShowCreateDialog(false);
+            syncMutation.mutate();
+          }}
+        />
+      )}
     </div>
   );
 }

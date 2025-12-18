@@ -185,21 +185,40 @@ export default function NewAutomationPage() {
   }, []);
 
   const handleNodesChange = useCallback((changes: any) => {
+    // First, find if there's a new selection in the changes
+    const selectChange = changes.find((c: any) => c.type === 'select' && c.selected === true);
+    
     setNodes((nds) => {
+      // Apply all changes to nodes
       const updated = nds.map((node) => {
         const change = changes.find((c: any) => c.id === node.id);
         if (change) {
-          if (change.type === 'select' && change.selected !== undefined) {
-            if (change.selected) {
-              setSelectedNode(node);
-            } else {
-              setSelectedNode(null);
-            }
-          }
           return { ...node, ...change };
         }
         return node;
       });
+      
+      // Update selectedNode AFTER nodes are updated, using the latest data
+      if (selectChange) {
+        const newSelectedNode = updated.find((n) => n.id === selectChange.id);
+        if (newSelectedNode) {
+          // Create a deep copy to ensure selectedNode has the latest config
+          setSelectedNode({
+            ...newSelectedNode,
+            data: {
+              ...newSelectedNode.data,
+              config: { ...(newSelectedNode.data.config || {}) },
+            },
+          } as any);
+        }
+      } else {
+        // Check if any node is still selected after changes
+        const stillSelected = updated.find((n: any) => n.selected);
+        if (!stillSelected) {
+          setSelectedNode(null);
+        }
+      }
+      
       return updated;
     });
   }, []);
@@ -222,8 +241,38 @@ export default function NewAutomationPage() {
 
   const handleNodeUpdate = useCallback((nodeId: string, data: Partial<FlowNode['data']>) => {
     setNodes((nds) =>
-      nds.map((node) => (node.id === nodeId ? { ...node, data: { ...node.data, ...data } } : node))
+      nds.map((node) => {
+        if (node.id !== nodeId) return node;
+        // Deep merge the config object
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            ...data,
+            config: {
+              ...(node.data.config || {}),
+              ...(data.config || {}),
+            },
+          },
+        };
+      })
     );
+    
+    // Keep the config panel in sync with deep merge
+    setSelectedNode((prev) => {
+      if (!prev || prev.id !== nodeId) return prev;
+      return {
+        ...prev,
+        data: {
+          ...prev.data,
+          ...data,
+          config: {
+            ...(prev.data.config || {}),
+            ...(data.config || {}),
+          },
+        },
+      } as any;
+    });
   }, []);
 
   const handleNodeDelete = useCallback((nodeId: string) => {
@@ -319,6 +368,18 @@ export default function NewAutomationPage() {
       }
 
       const cleanedGraph = cleanGraph(nodes, edges);
+      
+      // Debug: Log nodes before saving
+      console.log('💾 Saving automation with nodes:', cleanedGraph.nodes.map(n => ({
+        id: n.id,
+        label: n.data?.label,
+        type: n.type,
+        actionType: n.data?.config?.actionType,
+        subject: n.data?.config?.subject,
+        templateName: n.data?.config?.templateName,
+        hasContent: !!n.data?.config?.content,
+      })));
+      
       await createMutation.mutateAsync({
         name: name.trim(),
         description: description.trim() || undefined,

@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { generateEmailHtml } from '@viziqo/shared';
+import { EmailPreview } from '@/components/shared';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
 import { useToast } from '@/hooks/use-toast';
@@ -518,15 +519,8 @@ function PreviewModal({ html, onClose }: { html: string; onClose: () => void }) 
           </Button>
         </div>
 
-        <div className="flex-1 overflow-auto bg-muted/30 p-6">
-          <div className="mx-auto" style={{ maxWidth: '600px' }}>
-            <iframe
-              srcDoc={html}
-              className="w-full bg-white rounded-lg shadow-lg"
-              style={{ height: '600px', border: 'none' }}
-              title="Email Preview"
-            />
-          </div>
+        <div className="flex-1 overflow-auto p-4">
+          <EmailPreview html={html} showSubject={false} />
         </div>
       </motion.div>
     </motion.div>

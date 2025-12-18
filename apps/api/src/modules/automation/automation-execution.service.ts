@@ -144,16 +144,35 @@ export class AutomationExecutionService {
       } else {
         // Regular flow - get all next nodes
         nextNodeIds = this.getNextNodes(currentNode.id, edges);
+        this.logger.log(`🔄 Found ${nextNodeIds.length} next nodes from ${currentNode.id}: [${nextNodeIds.join(', ')}]`);
       }
 
       if (nextNodeIds.length === 0) {
-        // No more nodes, complete the run
+        // No more nodes from this path
+        this.logger.log(`🏁 Path from ${currentNode.id} finished`);
+        
+        // Check if there are pending jobs for this run in the queue
+        // If there are, don't complete the run yet (parallel branches still executing)
+        const pendingJobs = await this.automationQueue.getJobs(['waiting', 'active']);
+        const hasPendingSteps = pendingJobs.some((job: any) => 
+          job.data?.runId === runId && job.data?.nodeId !== currentNode.id
+        );
+        
+        if (hasPendingSteps) {
+          this.logger.log(`⏸️ Run ${runId} continues (other parallel branches still executing)`);
+          return; // Don't complete yet
+        }
+        
+        // No pending jobs, safe to complete
+        this.logger.log(`✅ All paths finished, completing run ${runId}`);
         await this.completeRun(runId, 'COMPLETED');
       } else {
         // Queue next steps
+        this.logger.log(`📤 Queueing ${nextNodeIds.length} next steps for run ${runId}`);
         for (const nextNodeId of nextNodeIds) {
           const nextNode = nodes.find((n) => n.id === nextNodeId);
           if (nextNode) {
+            this.logger.log(`  → Queueing node ${nextNodeId} (${nextNode.type}) - ${nextNode.data?.label || 'No label'}`);
             if (nextNode.type === 'delay') {
               // Schedule delay
               await this.scheduleDelay(runId, nextNodeId, nextNode);
@@ -166,8 +185,11 @@ export class AutomationExecutionService {
                 nodeId: nextNodeId,
               });
             }
+          } else {
+            this.logger.warn(`⚠️ Next node ${nextNodeId} not found in nodes array`);
           }
         }
+        this.logger.log(`✅ Queued all ${nextNodeIds.length} next steps for run ${runId}`);
       }
     } catch (error: any) {
       this.logger.error(`Error executing node ${currentNode.id} in run ${runId}: ${error.message}`, error.stack);
@@ -227,7 +249,7 @@ export class AutomationExecutionService {
     allNodes: any[],
     edges: any[],
   ) {
-    this.logger.log(`Executing node ${node.id} (${node.type}) in run ${run.id}`);
+    this.logger.log(`🎯 Executing node ${node.id} (${node.type}) - ${node.data?.label || 'No label'} in run ${run.id}`);
 
     switch (node.type) {
       case 'trigger':
@@ -376,9 +398,13 @@ export class AutomationExecutionService {
    * Get next nodes from current node
    */
   private getNextNodes(nodeId: string, edges: any[]): string[] {
-    return edges
+    const nextNodes = edges
       .filter((e) => e.source === nodeId)
       .map((e) => e.target);
+    
+    this.logger.log(`🔍 getNextNodes(${nodeId}): Found ${nextNodes.length} edges -> [${nextNodes.join(', ')}]`);
+    
+    return nextNodes;
   }
 
   /**

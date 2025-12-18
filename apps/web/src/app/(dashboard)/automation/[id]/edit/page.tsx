@@ -45,6 +45,7 @@ export default function EditAutomationPage() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [configVersion, setConfigVersion] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isPausing, setIsPausing] = useState(false);
@@ -183,21 +184,40 @@ export default function EditAutomationPage() {
   }, []);
 
   const handleNodesChange = useCallback((changes: any) => {
+    // First, find if there's a new selection in the changes
+    const selectChange = changes.find((c: any) => c.type === 'select' && c.selected === true);
+    
     setNodes((nds) => {
+      // Apply all changes to nodes
       const updated = nds.map((node) => {
         const change = changes.find((c: any) => c.id === node.id);
         if (change) {
-          if (change.type === 'select' && change.selected !== undefined) {
-            if (change.selected) {
-              setSelectedNode(node);
-            } else {
-              setSelectedNode(null);
-            }
-          }
           return { ...node, ...change };
         }
         return node;
       });
+      
+      // Update selectedNode AFTER nodes are updated, using the latest data
+      if (selectChange) {
+        const newSelectedNode = updated.find((n) => n.id === selectChange.id);
+        if (newSelectedNode) {
+          // Create a deep copy to ensure selectedNode has the latest config
+          setSelectedNode({
+            ...newSelectedNode,
+            data: {
+              ...newSelectedNode.data,
+              config: { ...(newSelectedNode.data.config || {}) },
+            },
+          } as any);
+        }
+      } else {
+        // Check if any node is still selected after changes
+        const stillSelected = updated.find((n: any) => n.selected);
+        if (!stillSelected) {
+          setSelectedNode(null);
+        }
+      }
+      
       return updated;
     });
   }, []);
@@ -219,9 +239,47 @@ export default function EditAutomationPage() {
   }, []);
 
   const handleNodeUpdate = useCallback((nodeId: string, data: Partial<FlowNode['data']>) => {
+    console.log('🔴🔴🔴 [EditPage] handleNodeUpdate TOP - ENTRY POINT');
+    console.log('[EditPage] handleNodeUpdate called:', { nodeId, data });
+    console.log('[EditPage] data.config:', (data as any).config);
+    
     setNodes((nds) =>
-      nds.map((node) => (node.id === nodeId ? { ...node, data: { ...node.data, ...data } } : node))
+      nds.map((node) => {
+        if (node.id !== nodeId) return node;
+        // Deep merge the config object
+        return {
+          ...node,
+          data: {
+            ...node.data,
+            ...data,
+            config: {
+              ...(node.data.config || {}),
+              ...(data.config || {}),
+            },
+          },
+        };
+      })
     );
+
+    // Keep the config panel in sync: selectedNode is stored separately from nodes.
+    setSelectedNode((prev) => {
+      if (!prev || prev.id !== nodeId) {
+        console.log('[EditPage] selectedNode mismatch, skipping update');
+        return prev;
+      }
+      const prevData = (prev as any).data || {};
+      const nextData = { ...prevData, ...data } as any;
+      // Deep-merge config to avoid losing fields when config updates happen in quick succession.
+      if (prevData.config || (data as any).config) {
+        nextData.config = { ...(prevData.config || {}), ...(((data as any).config) || {}) };
+      }
+      console.log('[EditPage] BEFORE selectedNode.data.config:', prevData.config);
+      console.log('[EditPage] AFTER selectedNode.data.config:', nextData.config);
+      const updated = { ...prev, data: nextData } as any;
+      console.log('[EditPage] Updated selectedNode:', updated);
+      setConfigVersion(v => v + 1);
+      return updated;
+    });
   }, []);
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
@@ -515,7 +573,10 @@ export default function EditAutomationPage() {
               <NodeConfigPanel
                 node={selectedNode as FlowNode}
                 onClose={() => setSelectedNode(null)}
-                onUpdate={handleNodeUpdate}
+                onUpdate={(nodeId, data) => {
+                  console.log('🟢🟢🟢 [EditPage] onUpdate wrapper called', { nodeId, data });
+                  handleNodeUpdate(nodeId, data);
+                }}
                 onDelete={handleNodeDelete}
               />
             ) : (

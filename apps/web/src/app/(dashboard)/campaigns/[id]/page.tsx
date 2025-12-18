@@ -36,6 +36,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { formatNumber, formatDate, formatPercentage } from '@/lib/utils';
 import { AreaChart, BarChart } from '@tremor/react';
 import { toast } from '@/hooks/use-toast';
+import { EmailPreview } from '@/components/shared';
 
 // Type Definitions
 interface Campaign {
@@ -871,16 +872,11 @@ export default function CampaignDetailPage() {
             </div>
             <div className="flex-1 overflow-auto p-4">
               {preview ? (
-                <div className="border rounded-lg overflow-hidden">
-                  <div className="bg-muted p-3 border-b">
-                    <p className="text-sm font-medium">Subject: {preview.subject}</p>
-                  </div>
-                  <iframe
-                    srcDoc={typeof preview.content === 'string' ? preview.content : preview.content?.html || ''}
-                    className="w-full h-[600px] bg-white"
-                    title="Email Preview"
-                  />
-                </div>
+                <EmailPreview 
+                  html={typeof preview.content === 'string' ? preview.content : preview.content?.html || ''} 
+                  subject={preview.subject}
+                  showSubject={true}
+                />
               ) : (
                 <div className="flex items-center justify-center h-[600px]">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>

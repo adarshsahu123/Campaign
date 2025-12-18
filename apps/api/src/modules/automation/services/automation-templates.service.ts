@@ -45,8 +45,9 @@ export class AutomationTemplatesService {
                 description: 'Send welcome email to new contact',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'Welcome to {{companyName}}!',
-                  templateId: 'welcome-email-template',
+                  templateName: 'Welcome Email',
+                  subject: 'Welcome to {{companyName}}! 🎉',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -91,8 +92,9 @@ export class AutomationTemplatesService {
                 description: 'Send birthday wishes',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'Happy Birthday {{firstName}}!',
-                  templateId: 'birthday-email-template',
+                  templateName: 'Birthday Wishes',
+                  subject: 'Happy Birthday, {{firstName}}! 🎂🎉',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -136,8 +138,9 @@ export class AutomationTemplatesService {
                 description: 'First email in nurture sequence',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'Getting Started with {{companyName}}',
-                  templateId: 'nurture-day-1',
+                  templateName: 'Welcome Email',
+                  subject: 'Welcome to {{companyName}}! 🎉',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -162,8 +165,9 @@ export class AutomationTemplatesService {
                 description: 'Follow-up email',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'How can we help you?',
-                  templateId: 'nurture-day-4',
+                  templateName: 'Newsletter - Modern',
+                  subject: '📰 Your Weekly Update from {{companyName}}',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -229,8 +233,9 @@ export class AutomationTemplatesService {
                 description: 'Remind about abandoned cart',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'You left items in your cart!',
-                  templateId: 'abandoned-cart-reminder',
+                  templateName: 'Promotional Offer',
+                  subject: '🔥 Special Offer: {{discount}}% OFF for You!',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -301,8 +306,9 @@ export class AutomationTemplatesService {
                 description: 'Send re-engagement email',
                 config: {
                   actionType: 'SEND_EMAIL',
-                  subject: 'We miss you!',
-                  templateId: 're-engagement',
+                  templateName: 'Thank You Email',
+                  subject: 'Thank You, {{firstName}}! 💙',
+                  content: '', // Will be populated from template
                 },
               },
             },
@@ -339,6 +345,7 @@ export class AutomationTemplatesService {
     return this.getTemplates().filter((t) => t.category === category);
   }
 }
+
 
 
 

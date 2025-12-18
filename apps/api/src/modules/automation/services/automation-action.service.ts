@@ -61,6 +61,12 @@ export class AutomationActionService {
     const contact = run.contact;
     const config = node.data.config || {};
 
+    this.logger.log(`📧 Sending email from node ${node.id} - ${node.data?.label || 'No label'}`);
+    this.logger.log(`   Subject: ${config.subject || 'No subject'}`);
+    this.logger.log(`   Template: ${config.templateName || 'No template'}`);
+    this.logger.log(`   Has content: ${!!config.content}`);
+    this.logger.log(`   To: ${contact.email}`);
+
     if (!contact.email) {
       throw new Error(`Contact ${contact.id} has no email address`);
     }

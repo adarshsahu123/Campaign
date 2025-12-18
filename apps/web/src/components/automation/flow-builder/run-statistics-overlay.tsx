@@ -1,13 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { useAuthStore } from '@/stores/auth-store';
-import { BarChart3, CheckCircle2, XCircle, Clock, Zap } from 'lucide-react';
+import { BarChart3, CheckCircle2, XCircle, Clock, Zap, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface RunStatisticsOverlayProps {
   automationId: string;
@@ -17,6 +18,7 @@ interface RunStatisticsOverlayProps {
 export function RunStatisticsOverlay({ automationId, show = true }: RunStatisticsOverlayProps) {
   const { workspace } = useAuthStore();
   const workspaceId = workspace?.id;
+  const [isMinimized, setIsMinimized] = useState(true);
 
   const { data: analytics, isLoading } = useQuery<{
     automation: {
@@ -69,21 +71,36 @@ export function RunStatisticsOverlay({ automationId, show = true }: RunStatistic
 
   return (
     <div className="absolute top-4 left-4 z-10">
-      <Card className="w-80 bg-card/95 backdrop-blur-sm border border-border shadow-lg">
+      <Card className={`bg-card/95 backdrop-blur-sm border border-border shadow-lg transition-all duration-200 ${isMinimized ? 'w-auto' : 'w-80'}`}>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
               Run Statistics
             </CardTitle>
-            {analytics && (
-              <Badge variant={analytics.automation.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                {analytics.automation.status}
-              </Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {!isMinimized && analytics && (
+                <Badge variant={analytics.automation.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                  {analytics.automation.status}
+                </Badge>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6"
+                onClick={() => setIsMinimized(!isMinimized)}
+              >
+                {isMinimized ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronUp className="h-3 w-3" />
+                )}
+              </Button>
+            </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        {!isMinimized && (
+          <CardContent className="space-y-4">
           {isLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-4 w-full" />
@@ -155,7 +172,8 @@ export function RunStatisticsOverlay({ automationId, show = true }: RunStatistic
               )}
             </>
           )}
-        </CardContent>
+          </CardContent>
+        )}
       </Card>
     </div>
   );
