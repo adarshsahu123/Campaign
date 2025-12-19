@@ -73,16 +73,17 @@ export const providersConfig: ProviderConfig[] = [
 
   // WhatsApp BSPs
   {
-    id: 'gupshup',
-    name: 'Gupshup',
+    id: 'meta',
+    name: 'Meta WhatsApp Business API',
     type: 'whatsapp',
     enabled: true,
     isPrimary: true,
     weight: 100,
     config: {
-      apiVersion: 'v1',
+      apiVersion: 'v21.0',
       mediaUploadEnabled: true,
       templateSync: true,
+      cloudApi: true,
     },
   },
   {

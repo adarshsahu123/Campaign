@@ -10,19 +10,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'channel.email',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Email campaign capabilities',
   },
   {
     key: 'channel.sms',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'SMS campaign capabilities with DLT compliance',
   },
   {
     key: 'channel.whatsapp',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'WhatsApp Business messaging',
   },
 
@@ -30,19 +30,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'campaigns.email_builder',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Drag-and-drop email builder',
   },
   {
     key: 'campaigns.ab_testing',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'A/B testing for campaigns',
   },
   {
     key: 'campaigns.smart_send',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'AI-powered send time optimization',
   },
 
@@ -50,19 +50,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'automation.basic',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Basic automation workflows',
   },
   {
     key: 'automation.advanced',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Advanced automation with branching',
   },
   {
     key: 'automation.ai_builder',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'AI-powered automation builder',
   },
 
@@ -70,19 +70,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'contacts.import',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Contact import from CSV/Excel',
   },
   {
     key: 'contacts.segments',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Contact segmentation',
   },
   {
     key: 'contacts.advanced_segments',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Advanced segmentation with behavioral data',
   },
 
@@ -90,13 +90,13 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'inbox.whatsapp',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'WhatsApp inbox for two-way messaging',
   },
   {
     key: 'inbox.assignment',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'Assign conversations to team members',
   },
 
@@ -104,13 +104,13 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'forms.basic',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Basic form builder',
   },
   {
     key: 'forms.landing_pages',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Landing page builder',
   },
 
@@ -118,19 +118,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'analytics.basic',
     enabled: true,
-    plans: ['trial', 'starter', 'pro', 'agency', 'enterprise'],
+    plans: ['TRIAL', 'STARTER', 'GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Basic analytics dashboard',
   },
   {
     key: 'analytics.advanced',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Advanced analytics with exports',
   },
   {
     key: 'analytics.reports',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'Scheduled reports',
   },
 
@@ -138,19 +138,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'ai.copy_generation',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'AI-powered copy generation',
   },
   {
     key: 'ai.subject_optimizer',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'AI subject line optimization',
   },
   {
     key: 'ai.inbox_assist',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'AI inbox reply suggestions',
   },
 
@@ -158,31 +158,31 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'integrations.shopify',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Shopify integration',
   },
   {
     key: 'integrations.woocommerce',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'WooCommerce integration',
   },
   {
     key: 'integrations.razorpay',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Razorpay payment events',
   },
   {
     key: 'integrations.api',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'REST API access',
   },
   {
     key: 'integrations.webhooks',
     enabled: true,
-    plans: ['pro', 'agency', 'enterprise'],
+    plans: ['GROWTH', 'PRO', 'AGENCY', 'ENTERPRISE'],
     description: 'Outbound webhooks',
   },
 
@@ -190,19 +190,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'agency.multi_workspace',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'Multiple workspaces',
   },
   {
     key: 'agency.white_label',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'White-label branding',
   },
   {
     key: 'agency.client_billing',
     enabled: true,
-    plans: ['agency', 'enterprise'],
+    plans: ['AGENCY', 'ENTERPRISE'],
     description: 'Client billing management',
   },
 
@@ -210,19 +210,19 @@ export const featureFlags: FeatureFlag[] = [
   {
     key: 'enterprise.sso',
     enabled: true,
-    plans: ['enterprise'],
+    plans: ['ENTERPRISE'],
     description: 'SAML SSO authentication',
   },
   {
     key: 'enterprise.audit_logs',
     enabled: true,
-    plans: ['enterprise'],
+    plans: ['ENTERPRISE'],
     description: 'Detailed audit logs',
   },
   {
     key: 'enterprise.byop',
     enabled: true,
-    plans: ['enterprise'],
+    plans: ['ENTERPRISE'],
     description: 'Bring your own provider',
   },
 ];

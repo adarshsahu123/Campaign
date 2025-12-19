@@ -28,7 +28,29 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
   handleRequest(err: any, user: any, info: any) {
     if (err || !user) {
-      throw err || new UnauthorizedException('Invalid or expired token');
+      // Log for debugging (remove in production)
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[JWT Guard] Auth error:', {
+          err: err?.message,
+          info: info?.name || info?.message,
+          hasUser: !!user,
+        });
+      }
+
+      // Provide more detailed error messages
+      if (info?.name === 'TokenExpiredError') {
+        throw new UnauthorizedException('Token has expired. Please log in again.');
+      }
+      if (info?.name === 'JsonWebTokenError') {
+        throw new UnauthorizedException(`Invalid token: ${info.message || 'Please log in again.'}`);
+      }
+      if (info?.name === 'NotBeforeError') {
+        throw new UnauthorizedException('Token not active yet.');
+      }
+      if (err) {
+        throw err;
+      }
+      throw new UnauthorizedException(info?.message || 'Invalid or expired token');
     }
     return user;
   }

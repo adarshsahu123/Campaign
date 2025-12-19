@@ -81,11 +81,23 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-muted-foreground/20 rounded-full;
+    @apply bg-muted-foreground/30 rounded-full;
+    border: 2px solid transparent;
+    background-clip: padding-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-muted-foreground/30;
+    @apply bg-muted-foreground/50;
+  }
+
+  /* Firefox scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+
+  *:hover {
+    scrollbar-color: hsl(var(--muted-foreground) / 0.5) transparent;
   }
 
   /* Selection */
@@ -223,11 +235,27 @@
   /* Sidebar */
   .sidebar {
     @apply fixed left-0 top-0 h-screen w-64 bg-card border-r border-border flex flex-col z-40;
+    @apply -translate-x-full lg:translate-x-0 transition-transform duration-300;
+  }
+
+  .sidebar.open {
+    @apply translate-x-0;
+  }
+
+  /* Sidebar overlay for mobile */
+  .sidebar-overlay {
+    @apply fixed inset-0 bg-background/80 backdrop-blur-sm z-30 lg:hidden;
+    @apply opacity-0 pointer-events-none transition-opacity duration-300;
+  }
+
+  .sidebar-overlay.open {
+    @apply opacity-100 pointer-events-auto;
   }
 
   /* Main content area */
   .main-content {
-    @apply ml-64 min-h-screen;
+    @apply min-h-screen;
+    @apply lg:ml-64;
   }
 
   /* Page header */
@@ -289,5 +317,11 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
+}
+
+/* React Flow node theme matching */
+.react-flow__node {
+  background-color: hsl(var(--card)) !important;
+  color: hsl(var(--card-foreground)) !important;
 }
 

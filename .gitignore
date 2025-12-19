@@ -1,44 +1,83 @@
-# Dependencies
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
 node_modules
-.pnpm-store
-
-# Build outputs
 dist
-.next
-out
-build
+/.pnp
+.pnp.js
 
-# Environment
-.env
-.env.local
-.env.*.local
-!.env.example
+# testing
+/coverage
 
-# IDE
-.idea
-.vscode
-*.swp
-*.swo
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
 
-# OS
+# next.js
+.next/
+/out/
+
+# production
+/build
+/dist
+
+# misc
 .DS_Store
-Thumbs.db
+*.pem
 
-# Logs
-*.log
+# debug
 npm-debug.log*
-pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Testing
-coverage
+# local env files
+.env*.local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
-# Turbo
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# turbo
 .turbo
 
-# Prisma
-prisma/*.db
-prisma/*.db-journal
+# prisma
+# packages/database/prisma/migrations  # Migrations should be tracked in git
 
-# Misc
-*.tsbuildinfo
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
 
+# OS
+Thumbs.db
+
+# Webhook tunnel URLs (local development)
+ngrok.yml
+tunnel-url.txt
+webhook-url.txt
+
+# Winston logs
+logs/
+*.log
+apps/api/logs/
+
+# Logs
+logs/
+*.log
+apps/api/logs/
+
+# Environment files (keep .env.example files)
+apps/api/.env
+apps/web/.env.local
+packages/database/.env
+.env.production

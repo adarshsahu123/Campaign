@@ -1,0 +1,67 @@
+# CloudWatch Metrics Adapter for Kubernetes HPA
+# 
+# This allows HPA to scale based on CloudWatch metrics (like queue depth)
+#
+# Prerequisites:
+# 1. Install CloudWatch Container Insights: https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/ContainerInsights.html
+# 2. Install Prometheus Adapter: https://github.com/kubernetes-sigs/prometheus-adapter
+# 3. Configure CloudWatch metrics exporter
+#
+# Alternative: Use AWS KEDA (Kubernetes Event-Driven Autoscaling)
+# See: k8s/eks-keda.yaml
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudwatch-metrics
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudwatch-metrics
+rules:
+- apiGroups: [""]
+  resources:
+  - pods
+  - nodes
+  - namespaces
+  verbs:
+  - get
+  - list
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudwatch-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudwatch-metrics
+subjects:
+- kind: ServiceAccount
+  name: cloudwatch-metrics
+  namespace: kube-system
+
+---
+# Example: Custom metric for queue depth
+# This would be implemented as a sidecar or separate service
+# that exports queue depth to CloudWatch
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudwatch-metrics-config
+  namespace: kube-system
+data:
+  config.yaml: |
+    rules:
+    - seriesQuery: 'webhook_queue_depth{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace: {resource: "namespace"}
+          pod: {resource: "pod"}
+      name:
+        matches: "^(.*)"
+        as: "webhook_queue_depth"
+      metricsQuery: 'sum(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+

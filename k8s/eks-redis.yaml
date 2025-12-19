@@ -1,0 +1,103 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: viziqo-redis-service
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: viziqo-redis
+  ports:
+  - port: 6379
+    targetPort: 6379
+    protocol: TCP
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: viziqo-redis
+  namespace: default
+spec:
+  serviceName: viziqo-redis-service
+  replicas: 1  # Redis can be scaled to 3+ for HA (Redis Sentinel)
+  selector:
+    matchLabels:
+      app: viziqo-redis
+  template:
+    metadata:
+      labels:
+        app: viziqo-redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+          name: redis
+        command:
+        - redis-server
+        - --appendonly
+        - "yes"
+        - --appendfsync
+        - "everysec"
+        - --save
+        - "60"
+        - "1000"
+        - --maxmemory
+        - "2gb"
+        - --maxmemory-policy
+        - "allkeys-lru"
+        - --requirepass
+        - $(REDIS_PASSWORD)
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: viziqo-secrets
+              key: redis-password
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "2Gi"
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+        livenessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+  volumeClaimTemplates:
+  - metadata:
+      name: redis-data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: gp3  # AWS EBS gp3 storage
+      resources:
+        requests:
+          storage: 20Gi  # Adjust based on your needs
+
+---
+# Optional: Redis Sentinel for High Availability
+# Uncomment if you need Redis HA
+# apiVersion: apps/v1
+# kind: StatefulSet
+# metadata:
+#   name: viziqo-redis-sentinel
+# spec:
+#   replicas: 3
+#   # ... Redis Sentinel configuration
+

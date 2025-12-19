@@ -1,15 +1,16 @@
 // ===========================================
-// VIZIQO Database Schema
+// VIZIQO Database Schema - PostgreSQL
 // Multi-tenant marketing automation platform
 // ===========================================
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL") // Optional: defaults to main database if not set
 }
 
 // ===========================================
@@ -17,89 +18,163 @@ datasource db {
 // ===========================================
 
 model Tenant {
-  id              String    @id @default(cuid())
-  name            String
-  slug            String    @unique
-  plan            PlanTier  @default(TRIAL)
-  
+  id   String @id @default(cuid())
+  name String
+  slug String @unique
+
+  plan PlanTier @default(TRIAL)
+
   // Trial tracking
-  trialStartAt    DateTime?
-  trialEndAt      DateTime?
-  trialConverted  Boolean   @default(false)
-  
+  trialStartAt   DateTime?
+  trialEndAt     DateTime?
+  trialConverted Boolean   @default(false)
+
   // Subscription
-  subscriptionId  String?
+  subscriptionId     String?
   subscriptionStatus SubscriptionStatus @default(ACTIVE)
   currentPeriodStart DateTime?
   currentPeriodEnd   DateTime?
-  
+
   // Branding (white-label)
-  logo            String?
-  favicon         String?
-  primaryColor    String?
-  customDomain    String?
-  
-  // Feature overrides (JSON)
+  logo         String?
+  favicon      String?
+  primaryColor String?
+  customDomain String?
+
+  // Feature overrides (flexible JSON)
   featureOverrides Json?
-  
+
   // Limits overrides
-  limitOverrides  Json?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  workspaces      Workspace[]
-  users           User[]
-  invoices        Invoice[]
+  limitOverrides Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  workspaces         Workspace[]
+  users              User[]
+  invoices           Invoice[]
   walletTransactions WalletTransaction[]
-  
-  @@index([slug])
+
   @@index([plan])
 }
 
 model Workspace {
-  id              String    @id @default(cuid())
-  tenantId        String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  name            String
-  slug            String
-  
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  name String
+  slug String
+
   // Settings (JSON for flexibility)
-  settings        Json?     @default("{}")
-  
+  settings Json? @db.JsonB
+
   // Channel configurations
-  emailConfig     Json?
-  smsConfig       Json?
-  whatsappConfig  Json?
-  
+  emailConfig    Json? @db.JsonB
+  smsConfig      Json? @db.JsonB
+  whatsappConfig Json? @db.JsonB
+
   // Timezone & locale
-  timezone        String    @default("Asia/Kolkata")
-  locale          String    @default("en")
-  
-  isDefault       Boolean   @default(false)
-  isActive        Boolean   @default(true)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  timezone String @default("Asia/Kolkata")
+  locale   String @default("en")
+
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  contacts        Contact[]
-  segments        Segment[]
-  campaigns       Campaign[]
-  templates       Template[]
-  automations     Automation[]
-  forms           Form[]
-  domains         Domain[]
-  dltProfiles     DLTProfile[]
-  waTemplates     WATemplate[]
-  apiKeys         ApiKey[]
-  webhooks        Webhook[]
-  events          Event[]
-  conversations   Conversation[]
-  
+  contacts      Contact[]
+  segments      Segment[]
+  campaigns     Campaign[]
+  templates     Template[]
+  automations   Automation[]
+  forms         Form[]
+  domains       Domain[]
+  dltProfiles   DLTProfile[]
+  waTemplates   WATemplate[]
+  apiKeys       ApiKey[]
+  webhooks      Webhook[]
+  events        Event[]
+  conversations Conversation[]
+  testEmailLogs TestEmailLog[]
+  attachments   Attachment[]
+  invitations      WorkspaceInvitation[]
+  users            User[] // Primary members (via User.workspaceId)
+  workspaceMembers  WorkspaceMember[] // All members (primary + guests)
+
   @@unique([tenantId, slug])
   @@index([tenantId])
+}
+
+// ===========================================
+// WORKSPACE INVITATIONS
+// ===========================================
+
+model WorkspaceInvitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  email String
+  role  UserRole @default(MEMBER)
+
+  // Invitation token for signup link
+  token       String   @unique
+  tokenExpiry DateTime
+
+  // Who sent the invitation
+  invitedBy String
+  invitedAt DateTime @default(now())
+
+  // When accepted
+  acceptedAt DateTime?
+  acceptedBy String? // userId after signup
+
+  isAccepted Boolean @default(false)
+  isExpired  Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, email])
+  @@index([token])
+  @@index([workspaceId])
+  @@index([email])
+}
+
+// ===========================================
+// WORKSPACE MEMBERS (Team Assignment)
+// ===========================================
+// Users have a primary workspace (via User.workspaceId) and can be guest members
+// of other workspaces via WorkspaceMember table (for cross-tenant collaboration)
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Role in this workspace (workspace-specific)
+  role UserRole @default(MEMBER)
+
+  // Is this the user's primary workspace?
+  isPrimary Boolean @default(false)
+
+  // When joined
+  joinedAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([isPrimary])
 }
 
 // ===========================================
@@ -107,66 +182,73 @@ model Workspace {
 // ===========================================
 
 model User {
-  id              String    @id @default(cuid())
-  tenantId        String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  email           String
-  passwordHash    String
-  
-  firstName       String?
-  lastName        String?
-  phone           String?
-  avatar          String?
-  
-  role            UserRole  @default(MEMBER)
-  
+  id          String     @id @default(cuid())
+  tenantId    String
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  email        String
+  passwordHash String
+
+  firstName String?
+  lastName  String?
+  phone     String?
+  avatar    String?
+
+  // Role in workspace (workspace-specific, not tenant-level)
+  role UserRole @default(MEMBER)
+
   // 2FA
-  twoFactorEnabled Boolean  @default(false)
-  twoFactorSecret String?
-  
+  twoFactorEnabled Boolean @default(false)
+  twoFactorSecret  String?
+
   // Security
-  lastLoginAt     DateTime?
-  lastLoginIp     String?
-  failedAttempts  Int       @default(0)
-  lockedUntil     DateTime?
-  
+  lastLoginAt    DateTime?
+  lastLoginIp    String?
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+
   // Email verification
-  emailVerified   Boolean   @default(false)
+  emailVerified    Boolean @default(false)
   emailVerifyToken String?
-  
+
   // Password reset
-  resetToken      String?
+  resetToken       String?
   resetTokenExpiry DateTime?
-  
-  isActive        Boolean   @default(true)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  refreshTokens   RefreshToken[]
-  auditLogs       AuditLog[]
-  
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  refreshTokens    RefreshToken[]
+  auditLogs        AuditLog[]
+  testEmailsSent   TestEmailLog[]
+  workspaceMembers WorkspaceMember[] // Guest memberships in other workspaces
+
   @@unique([tenantId, email])
   @@index([email])
   @@index([tenantId])
+  @@index([workspaceId])
 }
 
 model RefreshToken {
-  id              String    @id @default(cuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  token           String    @unique
-  expiresAt       DateTime
-  
-  userAgent       String?
-  ipAddress       String?
-  
-  createdAt       DateTime  @default(now())
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token     String   @unique
+  expiresAt DateTime
+
+  userAgent String?
+  ipAddress String?
+
+  createdAt DateTime @default(now())
+
   @@index([userId])
-  @@index([token])
+  @@index([expiresAt])
 }
 
 // ===========================================
@@ -174,93 +256,104 @@ model RefreshToken {
 // ===========================================
 
 model Contact {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  email           String?
-  phone           String?
-  
-  firstName       String?
-  lastName        String?
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  email String?
+  phone String?
+
+  firstName String?
+  lastName  String?
+
   // Consent flags
-  consentEmail    Boolean   @default(false)
-  consentSMS      Boolean   @default(false)
-  consentWA       Boolean   @default(false)
-  
+  consentEmail Boolean @default(false)
+  consentSMS   Boolean @default(false)
+  consentWA    Boolean @default(false)
+
   // Additional data
-  company         String?
-  city            String?
-  state           String?
-  country         String?
-  
+  company String?
+  city    String?
+  state   String?
+  country String?
+
   // Flexible custom fields
-  customFields    Json?     @default("{}")
-  
-  // Tags for segmentation
-  tags            String[]  @default([])
-  
+  customFields Json? @db.JsonB
+
+  // Tags for segmentation (PostgreSQL array - much faster than MongoDB)
+  tags String[]
+
   // Source tracking
-  source          String?
-  sourceDetails   Json?
-  
+  source        String?
+  sourceDetails Json?   @db.JsonB
+
   // Engagement scores
-  emailScore      Float?
-  smsScore        Float?
-  waScore         Float?
-  overallScore    Float?
-  
+  emailScore   Float?
+  smsScore     Float?
+  waScore      Float?
+  overallScore Float?
+
   // Status
-  status          ContactStatus @default(ACTIVE)
-  unsubscribedAt  DateTime?
-  bouncedAt       DateTime?
-  
+  status         ContactStatus @default(ACTIVE)
+  unsubscribedAt DateTime?
+  bouncedAt      DateTime?
+
+  // Unsubscribe details
+  unsubscribeToken  String? @unique
+  unsubscribeReason String?
+  unsubscribeSource String? // 'one-click', 'preference-center', 'manual', 'complaint'
+
+  // Channel-specific preferences (granular control)
+  emailPreferences Json? @db.JsonB // { marketing: true, transactional: true, newsletter: true }
+  smsPreferences   Json? @db.JsonB
+  waPreferences    Json? @db.JsonB
+
   // Unique key for deduplication
-  uniqueKey       String?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  uniqueKey String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
   messages        Message[]
   events          Event[]
   automationRuns  AutomationRun[]
   formSubmissions FormSubmission[]
   conversations   Conversation[]
-  
-  @@unique([workspaceId, email])
-  @@unique([workspaceId, phone])
+
   @@index([workspaceId])
   @@index([email])
   @@index([phone])
-  @@index([tags])
+  @@index([tags]) // PostgreSQL GIN index for array search
   @@index([status])
+  @@index([unsubscribedAt])
+  @@index([createdAt])
 }
 
 model Segment {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  description     String?
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+
   // Segment rules (JSON)
-  rules           Json
-  
+  rules Json @db.JsonB
+
   // Type
-  isDynamic       Boolean   @default(true)
-  
+  isDynamic Boolean @default(true)
+
   // Cached count
-  cachedCount     Int?
-  lastCountedAt   DateTime?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  campaigns       Campaign[]
-  
+  cachedCount   Int?
+  lastCountedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  campaigns Campaign[]
+
   @@index([workspaceId])
 }
 
@@ -269,99 +362,153 @@ model Segment {
 // ===========================================
 
 model Campaign {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  channel         Channel
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name    String
+  channel Channel
+
   // Content
-  subject         String?   // For email
-  content         Json      // Template content
-  templateId      String?   // Reference to template
-  
+  subject    String? // For email
+  content    Json    @db.JsonB // Template content
+  templateId String? // Reference to template
+
   // Targeting
-  segmentId       String?
-  segment         Segment?  @relation(fields: [segmentId], references: [id])
-  targetRules     Json?     // Additional targeting rules
-  
+  segmentId   String?
+  segment     Segment? @relation(fields: [segmentId], references: [id])
+  targetRules Json?    @db.JsonB // Additional targeting rules
+
   // Scheduling
-  scheduleAt      DateTime?
-  timezone        String?
-  
+  scheduleAt DateTime?
+  timezone   String?
+
   // Smart send
-  useSmartSend    Boolean   @default(false)
-  
+  useSmartSend Boolean @default(false)
+
   // A/B Testing
-  isAbTest        Boolean   @default(false)
-  abVariants      Json?
-  
+  isAbTest   Boolean @default(false)
+  abVariants Json?   @db.JsonB
+
   // DLT (for SMS)
-  dltTemplateId   String?
-  
+  dltTemplateId String?
+
   // Status
-  status          CampaignStatus @default(DRAFT)
-  
+  status CampaignStatus @default(DRAFT)
+
   // Stats (denormalized for performance)
-  totalRecipients Int       @default(0)
-  delivered       Int       @default(0)
-  opened          Int       @default(0)
-  clicked         Int       @default(0)
-  bounced         Int       @default(0)
-  complained      Int       @default(0)
-  
+  totalRecipients Int @default(0)
+  delivered       Int @default(0)
+  opened          Int @default(0)
+  clicked         Int @default(0)
+  bounced         Int @default(0)
+  complained      Int @default(0)
+
   // Timestamps
-  sentAt          DateTime?
-  completedAt     DateTime?
-  
-  createdBy       String?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  messages        Message[]
-  
+  sentAt      DateTime?
+  completedAt DateTime?
+
+  createdBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  messages      Message[]
+  testEmailLogs TestEmailLog[]
+  conversations Conversation[]
+
   @@index([workspaceId])
   @@index([status])
   @@index([channel])
+  @@index([sentAt])
+  @@index([createdAt])
 }
 
+  // NOTE: Potential future time-series optimization (e.g., partitioning/hypertables)
 model Message {
-  id              String    @id @default(cuid())
-  campaignId      String?
-  campaign        Campaign? @relation(fields: [campaignId], references: [id])
-  
-  contactId       String
-  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  
-  channel         Channel
-  
+  id         String    @id @default(cuid())
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id])
+
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  channel Channel
+
   // Provider tracking
-  provider        String?
-  providerMsgId   String?
-  
+  provider      String?
+  providerMsgId String?
+
   // Status tracking
-  status          MessageStatus @default(QUEUED)
-  errorCode       String?
-  errorMessage    String?
-  
-  // Timestamps
-  queuedAt        DateTime  @default(now())
-  sentAt          DateTime?
-  deliveredAt     DateTime?
-  openedAt        DateTime?
-  clickedAt       DateTime?
-  bouncedAt       DateTime?
-  failedAt        DateTime?
-  
+  status       MessageStatus @default(QUEUED)
+  errorCode    String?
+  errorMessage String?
+
+  // Timestamps (time-series data)
+  queuedAt    DateTime  @default(now())
+  sentAt      DateTime?
+  deliveredAt DateTime?
+  openedAt    DateTime?
+  clickedAt   DateTime?
+  bouncedAt   DateTime?
+  failedAt    DateTime?
+
   // Metadata
-  metadata        Json?
-  
+  metadata Json? @db.JsonB
+
   @@index([campaignId])
   @@index([contactId])
   @@index([status])
   @@index([providerMsgId])
+  @@index([queuedAt])
+  @@index([sentAt])
+  @@index([deliveredAt])
+  @@index([openedAt])
+  @@index([clickedAt])
+}
+
+// ===========================================
+// TEST EMAIL LOG (Audit Trail)
+// ===========================================
+
+model TestEmailLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  // Campaign (optional - test emails can be sent without a campaign)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  // User who sent the test
+  sentBy     String?
+  sentByUser User?   @relation(fields: [sentBy], references: [id])
+
+  // Email details
+  subject    String
+  recipients String[] // Array of email addresses
+  content    Json     @db.JsonB // HTML and blocks
+
+  // Results
+  success      Boolean @default(true)
+  errorMessage String?
+  results      Json?   @db.JsonB // Per-recipient results
+
+  // Tracking
+  providerMsgIds String[] // SES Message IDs (one per recipient)
+
+  // Metadata
+  ipAddress String?
+  userAgent String?
+
+  // Timestamps
+  sentAt DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([campaignId])
+  @@index([sentBy])
+  @@index([sentAt])
 }
 
 // ===========================================
@@ -369,35 +516,35 @@ model Message {
 // ===========================================
 
 model Template {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  description     String?
-  channel         Channel
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+  channel     Channel
+
   // Content
-  content         Json
-  previewImage    String?
-  
+  content      Json    @db.JsonB
+  previewImage String?
+
   // Variables
-  variables       Json?     @default("[]")
-  
+  variables Json? @db.JsonB
+
   // Categorization
-  category        String?
-  industry        String?
-  tags            String[]  @default([])
-  
+  category String?
+  industry String?
+  tags     String[]
+
   // Status
-  isSystem        Boolean   @default(false)
-  isActive        Boolean   @default(true)
-  
-  createdBy       String?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  isSystem Boolean @default(false)
+  isActive Boolean @default(true)
+
+  createdBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([workspaceId])
   @@index([channel])
 }
@@ -407,86 +554,87 @@ model Template {
 // ===========================================
 
 model DLTProfile {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  peid            String    // Principal Entity ID
-  headers         String[]  // Sender IDs
-  
-  isVerified      Boolean   @default(false)
-  verifiedAt      DateTime?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  dltTemplates    DLTTemplate[]
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  peid    String // Principal Entity ID
+  headers String[] // Sender IDs
+
+  isVerified Boolean   @default(false)
+  verifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  dltTemplates DLTTemplate[]
+
   @@unique([workspaceId, peid])
   @@index([workspaceId])
 }
 
 model DLTTemplate {
-  id              String    @id @default(cuid())
-  dltProfileId    String
-  dltProfile      DLTProfile @relation(fields: [dltProfileId], references: [id], onDelete: Cascade)
-  
-  templateId      String    // DLT Template ID
-  name            String
-  content         String
-  contentHash     String
-  
+  id           String     @id @default(cuid())
+  dltProfileId String
+  dltProfile   DLTProfile @relation(fields: [dltProfileId], references: [id], onDelete: Cascade)
+
+  templateId  String // DLT Template ID
+  name        String
+  content     String
+  contentHash String
+
   // Variables
-  variables       Json?     @default("[]")
-  
+  variables Json? @db.JsonB
+
   // Type
-  messageType     DLTMessageType @default(PROMOTIONAL)
-  
-  status          DLTTemplateStatus @default(PENDING)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  messageType DLTMessageType @default(PROMOTIONAL)
+
+  status DLTTemplateStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([dltProfileId, templateId])
   @@index([dltProfileId])
 }
 
 model WATemplate {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  bspTemplateId   String    // BSP's template ID
-  name            String
-  language        String    @default("en")
-  
-  category        WATemplateCategory
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  bspTemplateId String // BSP's template ID
+  name          String
+  language      String @default("en")
+
+  category WATemplateCategory
+
   // Content
-  headerType      String?   // TEXT, IMAGE, VIDEO, DOCUMENT
-  headerContent   String?
-  bodyText        String
-  footerText      String?
-  
+  headerType    String? // TEXT, IMAGE, VIDEO, DOCUMENT
+  headerContent String?
+  bodyText      String
+  footerText    String?
+
   // Buttons
-  buttons         Json?
-  
+  buttons Json? @db.JsonB
+
   // Variables
-  variables       Json?     @default("[]")
-  
+  variables Json? @db.JsonB
+
   // Status
   status          WATemplateStatus @default(PENDING)
   rejectionReason String?
-  
+
   // Quality
-  qualityScore    String?
-  
+  qualityScore String?
+
   // Synced from BSP
-  lastSyncedAt    DateTime?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  lastSyncedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([workspaceId, bspTemplateId])
   @@index([workspaceId])
   @@index([status])
@@ -497,67 +645,68 @@ model WATemplate {
 // ===========================================
 
 model Automation {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  description     String?
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+
   // Flow definition (nodes + edges)
-  graph           Json
-  
+  graph Json @db.JsonB
+
   // Trigger configuration
-  triggerType     AutomationTrigger
-  triggerConfig   Json?
-  
+  triggerType   AutomationTrigger
+  triggerConfig Json?             @db.JsonB
+
   // Status
-  status          AutomationStatus @default(DRAFT)
-  
+  status AutomationStatus @default(DRAFT)
+
   // Versioning
-  version         Int       @default(1)
-  
+  version Int @default(1)
+
   // Stats
-  totalRuns       Int       @default(0)
-  activeRuns      Int       @default(0)
-  completedRuns   Int       @default(0)
-  
-  createdBy       String?
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  publishedAt     DateTime?
-  
-  runs            AutomationRun[]
-  
+  totalRuns     Int @default(0)
+  activeRuns    Int @default(0)
+  completedRuns Int @default(0)
+
+  createdBy String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  // Relations
+  runs AutomationRun[]
+
   @@index([workspaceId])
   @@index([status])
 }
 
 model AutomationRun {
-  id              String    @id @default(cuid())
-  automationId    String
-  automation      Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
-  
-  contactId       String
-  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  
+  id           String     @id @default(cuid())
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
   // Current state
-  currentNodeId   String?
-  status          AutomationRunStatus @default(RUNNING)
-  
+  currentNodeId String?
+  status        AutomationRunStatus @default(RUNNING)
+
   // Context data
-  context         Json?     @default("{}")
-  
+  context Json? @db.JsonB
+
   // Error tracking
-  errorMessage    String?
-  errorNodeId     String?
-  
+  errorMessage String?
+  errorNodeId  String?
+
   // Timestamps
-  startedAt       DateTime  @default(now())
-  completedAt     DateTime?
-  pausedUntil     DateTime?
-  
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  pausedUntil DateTime?
+
   @@index([automationId])
   @@index([contactId])
   @@index([status])
@@ -568,66 +717,71 @@ model AutomationRun {
 // ===========================================
 
 model Form {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  description     String?
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name        String
+  description String?
+
   // Form definition
-  fields          Json
-  
+  fields Json @db.JsonB
+
   // Styling
-  styles          Json?
-  
+  styles Json? @db.JsonB
+
   // Success configuration
-  successMessage  String?
-  redirectUrl     String?
-  
+  successMessage String?
+  redirectUrl    String?
+
+  // Contact creation
+  createContacts Boolean @default(true)
+
   // Auto-tagging
-  autoTags        String[]  @default([])
-  
+  autoTags String[]
+
   // Trigger automation
-  automationId    String?
-  
+  automationId String?
+
   // Published URL
-  slug            String
-  isPublished     Boolean   @default(false)
-  
+  slug        String
+  isPublished Boolean @default(false)
+
   // Stats
-  views           Int       @default(0)
-  submissions     Int       @default(0)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  views       Int @default(0)
+  submissions Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
   formSubmissions FormSubmission[]
-  
+
   @@unique([workspaceId, slug])
   @@index([workspaceId])
 }
 
 model FormSubmission {
-  id              String    @id @default(cuid())
-  formId          String
-  form            Form      @relation(fields: [formId], references: [id], onDelete: Cascade)
-  
-  contactId       String?
-  contact         Contact?  @relation(fields: [contactId], references: [id])
-  
+  id     String @id @default(cuid())
+  formId String
+  form   Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+
   // Submitted data
-  data            Json
-  
+  data Json @db.JsonB
+
   // Source info
-  ipAddress       String?
-  userAgent       String?
-  referrer        String?
-  
-  createdAt       DateTime  @default(now())
-  
+  ipAddress String?
+  userAgent String?
+  referrer  String?
+
+  createdAt DateTime @default(now())
+
   @@index([formId])
   @@index([contactId])
+  @@index([createdAt])
 }
 
 // ===========================================
@@ -635,37 +789,37 @@ model FormSubmission {
 // ===========================================
 
 model Domain {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  domain          String
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  domain String
+
   // Verification
   verificationToken String?
-  isVerified      Boolean   @default(false)
-  verifiedAt      DateTime?
-  
+  isVerified        Boolean   @default(false)
+  verifiedAt        DateTime?
+
   // DNS Records
-  dkimRecords     Json?
-  spfRecord       String?
-  dmarcRecord     String?
-  
+  dkimRecords Json?   @db.JsonB
+  spfRecord   String?
+  dmarcRecord String?
+
   // Status
-  dkimVerified    Boolean   @default(false)
-  spfVerified     Boolean   @default(false)
-  dmarcVerified   Boolean   @default(false)
-  
+  dkimVerified  Boolean @default(false)
+  spfVerified   Boolean @default(false)
+  dmarcVerified Boolean @default(false)
+
   // Warmup status
-  warmupStatus    WarmupStatus @default(NOT_STARTED)
-  warmupDay       Int       @default(0)
-  dailySendLimit  Int       @default(50)
-  
-  isDefault       Boolean   @default(false)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+  warmupStatus   WarmupStatus @default(NOT_STARTED)
+  warmupDay      Int          @default(0)
+  dailySendLimit Int          @default(50)
+
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([workspaceId, domain])
   @@index([workspaceId])
 }
@@ -675,65 +829,110 @@ model Domain {
 // ===========================================
 
 model Conversation {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  contactId       String
-  contact         Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  
-  channel         Channel
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  channel Channel
+
+  // Campaign that started this conversation (optional)
+  campaignId String?
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
   // Assignment
-  assignedTo      String?
-  
+  assignedTo String?
+
   // Status
-  status          ConversationStatus @default(OPEN)
-  
+  status ConversationStatus @default(OPEN)
+
   // Tags
-  tags            String[]  @default([])
-  
+  tags String[]
+
   // Last message
-  lastMessageAt   DateTime?
+  lastMessageAt      DateTime?
   lastMessagePreview String?
-  
+
   // Unread count
-  unreadCount     Int       @default(0)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
-  inboxMessages   InboxMessage[]
-  
+  unreadCount Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  inboxMessages InboxMessage[]
+
   @@index([workspaceId])
   @@index([contactId])
   @@index([status])
+  @@index([campaignId])
+  @@index([lastMessageAt])
 }
 
 model InboxMessage {
-  id              String    @id @default(cuid())
-  conversationId  String
-  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  
-  direction       MessageDirection
-  
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  direction MessageDirection
+
   // Content
-  messageType     String    @default("text")
-  content         String
-  mediaUrl        String?
-  
+  messageType String  @default("text")
+  content     String
+  mediaUrl    String?
+
   // Provider tracking
-  providerMsgId   String?
-  
+  providerMsgId String?
+
   // Status
-  status          InboxMessageStatus @default(SENT)
-  
+  status InboxMessageStatus @default(SENT)
+
   // Sender info (for outbound)
-  sentBy          String?
-  
-  createdAt       DateTime  @default(now())
-  
+  sentBy String?
+
+  // Relations
+  attachments Attachment[]
+
+  createdAt DateTime @default(now())
+
   @@index([conversationId])
+  @@index([createdAt])
+}
+
+// ===========================================
+// ATTACHMENTS (Email/Message Files)
+// ===========================================
+
+model Attachment {
+  id             String        @id @default(cuid())
+  inboxMessageId String?
+  inboxMessage   InboxMessage? @relation(fields: [inboxMessageId], references: [id], onDelete: Cascade)
+
+  // File info
+  filename     String // Legacy: Stores S3 key for backward compatibility. Use s3Key instead.
+  originalName String // Original filename as uploaded by user
+  mimeType     String
+  size         Int // bytes
+  url          String? // Deprecated: Always null. Use presigned URLs via GET /uploads/:id instead.
+  s3Key        String // S3 object key (tenant/workspace/folder/filename) - PRIMARY storage
+
+  // Metadata
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenantId    String? // For tenant-level organization
+
+  uploadedBy String? // userId
+  folder     String? // Folder category: attachments, campaigns, templates, avatars, etc.
+
+  createdAt DateTime @default(now())
+
+  @@index([inboxMessageId])
+  @@index([workspaceId])
+  @@index([tenantId])
+  @@index([createdAt])
+  @@index([s3Key])
 }
 
 // ===========================================
@@ -741,36 +940,37 @@ model InboxMessage {
 // ===========================================
 
 model Event {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  type            String
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  type String
+
   // References
-  contactId       String?
-  contact         Contact?  @relation(fields: [contactId], references: [id])
-  
-  messageId       String?
-  campaignId      String?
-  automationId    String?
-  
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+
+  messageId    String?
+  campaignId   String?
+  automationId String?
+
   // Provider info
-  provider        String?
-  
+  provider String?
+
   // Event data
-  payload         Json?
-  
+  payload Json? @db.JsonB
+
   // Metadata
-  ipAddress       String?
-  userAgent       String?
-  
-  timestamp       DateTime  @default(now())
-  
+  ipAddress String?
+  userAgent String?
+
+  timestamp DateTime @default(now())
+
   @@index([workspaceId])
   @@index([type])
   @@index([contactId])
   @@index([timestamp])
+  @@index([campaignId])
 }
 
 // ===========================================
@@ -778,68 +978,69 @@ model Event {
 // ===========================================
 
 model WalletTransaction {
-  id              String    @id @default(cuid())
-  tenantId        String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  type            WalletTransactionType
-  
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  type WalletTransactionType
+
   // Amounts
-  amount          Decimal   @db.Decimal(10, 2)
-  balance         Decimal   @db.Decimal(10, 2)
-  
+  amount  Float
+  balance Float
+
   // Credits
-  emailCredits    Int       @default(0)
-  smsCredits      Int       @default(0)
-  waCredits       Int       @default(0)
-  
+  emailCredits Int @default(0)
+  smsCredits   Int @default(0)
+  waCredits    Int @default(0)
+
   // Payment info
-  gateway         String?
-  gatewayOrderId  String?
+  gateway          String?
+  gatewayOrderId   String?
   gatewayPaymentId String?
-  
+
   // Reference
-  description     String?
-  referenceType   String?
-  referenceId     String?
-  
-  createdAt       DateTime  @default(now())
-  
+  description   String?
+  referenceType String?
+  referenceId   String?
+
+  createdAt DateTime @default(now())
+
   @@index([tenantId])
   @@index([type])
+  @@index([createdAt])
 }
 
 model Invoice {
-  id              String    @id @default(cuid())
-  tenantId        String
-  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  invoiceNumber   String    @unique
-  
+  id       String @id @default(cuid())
+  tenantId String
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  invoiceNumber String @unique
+
   // Amounts
-  subtotal        Decimal   @db.Decimal(10, 2)
-  taxAmount       Decimal   @db.Decimal(10, 2)
-  total           Decimal   @db.Decimal(10, 2)
-  
-  currency        String    @default("INR")
-  
+  subtotal  Float
+  taxAmount Float
+  total     Float
+
+  currency String @default("INR")
+
   // GST
-  gstNumber       String?
-  hsnCode         String?
-  
+  gstNumber String?
+  hsnCode   String?
+
   // Period
-  periodStart     DateTime
-  periodEnd       DateTime
-  
+  periodStart DateTime
+  periodEnd   DateTime
+
   // Status
-  status          InvoiceStatus @default(PENDING)
-  paidAt          DateTime?
-  
+  status InvoiceStatus @default(PENDING)
+  paidAt DateTime?
+
   // PDF
-  pdfUrl          String?
-  
-  createdAt       DateTime  @default(now())
-  
+  pdfUrl String?
+
+  createdAt DateTime @default(now())
+
   @@index([tenantId])
   @@index([status])
 }
@@ -849,58 +1050,88 @@ model Invoice {
 // ===========================================
 
 model ApiKey {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  keyHash         String    @unique
-  keyPrefix       String    // First 8 chars for display
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name      String
+  keyHash   String @unique
+  keyPrefix String // First 8 chars for display
+
   // Permissions
-  scopes          String[]  @default([])
-  
+  scopes String[]
+
   // Usage
-  lastUsedAt      DateTime?
-  usageCount      Int       @default(0)
-  
+  lastUsedAt DateTime?
+  usageCount Int       @default(0)
+
   // Expiry
-  expiresAt       DateTime?
-  
-  isActive        Boolean   @default(true)
-  
-  createdAt       DateTime  @default(now())
-  
+  expiresAt DateTime?
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
   @@index([workspaceId])
-  @@index([keyHash])
 }
 
 model Webhook {
-  id              String    @id @default(cuid())
-  workspaceId     String
-  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  
-  name            String
-  url             String
-  
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  name String
+  url  String
+
   // Events to subscribe
-  events          String[]
-  
+  events String[]
+
   // Secret for signing
-  secret          String
-  
+  secret String
+
   // Status
-  isActive        Boolean   @default(true)
-  
+  isActive Boolean @default(true)
+
   // Health
   lastTriggeredAt DateTime?
   lastStatus      Int?
   failureCount    Int       @default(0)
-  
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([workspaceId])
+}
+
+// ===========================================
+// WEBHOOK BACKUP (Disaster Recovery)
+// ===========================================
+
+model WebhookBackup {
+  id String @id @default(cuid())
+
+  provider String // 'ses', 'msg91', 'gupshup'
+  eventId  String // Provider's unique event ID (required for idempotency)
+
+  payload     Json  @db.JsonB // Full webhook payload
+  headers     Json? @db.JsonB // Request headers
+  payloadSize Int? // Size in bytes (for monitoring)
+
+  receivedAt  DateTime
+  processedAt DateTime?
+  replayedAt  DateTime? // Track if/when this was replayed
+
+  status       String  @default("PENDING") // 'PENDING', 'PROCESSED', 'FAILED', 'REPLAYED'
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Unique constraint for idempotency - prevents duplicate processing
+  @@unique([provider, eventId])
+  @@index([status])
+  @@index([provider])
+  @@index([receivedAt])
 }
 
 // ===========================================
@@ -908,25 +1139,25 @@ model Webhook {
 // ===========================================
 
 model AuditLog {
-  id              String    @id @default(cuid())
-  
-  userId          String?
-  user            User?     @relation(fields: [userId], references: [id])
-  
-  action          String
-  resource        String
-  resourceId      String?
-  
+  id String @id @default(cuid())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+
+  action     String
+  resource   String
+  resourceId String?
+
   // Changes
-  oldValues       Json?
-  newValues       Json?
-  
+  oldValues Json? @db.JsonB
+  newValues Json? @db.JsonB
+
   // Request info
-  ipAddress       String?
-  userAgent       String?
-  
-  timestamp       DateTime  @default(now())
-  
+  ipAddress String?
+  userAgent String?
+
+  timestamp DateTime @default(now())
+
   @@index([userId])
   @@index([action])
   @@index([resource])
@@ -940,6 +1171,7 @@ model AuditLog {
 enum PlanTier {
   TRIAL
   STARTER
+  GROWTH
   PRO
   AGENCY
   ENTERPRISE
@@ -994,6 +1226,8 @@ enum MessageStatus {
   BOUNCED
   FAILED
   REJECTED
+  PAUSED
+  CANCELLED
 }
 
 enum DLTMessageType {
@@ -1092,3 +1326,32 @@ enum InvoiceStatus {
   REFUNDED
 }
 
+// =======================
+// RATE LIMITING
+// =======================
+
+model RateLimitConfig {
+  id          String            @id @default(cuid())
+  key         String            @unique // TEST_EMAIL, SEND_CAMPAIGN, etc.
+  limit       Int // Max requests
+  ttl         Int // Time window in milliseconds
+  description String?
+  category    RateLimitCategory
+  isActive    Boolean           @default(true)
+  updatedBy   String? // userId who made the change
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([key])
+  @@index([category])
+  @@index([isActive])
+}
+
+enum RateLimitCategory {
+  CRITICAL // Costs money (test emails, campaigns)
+  SECURITY // Auth endpoints (login, register)
+  RESOURCE // CPU intensive (imports)
+  STANDARD // Normal CRUD operations
+  WEBHOOK // External services
+  PUBLIC // Public endpoints
+}

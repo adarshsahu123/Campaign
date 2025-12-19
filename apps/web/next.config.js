@@ -1,12 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ['@viziqo/config'],
+  transpilePackages: ['@viziqo/config', '@viziqo/shared'],
   images: {
     domains: ['localhost', 'viziqo.com'],
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
+  // Turbopack config (Next.js 16 uses Turbopack by default)
+  turbopack: {},
 };
 
 module.exports = nextConfig;

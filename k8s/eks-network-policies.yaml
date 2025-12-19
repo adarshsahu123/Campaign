@@ -1,0 +1,83 @@
+# Network Policies for Security
+# Restricts pod-to-pod communication
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: viziqo-api-network-policy
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app: viziqo-api
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Allow from load balancer
+  - from: []
+    ports:
+    - protocol: TCP
+      port: 4000
+  # Allow from same namespace
+  - from:
+    - podSelector:
+        matchLabels:
+          app: viziqo-api
+    ports:
+    - protocol: TCP
+      port: 4000
+  egress:
+  # Allow to Redis
+  - to:
+    - podSelector:
+        matchLabels:
+          app: viziqo-redis
+    ports:
+    - protocol: TCP
+      port: 6379
+  # Allow to RDS (if using RDS)
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 5432
+  # Allow DNS
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+  # Allow HTTPS (for external APIs)
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 443
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: viziqo-redis-network-policy
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app: viziqo-redis
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # Only allow from API pods
+  - from:
+    - podSelector:
+        matchLabels:
+          app: viziqo-api
+    ports:
+    - protocol: TCP
+      port: 6379
+  egress:
+  # Allow DNS
+  - to: []
+    ports:
+    - protocol: UDP
+      port: 53
+

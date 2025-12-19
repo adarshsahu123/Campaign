@@ -13,14 +13,13 @@ export class TenantsController {
 
   @Get('current')
   @ApiOperation({ summary: 'Get current tenant details' })
-  async getCurrentTenant(@CurrentUser() user: CurrentUserPayload) {
+  async getCurrentTenant(@CurrentUser() user: CurrentUserPayload): Promise<any> {
     return this.tenantsService.findById(user.tenantId);
   }
 
   @Get('trial-status')
   @ApiOperation({ summary: 'Get trial status' })
-  async getTrialStatus(@CurrentUser() user: CurrentUserPayload) {
+  async getTrialStatus(@CurrentUser() user: CurrentUserPayload): Promise<any> {
     return this.tenantsService.getTrialStatus(user.tenantId);
   }
 }
-

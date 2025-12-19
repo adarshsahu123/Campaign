@@ -1,0 +1,535 @@
+[
+  {
+    "name": "Welcome Email",
+    "category": "Onboarding",
+    "description": "Warm welcome email for new subscribers",
+    "thumbnail": "/templates/welcome.png",
+    "subject": "Welcome to {{companyName}}! 🎉",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "Welcome aboard, {{firstName}}!",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "We're thrilled to have you join our community. Get ready for exclusive updates, special offers, and insider content delivered straight to your inbox.",
+          "align": "center"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "4",
+        "type": "button",
+        "content": {
+          "buttonText": "Get Started",
+          "buttonUrl": "https://yourwebsite.com/get-started",
+          "buttonColor": "#3b82f6",
+          "align": "center"
+        }
+      },
+      {
+        "id": "5",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "6",
+        "type": "divider",
+        "content": { "align": "center" }
+      },
+      {
+        "id": "7",
+        "type": "text",
+        "content": {
+          "text": "Need help? Reply to this email or visit our Help Center",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Newsletter - Modern",
+    "category": "Newsletter",
+    "description": "Clean, modern newsletter layout",
+    "thumbnail": "/templates/newsletter.png",
+    "subject": "📰 Your Weekly Update from {{companyName}}",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "This Week's Highlights",
+          "align": "left"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "{{date}}",
+          "align": "left"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "24px" }
+      },
+      {
+        "id": "4",
+        "type": "text",
+        "content": {
+          "text": "🚀 Feature Update\n\nWe've just launched an amazing new feature that will help you work faster and smarter. Check it out now!",
+          "align": "left"
+        }
+      },
+      {
+        "id": "5",
+        "type": "button",
+        "content": {
+          "buttonText": "Learn More",
+          "buttonUrl": "https://yourwebsite.com/features",
+          "buttonColor": "#10b981",
+          "align": "left"
+        }
+      },
+      {
+        "id": "6",
+        "type": "spacer",
+        "content": { "height": "24px" }
+      },
+      {
+        "id": "7",
+        "type": "divider",
+        "content": { "align": "center" }
+      },
+      {
+        "id": "8",
+        "type": "spacer",
+        "content": { "height": "24px" }
+      },
+      {
+        "id": "9",
+        "type": "text",
+        "content": {
+          "text": "📚 Latest Blog Post\n\nDiscover our latest insights and tips to help you succeed.",
+          "align": "left"
+        }
+      },
+      {
+        "id": "10",
+        "type": "button",
+        "content": {
+          "buttonText": "Read Article",
+          "buttonUrl": "https://yourwebsite.com/blog",
+          "buttonColor": "#6366f1",
+          "align": "left"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Product Announcement",
+    "category": "Marketing",
+    "description": "Announce new products or features",
+    "thumbnail": "/templates/product.png",
+    "subject": "Introducing Our Latest Innovation 🚀",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "Meet Our Newest Product",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "We're excited to introduce something that will transform the way you work.",
+          "align": "center"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "4",
+        "type": "image",
+        "content": {
+          "imageUrl": "https://via.placeholder.com/600x300/3b82f6/ffffff?text=Product+Image",
+          "imageAlt": "Product showcase",
+          "align": "center"
+        }
+      },
+      {
+        "id": "5",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "6",
+        "type": "text",
+        "content": {
+          "text": "Key Features\n\n🎯 Feature One - Save time\n⚡ Feature Two - Work faster\n🔒 Feature Three - Stay secure",
+          "align": "left"
+        }
+      },
+      {
+        "id": "7",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "8",
+        "type": "button",
+        "content": {
+          "buttonText": "Try It Now",
+          "buttonUrl": "https://yourwebsite.com/product",
+          "buttonColor": "#3b82f6",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Promotional Offer",
+    "category": "Marketing",
+    "description": "Eye-catching promotional email with discount",
+    "thumbnail": "/templates/promo.png",
+    "subject": "🔥 Special Offer: {{discount}}% OFF for You!",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "SPECIAL OFFER - {{discount}}% OFF",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "3",
+        "type": "text",
+        "content": {
+          "text": "Hi {{firstName}},\n\nFor a limited time, enjoy {{discount}}% off on all our products! This exclusive offer is available only until {{expiryDate}}.",
+          "align": "left"
+        }
+      },
+      {
+        "id": "4",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "5",
+        "type": "text",
+        "content": {
+          "text": "Promo Code: {{promoCode}}",
+          "align": "center"
+        }
+      },
+      {
+        "id": "6",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "7",
+        "type": "button",
+        "content": {
+          "buttonText": "Shop Now",
+          "buttonUrl": "https://yourwebsite.com/shop",
+          "buttonColor": "#f59e0b",
+          "align": "center"
+        }
+      },
+      {
+        "id": "8",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "9",
+        "type": "text",
+        "content": {
+          "text": "Offer expires {{expiryDate}}. Terms and conditions apply.",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Event Invitation",
+    "category": "Events",
+    "description": "Professional event invitation email",
+    "thumbnail": "/templates/event.png",
+    "subject": "You're Invited! 🎊 {{eventName}}",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "You're Invited!",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "{{eventName}}",
+          "align": "center"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "4",
+        "type": "text",
+        "content": {
+          "text": "📅 Date: {{eventDate}}\n⏰ Time: {{eventTime}}\n📍 Location: {{eventLocation}}",
+          "align": "left"
+        }
+      },
+      {
+        "id": "5",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "6",
+        "type": "text",
+        "content": {
+          "text": "Join us for an unforgettable experience! Don't miss this opportunity to connect with industry leaders and learn from the best.",
+          "align": "left"
+        }
+      },
+      {
+        "id": "7",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "8",
+        "type": "button",
+        "content": {
+          "buttonText": "RSVP Now",
+          "buttonUrl": "https://yourwebsite.com/rsvp",
+          "buttonColor": "#8b5cf6",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Thank You Email",
+    "category": "Engagement",
+    "description": "Express gratitude to customers",
+    "thumbnail": "/templates/thankyou.png",
+    "subject": "Thank You, {{firstName}}! 💙",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "Thank You!",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "We truly appreciate your support and trust in us.",
+          "align": "center"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "4",
+        "type": "text",
+        "content": {
+          "text": "Your continued partnership means the world to us. We're committed to providing you with the best experience possible.",
+          "align": "left"
+        }
+      },
+      {
+        "id": "5",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "6",
+        "type": "text",
+        "content": {
+          "text": "As a token of our appreciation, here's a special gift for you:",
+          "align": "left"
+        }
+      },
+      {
+        "id": "7",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "8",
+        "type": "button",
+        "content": {
+          "buttonText": "Claim Your Gift",
+          "buttonUrl": "https://yourwebsite.com/gift",
+          "buttonColor": "#ec4899",
+          "align": "center"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Password Reset",
+    "category": "Transactional",
+    "description": "Secure password reset email",
+    "thumbnail": "/templates/password.png",
+    "subject": "Reset Your Password - {{companyName}}",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "Reset Your Password",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "text",
+        "content": {
+          "text": "Hi {{firstName}},\n\nWe received a request to reset your password. Click the button below to create a new password.",
+          "align": "left"
+        }
+      },
+      {
+        "id": "3",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "4",
+        "type": "button",
+        "content": {
+          "buttonText": "Reset Password",
+          "buttonUrl": "https://yourwebsite.com/reset?token={{resetToken}}",
+          "buttonColor": "#ef4444",
+          "align": "center"
+        }
+      },
+      {
+        "id": "5",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "6",
+        "type": "text",
+        "content": {
+          "text": "⚠️ This link expires in 1 hour. If you didn't request this, please ignore this email.",
+          "align": "left"
+        }
+      }
+    ]
+  },
+  {
+    "name": "Birthday Wishes",
+    "category": "Engagement",
+    "description": "Celebrate subscriber birthdays with special offers",
+    "thumbnail": "/templates/birthday.png",
+    "subject": "Happy Birthday, {{firstName}}! 🎂🎉",
+    "blocks": [
+      {
+        "id": "1",
+        "type": "text",
+        "content": {
+          "text": "🎂 Happy Birthday! 🎉",
+          "align": "center"
+        }
+      },
+      {
+        "id": "2",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "3",
+        "type": "text",
+        "content": {
+          "text": "Dear {{firstName}},\n\nWishing you a fantastic birthday filled with joy and happiness! 🎈",
+          "align": "left"
+        }
+      },
+      {
+        "id": "4",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "5",
+        "type": "text",
+        "content": {
+          "text": "🎁 Your Birthday Gift: 25% OFF",
+          "align": "center"
+        }
+      },
+      {
+        "id": "6",
+        "type": "spacer",
+        "content": { "height": "30px" }
+      },
+      {
+        "id": "7",
+        "type": "button",
+        "content": {
+          "buttonText": "Claim Your Gift",
+          "buttonUrl": "https://yourwebsite.com/birthday-gift",
+          "buttonColor": "#f59e0b",
+          "align": "center"
+        }
+      },
+      {
+        "id": "8",
+        "type": "spacer",
+        "content": { "height": "20px" }
+      },
+      {
+        "id": "9",
+        "type": "text",
+        "content": {
+          "text": "Valid for 7 days from your birthday",
+          "align": "center"
+        }
+      }
+    ]
+  }
+]

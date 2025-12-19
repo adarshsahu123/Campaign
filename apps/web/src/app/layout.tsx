@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
+import { WebSocketProvider } from '@/components/providers/websocket-provider';
+import { TokenRefreshProvider } from '@/components/providers/token-refresh-provider';
+import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 
@@ -52,14 +55,20 @@ export default function RootLayout({
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
+          defaultTheme="system"
+          enableSystem={true}
           disableTransitionOnChange
         >
-          <QueryProvider>
-            {children}
-            <Toaster />
-          </QueryProvider>
+          <ErrorBoundary>
+            <QueryProvider>
+              <TokenRefreshProvider>
+                <WebSocketProvider>
+                  {children}
+                  <Toaster />
+                </WebSocketProvider>
+              </TokenRefreshProvider>
+            </QueryProvider>
+          </ErrorBoundary>
         </ThemeProvider>
       </body>
     </html>

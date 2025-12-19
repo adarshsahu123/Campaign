@@ -1,22 +1,51 @@
-# VIZIQO - Multi-Channel Marketing Automation Platform
+# VIZIQO - Modern Marketing Automation Platform
 
 <div align="center">
   <h3>📧 Email • 📱 SMS • 💬 WhatsApp</h3>
-  <p>India's most affordable marketing automation platform</p>
+  <p><strong>Better than Customer.io, ActiveCampaign, Drip & Mailchimp</strong></p>
+  <p>Built for India 🇮🇳 | Powered by AI 🤖 | Lightning Fast ⚡</p>
 </div>
+
+---
+
+## 🎯 **Why VIZIQO?**
+
+**The First TRUE Omnichannel Platform:**
+- 📧 **Email** - Drag & drop builder, unlimited contacts
+- 📱 **SMS** - DLT compliant (India-first)
+- 💬 **WhatsApp** - Native integration (70-90% open rates!)
+
+**Competitive Advantages:**
+1. 🇮🇳 **India-First Design** - DLT, Hindi, festivals, ₹999 pricing (vs $100)
+2. 🤖 **Real AI** - GPT-4 content generation, ML optimization
+3. ⚡ **10x Faster** - <500ms page loads (competitors: 3+ seconds)
+4. 💰 **Fair Pricing** - Unlimited contacts, transparent pricing
+5. 🎨 **Modern UI** - 2025 design standards (beautiful!)
+6. 🔥 **WhatsApp-First** - Best WhatsApp marketing tool in the world
+
+**Launch:** January 2026 | **Built for:** Indian businesses & beyond
+
+> 📖 **Quick Overview:** See [QUICK-SUMMARY.md](./QUICK-SUMMARY.md)  
+> 📊 **Full Status:** See [Specs/viziqo_project_status.md](./Specs/viziqo_project_status.md)  
+> 🎯 **Strategy:** See [STRATEGIC-DECISIONS.md](./STRATEGIC-DECISIONS.md)  
+> 🚀 **Getting Started:** See [GETTING-STARTED.md](./GETTING-STARTED.md)  
+> 🤝 **Contributing:** See [CONTRIBUTING.md](./CONTRIBUTING.md)  
+> 📋 **Changelog:** See [CHANGELOG.md](./CHANGELOG.md)
 
 ---
 
 ## 🚀 Quick Start
 
+> 📖 **For detailed setup instructions, see [GETTING-STARTED.md](./GETTING-STARTED.md)**
+
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 8+
-- PostgreSQL 15+
-- Redis (optional, for queues)
+- Node.js 22+
+- pnpm 9+
+- PostgreSQL 16+ (with TimescaleDB extension)
+- Redis (for queues and caching)
 
-### Installation
+### Quick Setup
 
 ```bash
 # Clone the repository
@@ -26,17 +55,18 @@ cd viziqo
 # Install dependencies
 pnpm install
 
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your database credentials
+# Setup environment variables (see ENV-SETUP-GUIDE.md)
+# Windows: .\setup-postgres.ps1
+# Linux/Mac: ./setup-postgres.sh
 
-# Generate Prisma client
+# Start services (Docker)
+docker-compose up -d
+
+# Setup database
 pnpm db:generate
+pnpm db:migrate:deploy
 
-# Push database schema
-pnpm db:push
-
-# Start development servers
+# Start development
 pnpm dev
 ```
 
@@ -44,7 +74,7 @@ pnpm dev
 
 - **Frontend**: http://localhost:3000
 - **API**: http://localhost:4000
-- **API Docs**: http://localhost:4000/docs
+- **API Docs**: http://localhost:4000/docs (Swagger)
 
 ---
 
@@ -101,7 +131,7 @@ viziqo/
 
 ### Backend
 - **Framework**: NestJS 10
-- **Database**: PostgreSQL + Prisma
+- **Database**: PostgreSQL 16 + TimescaleDB + Prisma
 - **Auth**: JWT + Passport
 - **Queue**: BullMQ (Redis)
 - **Docs**: Swagger/OpenAPI
@@ -111,6 +141,13 @@ viziqo/
 - **Package Manager**: pnpm
 - **CI/CD**: GitHub Actions
 - **Deploy**: Docker/Kubernetes
+- **Beta Hosting**: AWS Free Tier (EC2 + RDS) - $0/month for 12+ months
+
+### Messaging Providers
+- **Email**: SendGrid (primary), AWS SES (future backup)
+- **SMS**: AWS SNS + MSG91 (India DLT compliant)
+- **WhatsApp**: Meta Business API (BSP integration)
+- **Architecture**: Multi-provider with automatic failover
 
 ---
 
@@ -219,11 +256,16 @@ GET    /api/v1/analytics/dashboard # Dashboard stats
 
 ## 🤝 Contributing
 
+We welcome contributions! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
+
+**Quick steps:**
 1. Fork the repository
-2. Create a feature branch
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run tests
+4. Run tests (`pnpm test`)
 5. Submit a pull request
+
+For detailed contribution guidelines, coding standards, and commit conventions, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ---
 

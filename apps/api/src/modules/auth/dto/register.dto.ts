@@ -35,13 +35,12 @@ export class RegisterDto {
   @MaxLength(50)
   lastName?: string;
 
-  @ApiPropertyOptional({ example: '+919876543210' })
+  @ApiProperty({ example: '+919876543210' })
   @IsString()
-  @IsOptional()
   @Matches(/^\+?[1-9]\d{9,14}$/, {
     message: 'Please enter a valid phone number',
   })
-  phone?: string;
+  phone: string;
 
   @ApiPropertyOptional({ example: 'Acme Inc' })
   @IsString()
