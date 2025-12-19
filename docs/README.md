@@ -1,105 +1,231 @@
-# VIZIQO Documentation
+# 📚 VIZIQO Documentation
 
-This folder contains all project documentation files organized by category.
+**Complete documentation index for the VIZIQO marketing automation platform**
 
----
-
-## 📚 **Documentation Structure**
-
-### **🚀 Setup & Configuration** (`/setup`)
-Essential guides for setting up and configuring VIZIQO:
-
-- [ENV-SETUP.md](./setup/ENV-SETUP.md) - Environment setup guide
-- [MIGRATION-GUIDE.md](./setup/MIGRATION-GUIDE.md) - MongoDB to PostgreSQL migration guide
-- [PRISMA-REGENERATE.md](./setup/PRISMA-REGENERATE.md) - Prisma client regeneration
-- [MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md) - Messaging provider configuration
-- [META_WHATSAPP_SETUP.md](./setup/META_WHATSAPP_SETUP.md) - WhatsApp Business API setup
-- [SENDGRID_INBOUND_PARSE_SETUP.md](./setup/SENDGRID_INBOUND_PARSE_SETUP.md) - SendGrid inbound parse setup
-- [WORKSPACE_PROVIDER_CREDENTIALS.md](./setup/WORKSPACE_PROVIDER_CREDENTIALS.md) - Workspace provider credentials
-
-### **🎨 Features & Guides** (`/features`)
-Feature-specific documentation and guides:
-
-- [EMAIL-TESTING-GUIDE.md](./features/EMAIL-TESTING-GUIDE.md) - Email testing guide
-- [EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md](./features/EMAIL-TEMPLATE-BEST-PRACTICES-REVIEW.md) - Email template best practices
-- [TEMPLATE-LIBRARY-QUICK-START.md](./features/TEMPLATE-LIBRARY-QUICK-START.md) - Template library quick start
-- [TEMPLATE-DEBUG-GUIDE.md](./features/TEMPLATE-DEBUG-GUIDE.md) - Template debugging guide
-- [CONSENT_MANAGEMENT_GUIDE.md](./features/CONSENT_MANAGEMENT_GUIDE.md) - Consent management & compliance
-- [QUICK-EMAIL-TEST.md](./features/QUICK-EMAIL-TEST.md) - Quick email testing
-- [SEND-TEST-CURRENT-CONTENT.md](./features/SEND-TEST-CURRENT-CONTENT.md) - Test email content guide
-
-### **🚢 Deployment & Production** (`/deployment`)
-Deployment and production readiness:
-
-- [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) - Deployment guide
-- [PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md) - Production readiness checklist
-
-### **🔧 Troubleshooting** (`/troubleshooting`)
-Troubleshooting guides for common issues:
-
-- [TEST_EMAIL_REPLIES.md](./troubleshooting/TEST_EMAIL_REPLIES.md) - Email reply testing
-- [TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md) - Email reply troubleshooting
-- [SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md) - SendGrid webhook issues
-
-### **📖 Reference Documentation** (`/reference`)
-Technical reference and architecture documentation:
-
-- [RATE-LIMITING-STRATEGY.md](./reference/RATE-LIMITING-STRATEGY.md) - Rate limiting strategy
-- [RATE-LIMITING-DATABASE-DRIVEN.md](./reference/RATE-LIMITING-DATABASE-DRIVEN.md) - Database-driven rate limits
-- [RATE-LIMITING-USER-BASED.md](./reference/RATE-LIMITING-USER-BASED.md) - User-based rate limits
-- [HIGH-VOLUME-WEBHOOKS.md](./reference/HIGH-VOLUME-WEBHOOKS.md) - High-volume webhook system
-- [WEBHOOK-COMPARISON.md](./reference/WEBHOOK-COMPARISON.md) - Webhook system comparison
-- [WEBHOOK-DISASTER-RECOVERY.md](./reference/WEBHOOK-DISASTER-RECOVERY.md) - Webhook disaster recovery
-- [WEBHOOK-IMPROVEMENTS.md](./reference/WEBHOOK-IMPROVEMENTS.md) - Webhook improvements
-- [WEBHOOK-LOCAL-DEVELOPMENT.md](./reference/WEBHOOK-LOCAL-DEVELOPMENT.md) - Local webhook development
-- [SPAM-DETECTION-BEST-PRACTICES.md](./reference/SPAM-DETECTION-BEST-PRACTICES.md) - Spam detection best practices
-- [PACKAGE-UPDATES.md](./reference/PACKAGE-UPDATES.md) - Package update history
-
-### **📦 Archive** (`/archive`)
-Archived documentation (historical reference):
-
-- [SES-PRODUCTION-ACCESS-REQUEST-ARCHIVED.md](./archive/SES-PRODUCTION-ACCESS-REQUEST-ARCHIVED.md)
-- [SPF-DKIM-DMARC-SES-IMPLEMENTATION-ARCHIVED.md](./archive/SPF-DKIM-DMARC-SES-IMPLEMENTATION-ARCHIVED.md)
+> 📖 **For a complete index of all documents, see [INDEX.md](./INDEX.md)**
 
 ---
 
-## 🔍 **Quick Links**
+## 🚀 **Quick Start**
 
-### **Getting Started**
-- **First Time Setup:** [setup/ENV-SETUP.md](./setup/ENV-SETUP.md)
-- **Database Migration:** [setup/MIGRATION-GUIDE.md](./setup/MIGRATION-GUIDE.md)
-- **Provider Setup:** [setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md)
-
-### **Common Tasks**
-- **Email Testing:** [features/EMAIL-TESTING-GUIDE.md](./features/EMAIL-TESTING-GUIDE.md)
-- **Template Library:** [features/TEMPLATE-LIBRARY-QUICK-START.md](./features/TEMPLATE-LIBRARY-QUICK-START.md)
-- **Deployment:** [deployment/DEPLOYMENT.md](./deployment/DEPLOYMENT.md)
-
-### **Troubleshooting**
-- **Email Issues:** [troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md)
-- **Webhook Issues:** [troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md)
+### **New to VIZIQO?**
+1. **Setup:** [setup/ENV-SETUP.md](./setup/ENV-SETUP.md)
+2. **Deploy:** [deployment/AWS-EKS-QUICK-START.md](./deployment/AWS-EKS-QUICK-START.md)
+3. **Overview:** [DOCUMENTATION.md](./DOCUMENTATION.md)
 
 ---
 
-## 📂 **Other Documentation**
+## 📂 **Documentation Structure**
 
-### **Main Project Files**
-- [../README.md](../README.md) - Main project README (in root)
-
-### **Specifications**
-- [../Specs/](../Specs/) - All product specifications (PRD, technical architecture, etc.)
-- [../Specs/viziqo_project_status.md](../Specs/viziqo_project_status.md) - **Project Status & Progress Tracker** ⭐
-
-### **Package-Specific**
-- [../packages/database/README.md](../packages/database/README.md) - Database package documentation
+```
+docs/
+├── 📄 INDEX.md                    # Complete documentation index
+├── 📄 README.md                   # This file
+├── 📄 DOCUMENTATION.md            # Quick reference guide
+│
+├── 📁 architecture/               # System architecture & design
+│   └── PROVIDER-FAILOVER-AND-TRANSACTIONS.md
+│
+├── 📁 auto-scaling/               # Auto-scaling guides
+│   ├── AUTO-SCALING-GUIDE.md
+│   ├── AUTO-SCALING-COMPLETE.md
+│   ├── AUTO-SCALING-COMPLETE-CHECKLIST.md
+│   └── AUTO-SCALING-SUMMARY.md
+│
+├── 📁 deployment/                  # Deployment guides
+│   ├── AWS-EKS-QUICK-START.md
+│   ├── AWS-EKS-DEPLOYMENT.md
+│   ├── AWS-EKS-CONSIDERATIONS.md
+│   ├── AWS-EKS-AUTOSCALING-SETUP.md
+│   ├── DEPLOYMENT.md
+│   └── PRODUCTION-READY.md
+│
+├── 📁 features/                    # Feature documentation
+│   ├── CONSENT_MANAGEMENT_GUIDE.md
+│   ├── EMAIL-TESTING-GUIDE.md
+│   ├── ONBOARDING-WIZARD.md
+│   ├── PAYMENT-GATEWAY-COMPARISON.md
+│   ├── S3-STORAGE-USAGE.md
+│   └── ... (20+ files)
+│
+├── 📁 reference/                   # Reference guides
+│   ├── HIGH-VOLUME-WEBHOOKS.md
+│   ├── RATE-LIMITING-STRATEGY.md
+│   ├── WEBHOOK-COMPARISON.md
+│   └── ... (10+ files)
+│
+├── 📁 setup/                       # Setup & configuration
+│   ├── ENV-SETUP.md
+│   ├── MESSAGING-PROVIDERS-SETUP.md
+│   ├── META_WHATSAPP_SETUP.md
+│   └── ... (8+ files)
+│
+├── 📁 testing/                     # Testing guides
+│   ├── OVERALL_TEST_CASES.md
+│   └── ERROR-HANDLING-TESTING.md
+│
+├── 📁 troubleshooting/            # Troubleshooting guides
+│   ├── SENDGRID-WEBHOOKS-TROUBLESHOOTING.md
+│   └── TROUBLESHOOT_EMAIL_REPLIES.md
+│
+├── 📁 webhooks/                    # Webhook documentation
+│   ├── WEBHOOK-ZERO-DATA-LOSS.md
+│   ├── WEBHOOK-BEST-PRACTICES.md
+│   ├── WEBHOOK-DOWNTIME-PROTECTION.md
+│   └── WEBHOOK-PROVIDERS-CURRENT.md
+│
+├── 📁 robustness/                  # System robustness
+│   ├── ROBUSTNESS-ASSESSMENT.md
+│   ├── FINAL-ROBUSTNESS-IMPLEMENTATION.md
+│   └── ROBUSTNESS-FIXES-APPLIED.md
+│
+└── 📁 archive/                     # Archived documentation
+    └── ... (historical reference)
+```
 
 ---
 
-## 📋 **Main Documentation Files**
+## 🎯 **Documentation by Category**
 
-- [DOCUMENTATION.md](./DOCUMENTATION.md) - Main documentation index
+### 🏗️ **Architecture & Design**
+- [architecture/PROVIDER-FAILOVER-AND-TRANSACTIONS.md](./architecture/PROVIDER-FAILOVER-AND-TRANSACTIONS.md) - Provider failover & transactions
+- [robustness/ROBUSTNESS-ASSESSMENT.md](./robustness/ROBUSTNESS-ASSESSMENT.md) - System robustness assessment
+
+### 📈 **Auto-Scaling**
+- [auto-scaling/AUTO-SCALING-GUIDE.md](./auto-scaling/AUTO-SCALING-GUIDE.md) - Complete guide
+- [auto-scaling/AUTO-SCALING-COMPLETE.md](./auto-scaling/AUTO-SCALING-COMPLETE.md) - Setup status
+- [deployment/AWS-EKS-AUTOSCALING-SETUP.md](./deployment/AWS-EKS-AUTOSCALING-SETUP.md) - EKS setup
+
+### 🚀 **Deployment**
+- [deployment/AWS-EKS-QUICK-START.md](./deployment/AWS-EKS-QUICK-START.md) - **30-minute EKS setup**
+- [deployment/AWS-EKS-DEPLOYMENT.md](./deployment/AWS-EKS-DEPLOYMENT.md) - Complete EKS guide
+- [deployment/PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md) - Production checklist
+
+### 🔗 **Webhooks**
+- [webhooks/WEBHOOK-ZERO-DATA-LOSS.md](./webhooks/WEBHOOK-ZERO-DATA-LOSS.md) - Zero data loss
+- [webhooks/WEBHOOK-BEST-PRACTICES.md](./webhooks/WEBHOOK-BEST-PRACTICES.md) - Best practices
+- [webhooks/WEBHOOK-DOWNTIME-PROTECTION.md](./webhooks/WEBHOOK-DOWNTIME-PROTECTION.md) - Downtime protection
+
+### ⚙️ **Setup**
+- [setup/ENV-SETUP.md](./setup/ENV-SETUP.md) - Environment setup
+- [setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md) - Provider setup
+- [setup/META_WHATSAPP_SETUP.md](./setup/META_WHATSAPP_SETUP.md) - WhatsApp setup
 
 ---
 
-**Last Updated:** December 14, 2025  
-**Organization:** Files organized into logical folders for easy navigation
+## 🔍 **Quick Search**
+
+### **By Topic**
+
+**AWS EKS:**
+- [deployment/AWS-EKS-QUICK-START.md](./deployment/AWS-EKS-QUICK-START.md)
+- [deployment/AWS-EKS-DEPLOYMENT.md](./deployment/AWS-EKS-DEPLOYMENT.md)
+- [deployment/AWS-EKS-CONSIDERATIONS.md](./deployment/AWS-EKS-CONSIDERATIONS.md)
+
+**Auto-Scaling:**
+- [auto-scaling/AUTO-SCALING-GUIDE.md](./auto-scaling/AUTO-SCALING-GUIDE.md)
+- [deployment/AWS-EKS-AUTOSCALING-SETUP.md](./deployment/AWS-EKS-AUTOSCALING-SETUP.md)
+
+**Webhooks:**
+- [webhooks/WEBHOOK-ZERO-DATA-LOSS.md](./webhooks/WEBHOOK-ZERO-DATA-LOSS.md)
+- [webhooks/WEBHOOK-BEST-PRACTICES.md](./webhooks/WEBHOOK-BEST-PRACTICES.md)
+- [reference/WEBHOOK-COMPARISON.md](./reference/WEBHOOK-COMPARISON.md)
+
+**Setup:**
+- [setup/ENV-SETUP.md](./setup/ENV-SETUP.md)
+- [setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md)
+
+**Troubleshooting:**
+- [troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md)
+- [troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md)
+
+---
+
+## 📋 **Common Tasks**
+
+### **First Time Setup**
+1. [setup/ENV-SETUP.md](./setup/ENV-SETUP.md) - Environment variables
+2. [setup/MESSAGING-PROVIDERS-SETUP.md](./setup/MESSAGING-PROVIDERS-SETUP.md) - Provider configuration
+3. [setup/DB-RESET.md](./setup/DB-RESET.md) - Database setup
+
+### **Deploy to Production**
+1. [deployment/AWS-EKS-QUICK-START.md](./deployment/AWS-EKS-QUICK-START.md) - Quick start (30 min)
+2. [deployment/PRODUCTION-READY.md](./deployment/PRODUCTION-READY.md) - Production checklist
+3. [auto-scaling/AUTO-SCALING-COMPLETE.md](./auto-scaling/AUTO-SCALING-COMPLETE.md) - Auto-scaling setup
+
+### **Configure Auto-Scaling**
+1. [auto-scaling/AUTO-SCALING-GUIDE.md](./auto-scaling/AUTO-SCALING-GUIDE.md) - Complete guide
+2. [deployment/AWS-EKS-AUTOSCALING-SETUP.md](./deployment/AWS-EKS-AUTOSCALING-SETUP.md) - EKS setup
+3. [auto-scaling/AUTO-SCALING-COMPLETE-CHECKLIST.md](./auto-scaling/AUTO-SCALING-COMPLETE-CHECKLIST.md) - Checklist
+
+### **Troubleshoot Issues**
+1. [troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md](./troubleshooting/SENDGRID-WEBHOOKS-TROUBLESHOOTING.md)
+2. [troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md](./troubleshooting/TROUBLESHOOT_EMAIL_REPLIES.md)
+3. [reference/WEBHOOK-DISASTER-RECOVERY.md](./reference/WEBHOOK-DISASTER-RECOVERY.md)
+
+---
+
+## 📚 **Complete Index**
+
+For a complete list of all documentation files, see:
+- **[INDEX.md](./INDEX.md)** - Complete documentation index with all files organized by category
+
+---
+
+## 🗂️ **Folder Organization**
+
+All documentation is organized into logical folders:
+
+| Folder | Purpose | Files |
+|--------|---------|-------|
+| **architecture/** | System design & architecture | 2 |
+| **auto-scaling/** | Auto-scaling guides | 4 |
+| **deployment/** | Deployment guides | 6 |
+| **features/** | Feature documentation | 20+ |
+| **reference/** | Reference materials | 10+ |
+| **setup/** | Setup & configuration | 8+ |
+| **testing/** | Testing guides | 2 |
+| **troubleshooting/** | Troubleshooting guides | 3 |
+| **webhooks/** | Webhook documentation | 4 |
+| **robustness/** | System robustness | 3 |
+| **archive/** | Archived documentation | 2 |
+
+**Total:** 66+ documentation files
+
+---
+
+## 🔄 **Keeping Documentation Updated**
+
+When adding new documentation:
+1. Place files in the appropriate folder
+2. Update [INDEX.md](./INDEX.md) with the new file
+3. Update this README.md if it's a major feature
+4. Cross-reference related documents
+
+---
+
+## 📞 **Need Help?**
+
+1. **Check the index:** [INDEX.md](./INDEX.md)
+2. **Search by topic:** Use the Quick Search section above
+3. **Check troubleshooting:** [troubleshooting/](./troubleshooting/)
+4. **Review reference docs:** [reference/](./reference/)
+
+---
+
+## 📝 **Documentation Standards**
+
+- ✅ All documents use Markdown format
+- ✅ Documents organized by category
+- ✅ Clear titles and descriptions
+- ✅ Cross-referenced related documents
+- ✅ Code examples syntax-highlighted
+- ✅ Complete index for easy navigation
+
+---
+
+**Last Updated:** December 2024  
+**Total Documents:** 66+  
+**Organization:** Complete folder structure with index
+
+**Happy Documenting!** 📚

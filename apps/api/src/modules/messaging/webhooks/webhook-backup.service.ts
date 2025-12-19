@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { DatabaseService } from '@/common/database/database.service';
 import { WebhookQueueService } from './webhook-queue.service';
 
@@ -12,6 +12,7 @@ export class WebhookBackupService {
 
   constructor(
     private readonly db: DatabaseService,
+    @Inject(forwardRef(() => WebhookQueueService))
     private readonly webhookQueue: WebhookQueueService,
   ) {}
 

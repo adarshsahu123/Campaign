@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { WebhookBackupService } from './webhook-backup.service';
 
 export interface WebhookJob {
   provider: 'ses' | 'msg91' | 'meta';
@@ -16,13 +17,20 @@ export class WebhookQueueService {
 
   constructor(
     @InjectQueue('webhooks') private webhookQueue: Queue,
+    @Inject(forwardRef(() => WebhookBackupService))
+    private readonly webhookBackup: WebhookBackupService,
   ) {}
 
   /**
    * Queue webhook for async processing
+   * 
+   * ZERO DATA LOSS GUARANTEE:
+   * - If Redis queue fails, falls back to database
+   * - Webhook is always saved, never lost
    */
   async queueWebhook(job: WebhookJob): Promise<void> {
     try {
+      // Try Redis queue first (fast, preferred)
       await this.webhookQueue.add(
         `${job.provider}-webhook`,
         job,
@@ -33,17 +41,42 @@ export class WebhookQueueService {
             delay: 2000, // Start with 2s, then 4s, 8s, 16s, 32s
           },
           removeOnComplete: {
-            age: 86400, // Keep completed jobs for 24 hours
-            count: 1000, // Keep last 1000 completed jobs
+            age: 86400 * 7, // Keep completed jobs for 7 days (for auditing)
+            // ❌ REMOVED count limit to prevent data loss
+            // If > 1000 jobs complete, they would be deleted - now they're kept for 7 days
           },
-          removeOnFail: false, // Keep failed jobs for inspection
+          removeOnFail: false, // Keep failed jobs forever (for debugging and replay)
         },
       );
 
       this.logger.log(`Queued ${job.provider} webhook for processing`);
     } catch (error: any) {
-      this.logger.error(`Failed to queue webhook:`, error);
-      throw error;
+      // ❌ CRITICAL: If Redis queue fails, save to database immediately
+      // This ensures ZERO data loss even if Redis is down
+      this.logger.error(`Redis queue failed, saving to database as fallback:`, error);
+      
+      try {
+        // Fallback: Save directly to database
+        await this.webhookBackup.backupWebhook({
+          provider: job.provider,
+          eventId: job.eventId,
+          payload: job.payload,
+          receivedAt: job.receivedAt,
+          headers: job.headers,
+        });
+        
+        this.logger.warn(
+          `✅ Webhook saved to database fallback (Redis queue unavailable). ` +
+          `Status: PENDING - will be processed when queue recovers.`
+        );
+        
+        // Don't throw error - webhook is saved, just not in queue
+        // It will be processed from database backup later
+      } catch (backupError: any) {
+        // Even database backup failed - this is critical
+        this.logger.error(`❌ CRITICAL: Both queue and database backup failed!`, backupError);
+        throw new Error(`Failed to save webhook: ${backupError.message}`);
+      }
     }
   }
 

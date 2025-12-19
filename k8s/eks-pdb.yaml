@@ -1,0 +1,35 @@
+# Pod Disruption Budget (PDB)
+# 
+# Ensures minimum number of pods are always available during:
+# - Rolling updates
+# - Node maintenance
+# - Voluntary disruptions
+#
+# This prevents all pods from being terminated at once
+
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: viziqo-api-pdb
+  namespace: default
+spec:
+  minAvailable: 2  # Always keep at least 2 pods running
+  selector:
+    matchLabels:
+      app: viziqo-api
+  # Alternative: Use maxUnavailable instead
+  # maxUnavailable: 1  # Allow max 1 pod to be unavailable
+
+---
+# Optional: PDB for Redis (if using in-cluster Redis)
+# apiVersion: policy/v1
+# kind: PodDisruptionBudget
+# metadata:
+#   name: viziqo-redis-pdb
+#   namespace: default
+# spec:
+#   minAvailable: 1  # Keep at least 1 Redis pod
+#   selector:
+#     matchLabels:
+#       app: viziqo-redis
+

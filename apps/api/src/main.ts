@@ -87,6 +87,25 @@ async function bootstrap() {
   SwaggerModule.setup('docs', app, document);
 
   const port = process.env.PORT || 4000;
+  
+  // Replay unprocessed webhooks on startup (disaster recovery)
+  try {
+    const { WebhookBackupService } = await import('./modules/messaging/webhooks/webhook-backup.service');
+    const webhookBackup = app.get(WebhookBackupService);
+    const unprocessed = await webhookBackup.getUnprocessedWebhooks(undefined, 1000);
+    
+    if (unprocessed.length > 0) {
+      logger.log(`🔄 Found ${unprocessed.length} unprocessed webhooks, replaying...`);
+      const replayed = await webhookBackup.replayUnprocessedWebhooks();
+      logger.log(`✅ Replayed ${replayed} webhooks successfully`);
+    } else {
+      logger.log('✅ No unprocessed webhooks found');
+    }
+  } catch (error: any) {
+    // Don't fail startup if webhook recovery fails
+    logger.warn('⚠️ Could not check for unprocessed webhooks on startup:', error.message);
+  }
+
   await app.listen(port);
 
   logger.log(`🚀 VIZIQO API running on http://localhost:${port}`);

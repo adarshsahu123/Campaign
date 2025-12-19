@@ -8,10 +8,10 @@ import { MetaWebhookService } from './meta-webhook.service';
 import { WebhookIdempotencyService } from './webhook-idempotency.service';
 
 @Processor('webhooks', {
-  concurrency: 50, // Process 50 webhooks concurrently
+  concurrency: 100, // Increased from 50 to 100 for high traffic
   limiter: {
-    max: 200,      // Max 200 jobs
-    duration: 1000, // Per second (200/s rate limit)
+    max: 500,      // Increased from 200 to 500 jobs per second
+    duration: 1000, // Per second (500/s rate limit)
   },
 })
 export class WebhookProcessor extends WorkerHost {

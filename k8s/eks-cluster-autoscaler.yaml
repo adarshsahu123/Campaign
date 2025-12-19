@@ -1,0 +1,201 @@
+# Cluster Autoscaler for AWS EKS
+# 
+# Automatically adds/removes nodes based on pod scheduling needs
+#
+# Prerequisites:
+# 1. Create IAM policy for Cluster Autoscaler
+# 2. Create IAM role for service account
+# 3. Tag your node groups with cluster autoscaler tags
+#
+# Installation:
+# 1. Create IAM role (see instructions below)
+# 2. Apply this file
+# 3. Update cluster name and region
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cluster-autoscaler
+  namespace: kube-system
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::YOUR_ACCOUNT_ID:role/ClusterAutoscalerRole
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-autoscaler
+rules:
+- apiGroups: [""]
+  resources:
+  - events
+  - endpoints
+  verbs:
+  - create
+  - patch
+- apiGroups: [""]
+  resources:
+  - pods/eviction
+  verbs:
+  - create
+- apiGroups: [""]
+  resources:
+  - pods/status
+  verbs:
+  - update
+- apiGroups: [""]
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups: [""]
+  resources:
+  - nodes
+  verbs:
+  - list
+  - watch
+  - get
+  - update
+- apiGroups: [""]
+  resources:
+  - namespaces
+  verbs:
+  - list
+  - watch
+  - get
+- apiGroups: [""]
+  resources:
+  - persistentvolumeclaims
+  - persistentvolumes
+  verbs:
+  - list
+  - watch
+  - get
+- apiGroups: ["apps"]
+  resources:
+  - daemonsets
+  - replicasets
+  - statefulsets
+  verbs:
+  - list
+  - watch
+  - get
+- apiGroups: ["policy"]
+  resources:
+  - poddisruptionbudgets
+  verbs:
+  - list
+  - watch
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-autoscaler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-autoscaler
+subjects:
+- kind: ServiceAccount
+  name: cluster-autoscaler
+  namespace: kube-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-autoscaler
+  namespace: kube-system
+  labels:
+    app: cluster-autoscaler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cluster-autoscaler
+  template:
+    metadata:
+      labels:
+        app: cluster-autoscaler
+    spec:
+      serviceAccountName: cluster-autoscaler
+      containers:
+      - image: registry.k8s.io/autoscaling/cluster-autoscaler:v1.29.0
+        name: cluster-autoscaler
+        resources:
+          limits:
+            cpu: 100m
+            memory: 300Mi
+          requests:
+            cpu: 100m
+            memory: 300Mi
+        command:
+        - ./cluster-autoscaler
+        - --v=4
+        - --stderrthreshold=info
+        - --cloud-provider=aws
+        - --skip-nodes-with-local-storage=false
+        - --expander=least-waste  # Choose node group that wastes least resources
+        - --node-group-auto-discovery=asg:tag=k8s.io/cluster-autoscaler/enabled,k8s.io/cluster-autoscaler/viziqo-cluster
+        - --balance-similar-node-groups
+        - --scale-down-enabled=true
+        - --scale-down-delay-after-add=10m
+        - --scale-down-unneeded-time=10m
+        - --scale-down-utilization-threshold=0.5
+        env:
+        - name: AWS_REGION
+          value: us-east-1  # Update with your region
+        - name: CLUSTER_NAME
+          value: viziqo-cluster  # Update with your cluster name
+        volumeMounts:
+        - name: ssl-certs
+          mountPath: /etc/ssl/certs/ca-certificates.crt
+          readOnly: true
+      volumes:
+      - name: ssl-certs
+        hostPath:
+          path: "/etc/ssl/certs/ca-bundle.crt"
+
+---
+# IAM Policy for Cluster Autoscaler
+# 
+# Create this policy in AWS IAM:
+# 
+# {
+#   "Version": "2012-10-17",
+#   "Statement": [
+#     {
+#       "Effect": "Allow",
+#       "Action": [
+#         "autoscaling:DescribeAutoScalingGroups",
+#         "autoscaling:DescribeAutoScalingInstances",
+#         "autoscaling:DescribeLaunchConfigurations",
+#         "autoscaling:DescribeScalingActivities",
+#         "autoscaling:DescribeTags",
+#         "ec2:DescribeInstanceTypes",
+#         "ec2:DescribeLaunchTemplateVersions"
+#       ],
+#       "Resource": "*"
+#     },
+#     {
+#       "Effect": "Allow",
+#       "Action": [
+#         "autoscaling:SetDesiredCapacity",
+#         "autoscaling:TerminateInstanceInAutoScalingGroup",
+#         "ec2:DescribeImages",
+#         "ec2:GetInstanceTypesFromInstanceRequirements",
+#         "eks:DescribeNodegroup"
+#       ],
+#       "Resource": "*"
+#     }
+#   ]
+# }
+#
+# Then create IAM role and attach policy:
+# aws iam create-role --role-name ClusterAutoscalerRole --assume-role-policy-document file://trust-policy.json
+# aws iam attach-role-policy --role-name ClusterAutoscalerRole --policy-arn arn:aws:iam::ACCOUNT_ID:policy/ClusterAutoscalerPolicy
+#
+# Tag your node groups:
+# eksctl create nodegroup ... --tags "k8s.io/cluster-autoscaler/enabled=true,k8s.io/cluster-autoscaler/viziqo-cluster=owned"
+

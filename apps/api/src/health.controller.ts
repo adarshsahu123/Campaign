@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject, forwardRef } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import {
   HealthCheck,
@@ -9,6 +9,7 @@ import {
 import { DatabaseService } from './common/database/database.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { WebhookQueueService } from './modules/messaging/webhooks/webhook-queue.service';
 
 @ApiTags('health')
 @Controller('health')
@@ -19,6 +20,8 @@ export class HealthController {
     private disk: DiskHealthIndicator,
     private db: DatabaseService,
     @InjectQueue('webhooks') private webhookQueue: Queue,
+    @Inject(forwardRef(() => WebhookQueueService))
+    private readonly webhookQueueService: WebhookQueueService,
   ) {}
 
   @Get()
@@ -163,5 +166,59 @@ export class HealthController {
       status: 'ok',
       timestamp: new Date().toISOString(),
     };
+  }
+
+  @Get('webhooks/metrics')
+  @ApiOperation({ summary: 'Webhook queue metrics for auto-scaling' })
+  async getWebhookMetrics() {
+    try {
+      const metrics = await this.webhookQueueService.getMetrics();
+      const queueDepth = metrics.waiting + metrics.active;
+      
+      // Calculate processing rate (webhooks per second)
+      // This is a simple calculation - in production, use a time-windowed average
+      const processingRate = metrics.active > 0 ? metrics.active / 10 : 0; // Rough estimate
+      
+      // Calculate recommended instances based on queue depth
+      const webhooksPerInstance = 2000; // Each instance can handle ~2000 queued webhooks
+      const minInstances = 3;
+      const maxInstances = 20;
+      const recommendedInstances = Math.max(
+        minInstances,
+        Math.min(maxInstances, Math.ceil(queueDepth / webhooksPerInstance))
+      );
+      
+      // Calculate processing lag (seconds)
+      const processingLag = processingRate > 0 ? queueDepth / processingRate : 0;
+      
+      return {
+        status: 'ok',
+        queue: {
+          depth: queueDepth,
+          waiting: metrics.waiting,
+          active: metrics.active,
+          completed: metrics.completed,
+          failed: metrics.failed,
+        },
+        processing: {
+          rate: processingRate,
+          lag: Math.round(processingLag),
+          lagStatus: processingLag > 60 ? 'high' : processingLag > 30 ? 'medium' : 'low',
+        },
+        scaling: {
+          currentInstances: process.env.REPLICA_COUNT ? parseInt(process.env.REPLICA_COUNT) : 3,
+          recommendedInstances,
+          shouldScaleUp: queueDepth > 5000,
+          shouldScaleDown: queueDepth < 500,
+        },
+        timestamp: new Date().toISOString(),
+      };
+    } catch (error: any) {
+      return {
+        status: 'error',
+        message: error.message,
+        timestamp: new Date().toISOString(),
+      };
+    }
   }
 }
