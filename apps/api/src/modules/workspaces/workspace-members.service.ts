@@ -314,8 +314,9 @@ export class WorkspaceMembersService {
     isExistingUser: boolean,
   ) {
     // Single smart link that automatically routes based on user state
-    const inviteUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/invite?token=${token}`;
+    // Use FRONTEND_URL (single source of truth for frontend URL)
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const inviteUrl = `${frontendUrl}/invite?token=${token}`;
 
     const htmlContent = `
       <!DOCTYPE html>

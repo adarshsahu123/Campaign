@@ -25,8 +25,10 @@ async function bootstrap() {
   });
 
   // CORS
+  // Use FRONTEND_URL (single source of truth for frontend URL)
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   app.enableCors({
-    origin: process.env.APP_URL || 'http://localhost:3000',
+    origin: frontendUrl,
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
     exposedHeaders: ['Authorization'],

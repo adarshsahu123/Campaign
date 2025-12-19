@@ -12,14 +12,18 @@ export class GoogleOAuthGuard extends AuthGuard('google') {
     // If strategy is not configured, avoid Passport "Unknown authentication strategy"
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
     const clientSecret = this.config.get<string>('GOOGLE_CLIENT_SECRET');
+    // Callback URL can be explicitly set or auto-constructed from API_URL
     const callbackUrl = this.config.get<string>('GOOGLE_CALLBACK_URL');
+    const apiUrl = this.config.get<string>('API_URL');
+    const hasCallbackUrl = callbackUrl || apiUrl; // Either explicit or can be auto-constructed
+    
     if (
       !clientId ||
       !clientSecret ||
-      !callbackUrl
+      !hasCallbackUrl
     ) {
       throw new ServiceUnavailableException(
-        'Google OAuth is not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL.',
+        'Google OAuth is not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and either GOOGLE_CALLBACK_URL or (API_URL + GOOGLE_CALLBACK_PATH).',
       );
     }
 

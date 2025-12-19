@@ -23,7 +23,8 @@ export class SendGridProvider implements IEmailProvider {
                     this.configService.get<string>('AWS_SES_FROM_NAME');
     this.replyToEmail = this.configService.get<string>('SENDGRID_REPLY_TO_EMAIL') || 
                        this.configService.get<string>('SENDGRID_INBOUND_PARSE_EMAIL');
-    this.webUrl = this.configService.get<string>('WEB_URL') || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    this.webUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
 
     const apiKey = this.configService.get<string>('SENDGRID_API_KEY');
 

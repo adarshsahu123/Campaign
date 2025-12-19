@@ -6,10 +6,15 @@ import { Strategy, Profile } from 'passport-linkedin-oauth2';
 @Injectable()
 export class LinkedInStrategy extends PassportStrategy(Strategy, 'linkedin') {
   constructor(private readonly config: ConfigService) {
+    // Auto-construct callback URL from API_URL and callback path if not explicitly set
+    const apiUrl = config.get<string>('API_URL') || 'http://localhost:4000';
+    const callbackPath = config.get<string>('LINKEDIN_CALLBACK_PATH') || '/api/v1/auth/linkedin/callback';
+    const callbackUrl = config.get<string>('LINKEDIN_CALLBACK_URL') || `${apiUrl}${callbackPath}`;
+    
     super({
       clientID: config.get<string>('LINKEDIN_CLIENT_ID') || 'disabled',
       clientSecret: config.get<string>('LINKEDIN_CLIENT_SECRET') || 'disabled',
-      callbackURL: config.get<string>('LINKEDIN_CALLBACK_URL') || 'http://localhost:4000/api/v1/auth/linkedin/callback',
+      callbackURL: callbackUrl,
       scope: ['r_emailaddress', 'r_liteprofile'],
     });
   }

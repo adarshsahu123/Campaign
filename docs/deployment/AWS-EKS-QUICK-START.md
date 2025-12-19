@@ -2,6 +2,10 @@
 
 **Get VIZIQO running on AWS EKS in 30 minutes**
 
+> ⚠️ **For Beta Launch**: If you're just starting and want to minimize costs, consider using the **AWS Free Tier setup** first (EC2 + RDS) which is **completely free for 12+ months**. See [`AWS-FREE-TIER-SETUP.md`](./AWS-FREE-TIER-SETUP.md) for details.
+> 
+> **EKS costs ~$16-31/month** even with free tier credits. Use EKS when you have paying customers and need production-scale infrastructure.
+
 ---
 
 ## ⚡ **Quick Start (30 minutes)**

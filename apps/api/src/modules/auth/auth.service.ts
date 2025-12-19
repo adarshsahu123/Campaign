@@ -761,7 +761,8 @@ export class AuthService {
     firstName: string,
     token: string,
   ) {
-    const webUrl = this.config.get<string>('WEB_URL') || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    const webUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
     const verifyUrl = `${webUrl}/verify-email?token=${token}`;
 
     const htmlContent = `
@@ -915,7 +916,8 @@ export class AuthService {
     firstName: string,
     token: string,
   ) {
-    const webUrl = this.config.get<string>('WEB_URL') || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    const webUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
     const resetUrl = `${webUrl}/reset-password?token=${token}`;
 
     const htmlContent = `

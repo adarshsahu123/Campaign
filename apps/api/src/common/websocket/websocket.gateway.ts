@@ -19,7 +19,8 @@ interface AuthenticatedSocket extends Socket {
 
 @WebSocketGateway({
   cors: {
-    origin: process.env.APP_URL || 'http://localhost:3000',
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
     credentials: true,
   },
   namespace: '/',

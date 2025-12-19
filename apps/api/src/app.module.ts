@@ -40,9 +40,14 @@ import { CircuitBreakerModule } from './common/circuit-breaker/circuit-breaker.m
       // IMPORTANT:
       // When running via turbo from repo root, cwd is often the monorepo root.
       // Include apps/api env files explicitly so API always loads its own config.
+      // 
+      // Note: In Docker, variables come from process.env (loaded by Docker Compose from .env.production)
+      // process.env takes precedence over file values, so this is safe for both Docker and local dev
       envFilePath: [
         'apps/api/.env.local',
+        'apps/api/.env.production',
         'apps/api/.env',
+        '.env.production',  // Root level for Docker Compose (single source of truth)
         '.env.local',
         '.env',
       ],

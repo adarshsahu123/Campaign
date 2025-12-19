@@ -168,7 +168,8 @@ export class AuthController {
       JSON.stringify({ user: result.user, tenant: result.tenant, workspace: result.workspace }),
     ).toString('base64url');
 
-    const webUrl = process.env.WEB_URL || process.env.APP_URL || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    const webUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const redirectUrl =
       `${webUrl}/oauth/callback` +
       `#accessToken=${encodeURIComponent(result.tokens.accessToken)}` +
@@ -197,7 +198,8 @@ export class AuthController {
       JSON.stringify({ user: result.user, tenant: result.tenant, workspace: result.workspace }),
     ).toString('base64url');
 
-    const webUrl = process.env.WEB_URL || process.env.APP_URL || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    const webUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const redirectUrl =
       `${webUrl}/oauth/callback` +
       `#accessToken=${encodeURIComponent(result.tokens.accessToken)}` +

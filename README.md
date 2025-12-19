@@ -141,6 +141,7 @@ viziqo/
 - **Package Manager**: pnpm
 - **CI/CD**: GitHub Actions
 - **Deploy**: Docker/Kubernetes
+- **Beta Hosting**: AWS Free Tier (EC2 + RDS) - $0/month for 12+ months
 
 ### Messaging Providers
 - **Email**: SendGrid (primary), AWS SES (future backup)

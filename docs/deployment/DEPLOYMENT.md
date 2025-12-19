@@ -211,6 +211,19 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 
 ## Deployment Platforms
 
+### 🆓 AWS Free Tier (Recommended for Beta) ⭐
+
+**Completely FREE for 12+ months!**
+
+- **EC2 + RDS**: $0/month (free tier)
+- **Setup Time**: 1-2 hours
+- **Best For**: Beta launch, staying on AWS ecosystem
+- **Guide**: See [`AWS-FREE-TIER-SETUP.md`](./AWS-FREE-TIER-SETUP.md)
+
+**Cost**: $0/month for 12 months, then ~$22.30/month (covered by $100 credits for 4.5 more months)
+
+---
+
 ### Vercel (Frontend)
 - Connect GitHub repo
 - Root directory: `apps/web`
@@ -222,6 +235,11 @@ NEXT_PUBLIC_API_URL=https://api.yourdomain.com
 - Root directory: `apps/api`
 - Build command: `cd ../.. && pnpm install && pnpm db:generate && pnpm --filter @viziqo/api build`
 - Start command: `node dist/main.js`
+
+### AWS EKS (Production Scale)
+- For production with paying customers
+- See [`AWS-EKS-QUICK-START.md`](./AWS-EKS-QUICK-START.md)
+- **Cost**: ~$16-31/month (even with free tier)
 
 ### Docker Compose (Full Stack)
 ```yaml

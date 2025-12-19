@@ -134,7 +134,8 @@ export class UnsubscribeController {
     const token = await this.unsubscribeService.generateUnsubscribeToken(contactId);
     
     // Generate full unsubscribe URL
-    const baseUrl = process.env.WEB_URL || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${token}`;
     
     return {

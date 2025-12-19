@@ -21,7 +21,8 @@ export class SESProvider implements IEmailProvider {
     this.region = this.configService.get<string>('AWS_REGION') || 'us-east-1';
     this.fromEmail = this.configService.get<string>('AWS_SES_FROM_EMAIL') || '';
     this.fromName = this.configService.get<string>('AWS_SES_FROM_NAME');
-    this.webUrl = this.configService.get<string>('WEB_URL') || 'http://localhost:3000';
+    // Use FRONTEND_URL (single source of truth for frontend URL)
+    this.webUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
 
     const accessKeyId = this.configService.get<string>('AWS_ACCESS_KEY_ID');
     const secretAccessKey = this.configService.get<string>('AWS_SECRET_ACCESS_KEY');
