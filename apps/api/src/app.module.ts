@@ -30,6 +30,7 @@ import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { HttpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 import { HealthController } from './health.controller';
 import { AuthDebugController } from './modules/auth/auth-debug.controller';
+import { CircuitBreakerModule } from './common/circuit-breaker/circuit-breaker.module';
 
 @Module({
   imports: [
@@ -56,7 +57,14 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
           port: configService.get('REDIS_PORT', 6379),
           password: configService.get('REDIS_PASSWORD'),
           db: configService.get('REDIS_DB', 0),
-          maxRetriesPerRequest: null,
+          maxRetriesPerRequest: 3, // Retry 3 times, then fail
+          retryStrategy: (times: number) => {
+            if (times > 3) {
+              return null; // Stop retrying after 3 attempts
+            }
+            // Exponential backoff: 200ms, 400ms, 800ms
+            return Math.min(times * 200, 2000);
+          },
         },
         defaultJobOptions: {
           removeOnComplete: {
@@ -112,6 +120,9 @@ import { AuthDebugController } from './modules/auth/auth-debug.controller';
 
     // WebSocket (Global)
     WebSocketModule,
+
+    // Circuit Breaker (Global)
+    CircuitBreakerModule,
 
     // Feature modules
     AuthModule,

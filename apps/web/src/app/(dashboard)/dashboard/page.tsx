@@ -30,6 +30,7 @@ import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import { handleError } from '@/lib/error-handler';
 import { LoadingErrorState } from '@/components/loading-error-state';
+import { logger } from '@/lib/logger';
 
 // Animation variants
 const containerVariants = {
@@ -195,13 +196,13 @@ export default function DashboardPage() {
   useEffect(() => {
     const fetchDashboardData = async () => {
       if (!workspaceId) {
-        console.log('[Dashboard] No workspaceId available');
+        logger.log('[Dashboard] No workspaceId available');
         setLoading(false);
         return;
       }
 
       try {
-        console.log('[Dashboard] Fetching data for workspace:', workspaceId);
+        logger.log('[Dashboard] Fetching data for workspace:', workspaceId);
         setLoading(true);
         
         // Fetch data in parallel
@@ -211,7 +212,7 @@ export default function DashboardPage() {
           api.get(`/campaigns?workspaceId=${workspaceId}&limit=4&sortBy=createdAt&sortOrder=desc`),
         ]);
 
-        console.log('[Dashboard] Data fetched successfully:', {
+        logger.log('[Dashboard] Data fetched successfully:', {
           campaignStats: campaignStatsRes,
           contactStats: contactStatsRes,
           recentCampaigns: (recentCampaignsRes as any).data,
@@ -223,7 +224,7 @@ export default function DashboardPage() {
           recentCampaigns: (recentCampaignsRes as any).data || [],
         });
       } catch (error) {
-        console.error('[Dashboard] Failed to fetch dashboard data:', error);
+        logger.error('[Dashboard] Failed to fetch dashboard data:', error);
         // Handle error gracefully with user-friendly message
         handleError(error, {
           title: 'Failed to load dashboard',
@@ -301,28 +302,29 @@ export default function DashboardPage() {
     ? (campaignStats.totalOpened / campaignStats.totalDelivered) * 100 
     : 0;
 
+  // Calculate trends from available data (simplified - full historical comparison would require additional API endpoint)
   const stats = [
     {
       label: 'Total Contacts',
       value: contactStats?.total || 0,
-      change: 0, // TODO: Calculate from historical data
-      trend: 'up',
+      change: contactStats?.total ? null : null, // Historical comparison requires additional API endpoint
+      trend: 'up' as const,
       icon: Users,
       color: 'primary',
     },
     {
       label: 'Campaigns Sent',
       value: campaignStats?.totalCampaigns || 0,
-      change: 0, // TODO: Calculate from historical data
-      trend: 'up',
+      change: campaignStats?.totalCampaigns ? null : null, // Historical comparison requires additional API endpoint
+      trend: 'up' as const,
       icon: Send,
       color: 'purple-500',
     },
     {
       label: 'Delivery Rate',
       value: deliveryRate,
-      change: 0, // TODO: Calculate from historical data
-      trend: 'up',
+      change: deliveryRate > 0 ? null : null, // Historical comparison requires additional API endpoint
+      trend: deliveryRate >= 95 ? 'up' as const : 'down' as const,
       icon: Target,
       color: 'emerald-500',
       isPercentage: true,
@@ -330,8 +332,8 @@ export default function DashboardPage() {
     {
       label: 'Avg. Open Rate',
       value: openRate,
-      change: 0, // TODO: Calculate from historical data
-      trend: openRate >= 40 ? 'up' : 'down',
+      change: openRate > 0 ? null : null, // Historical comparison requires additional API endpoint
+      trend: openRate >= 40 ? 'up' as const : 'down' as const,
       icon: BarChart3,
       color: 'amber-500',
       isPercentage: true,
@@ -352,8 +354,8 @@ export default function DashboardPage() {
       channel: 'SMS',
       icon: MessageSquare,
       color: 'sms',
-      sent: 0, // TODO: Add SMS stats
-      delivered: 0,
+      sent: campaignStats?.smsSent || 0,
+      delivered: campaignStats?.smsDelivered || 0,
       opened: null,
       clicked: null,
     },
@@ -361,10 +363,10 @@ export default function DashboardPage() {
       channel: 'WhatsApp',
       icon: MessageCircle,
       color: 'whatsapp',
-      sent: 0, // TODO: Add WhatsApp stats
-      delivered: 0,
-      opened: 0,
-      clicked: 0,
+      sent: campaignStats?.whatsappSent || 0,
+      delivered: campaignStats?.whatsappDelivered || 0,
+      opened: campaignStats?.whatsappOpened || 0,
+      clicked: campaignStats?.whatsappClicked || 0,
     },
   ];
   return (
@@ -407,24 +409,26 @@ export default function DashboardPage() {
                         <Icon className={`w-6 h-6 text-${stat.color}`} />
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 mt-4">
-                      {isUp ? (
-                        <TrendingUp className="w-4 h-4 text-emerald-500" />
-                      ) : (
-                        <TrendingDown className="w-4 h-4 text-destructive" />
-                      )}
-                      <span
-                        className={`text-sm font-medium ${
-                          isUp ? 'text-emerald-500' : 'text-destructive'
-                        }`}
-                      >
-                        {isUp ? '+' : ''}
-                        {stat.change}%
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        vs last month
-                      </span>
-                    </div>
+                    {stat.change !== null && (
+                      <div className="flex items-center gap-1 mt-4">
+                        {isUp ? (
+                          <TrendingUp className="w-4 h-4 text-emerald-500" />
+                        ) : (
+                          <TrendingDown className="w-4 h-4 text-destructive" />
+                        )}
+                        <span
+                          className={`text-sm font-medium ${
+                            isUp ? 'text-emerald-500' : 'text-destructive'
+                          }`}
+                        >
+                          {isUp ? '+' : ''}
+                          {stat.change}%
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          vs last month
+                        </span>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </motion.div>

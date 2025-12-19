@@ -216,148 +216,161 @@ export class MessageOrchestratorService {
 
       let queuedCount = 0;
 
-      // Create messages and queue them
-      for (const contact of contacts) {
-        // Skip if message already exists for this contact
-        if (existingContactIds.has(contact.id)) {
-          this.logger.warn(`Message already exists for contact ${contact.id} in campaign ${campaignId}, skipping`);
-          continue;
-        }
-        // Check consent based on channel
-        if (campaign.channel === Channel.EMAIL && !contact.consentEmail) {
-          this.logger.warn(`Contact ${contact.id} does not have email consent`);
-          continue;
-        }
-        if (campaign.channel === Channel.SMS && !contact.consentSMS) {
-          this.logger.warn(`Contact ${contact.id} does not have SMS consent`);
-          continue;
-        }
-        if (campaign.channel === Channel.WHATSAPP && !contact.consentWA) {
-          this.logger.warn(`Contact ${contact.id} does not have WhatsApp consent`);
-          continue;
-        }
+      // Process contacts in batches for transaction efficiency
+      const batchSize = 50;
+      for (let i = 0; i < contacts.length; i += batchSize) {
+        const contactBatch = contacts.slice(i, i + batchSize);
+        const messagesToQueue: SendMessageJob[] = [];
 
-        // Get recipient address
-        const to = campaign.channel === Channel.EMAIL 
-          ? contact.email 
-          : contact.phone;
-
-        if (!to) {
-          this.logger.warn(`Contact ${contact.id} has no ${campaign.channel} address`);
-          continue;
-        }
-
-        const applyMergeTags = (input?: string | null): string | undefined => {
-          if (!input) return undefined;
-          const vars: Record<string, string> = {
-            firstName: contact.firstName || '',
-            lastName: contact.lastName || '',
-            email: contact.email || '',
-            phone: contact.phone || '',
-            companyName: workspace?.name || '',
-          };
-          let out = input;
-          for (const [key, value] of Object.entries(vars)) {
-            out = out.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), value);
-          }
-          return out;
-        };
-
-        // Personalize email subject + html per contact
-        const personalizedSubject =
-          campaign.channel === Channel.EMAIL ? applyMergeTags(campaign.subject || undefined) : campaign.subject || undefined;
-
-        let personalizedContent: any = campaign.content as any;
-        if (campaign.channel === Channel.EMAIL) {
-          if (typeof personalizedContent === 'string') {
-            personalizedContent = applyMergeTags(personalizedContent) || '';
-          } else if (personalizedContent && typeof personalizedContent === 'object') {
-            // Prefer html, keep blocks as-is (they're editor data)
-            if (typeof personalizedContent.html === 'string') {
-              personalizedContent = {
-                ...personalizedContent,
-                html: applyMergeTags(personalizedContent.html) || personalizedContent.html,
-              };
+        // Create messages in transaction
+        await this.db.$transaction(async (tx) => {
+          for (const contact of contactBatch) {
+            // Skip if message already exists for this contact
+            if (existingContactIds.has(contact.id)) {
+              this.logger.warn(`Message already exists for contact ${contact.id} in campaign ${campaignId}, skipping`);
+              continue;
             }
-            if (typeof personalizedContent.text === 'string') {
-              personalizedContent = {
-                ...personalizedContent,
-                text: applyMergeTags(personalizedContent.text) || personalizedContent.text,
+            // Check consent based on channel
+            if (campaign.channel === Channel.EMAIL && !contact.consentEmail) {
+              this.logger.warn(`Contact ${contact.id} does not have email consent`);
+              continue;
+            }
+            if (campaign.channel === Channel.SMS && !contact.consentSMS) {
+              this.logger.warn(`Contact ${contact.id} does not have SMS consent`);
+              continue;
+            }
+            if (campaign.channel === Channel.WHATSAPP && !contact.consentWA) {
+              this.logger.warn(`Contact ${contact.id} does not have WhatsApp consent`);
+              continue;
+            }
+
+            // Get recipient address
+            const to = campaign.channel === Channel.EMAIL 
+              ? contact.email 
+              : contact.phone;
+
+            if (!to) {
+              this.logger.warn(`Contact ${contact.id} has no ${campaign.channel} address`);
+              continue;
+            }
+
+            const applyMergeTags = (input?: string | null): string | undefined => {
+              if (!input) return undefined;
+              const vars: Record<string, string> = {
+                firstName: contact.firstName || '',
+                lastName: contact.lastName || '',
+                email: contact.email || '',
+                phone: contact.phone || '',
+                companyName: workspace?.name || '',
               };
+              let out = input;
+              for (const [key, value] of Object.entries(vars)) {
+                out = out.replace(new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'), value);
+              }
+              return out;
+            };
+
+            // Personalize email subject + html per contact
+            const personalizedSubject =
+              campaign.channel === Channel.EMAIL ? applyMergeTags(campaign.subject || undefined) : campaign.subject || undefined;
+
+            let personalizedContent: any = campaign.content as any;
+            if (campaign.channel === Channel.EMAIL) {
+              if (typeof personalizedContent === 'string') {
+                personalizedContent = applyMergeTags(personalizedContent) || '';
+              } else if (personalizedContent && typeof personalizedContent === 'object') {
+                // Prefer html, keep blocks as-is (they're editor data)
+                if (typeof personalizedContent.html === 'string') {
+                  personalizedContent = {
+                    ...personalizedContent,
+                    html: applyMergeTags(personalizedContent.html) || personalizedContent.html,
+                  };
+                }
+                if (typeof personalizedContent.text === 'string') {
+                  personalizedContent = {
+                    ...personalizedContent,
+                    text: applyMergeTags(personalizedContent.text) || personalizedContent.text,
+                  };
+                }
+              }
+            }
+
+            // WhatsApp sandbox guardrail: only allow sending to OTP-verified phones in TRIAL
+            if (campaign.channel === Channel.WHATSAPP && waSandboxMode) {
+              const toDigits = String(to).replace(/\D/g, '');
+              if (!allowedPhones.has(to) && !allowedPhones.has(toDigits)) {
+                this.logger.warn(
+                  `WhatsApp sandbox mode: skipping contact ${contact.id} (to=${to}) - not in allowlist`,
+                );
+                continue;
+              }
+            }
+
+            // Create message record
+            const message = await tx.message.create({
+              data: {
+                campaignId: campaign.id,
+                contactId: contact.id,
+                channel: campaign.channel,
+                status: MessageStatus.QUEUED,
+                metadata: {
+                  campaignName: campaign.name,
+                  contactName: contact.firstName || contact.email || contact.phone,
+                },
+              },
+            });
+
+            // Prepare job data (will queue after transaction)
+            const job: SendMessageJob = {
+              messageId: message.id,
+              workspaceId,
+              campaignId: campaign.id,
+              contactId: contact.id,
+              channel: campaign.channel,
+              to,
+              subject: personalizedSubject,
+              content: personalizedContent,
+              metadata: {
+                campaignId: campaign.id,
+                campaignName: campaign.name,
+                contactId: contact.id, // Pass contactId for unsubscribe token generation
+              },
+              ...(campaign.dltTemplateId && {
+                dltTemplateId: campaign.dltTemplateId,
+              }),
+              // For WhatsApp, extract template information from content or use templateId
+              ...(campaign.channel === Channel.WHATSAPP && {
+                templateId: campaign.templateId || (campaign.content as any)?.templateId || undefined,
+                templateName: (campaign.content as any)?.templateName || (campaign.content as any)?.template?.name || undefined,
+                variables: (campaign.content as any)?.variables || {},
+                mediaUrl: (campaign.content as any)?.mediaUrl || undefined,
+              }),
+            };
+
+            messagesToQueue.push(job);
+          }
+        }); // End transaction
+
+        // Queue messages after transaction commits (external to DB)
+        for (const job of messagesToQueue) {
+          // Debug logging for WhatsApp campaigns
+          if (campaign.channel === Channel.WHATSAPP) {
+            const waJobData = {
+              templateId: job.templateId,
+              templateName: job.templateName,
+              hasVariables: !!job.variables && Object.keys(job.variables).length > 0,
+              contentKeys: campaign.content ? Object.keys(campaign.content as any) : [],
+            };
+            this.logger.log(`WhatsApp job for campaign ${campaign.id}: ${JSON.stringify(waJobData)}`);
+            
+            if (!job.templateId && !job.templateName) {
+              this.logger.error(`❌ WhatsApp campaign ${campaign.id} missing template! Content: ${JSON.stringify(campaign.content)}`);
             }
           }
+
+          await this.queueMessage(job);
+          queuedCount++;
         }
-
-        // WhatsApp sandbox guardrail: only allow sending to OTP-verified phones in TRIAL
-        if (campaign.channel === Channel.WHATSAPP && waSandboxMode) {
-          const toDigits = String(to).replace(/\D/g, '');
-          if (!allowedPhones.has(to) && !allowedPhones.has(toDigits)) {
-            this.logger.warn(
-              `WhatsApp sandbox mode: skipping contact ${contact.id} (to=${to}) - not in allowlist`,
-            );
-            continue;
-          }
-        }
-
-        // Create message record
-        const message = await this.db.message.create({
-          data: {
-            campaignId: campaign.id,
-            contactId: contact.id,
-            channel: campaign.channel,
-            status: MessageStatus.QUEUED,
-            metadata: {
-              campaignName: campaign.name,
-              contactName: contact.firstName || contact.email || contact.phone,
-            },
-          },
-        });
-
-        // Prepare job data
-        const job: SendMessageJob = {
-          messageId: message.id,
-          workspaceId,
-          campaignId: campaign.id,
-          contactId: contact.id,
-          channel: campaign.channel,
-          to,
-          subject: personalizedSubject,
-          content: personalizedContent,
-          metadata: {
-            campaignId: campaign.id,
-            campaignName: campaign.name,
-            contactId: contact.id, // Pass contactId for unsubscribe token generation
-          },
-          ...(campaign.dltTemplateId && {
-            dltTemplateId: campaign.dltTemplateId,
-          }),
-          // For WhatsApp, extract template information from content or use templateId
-          ...(campaign.channel === Channel.WHATSAPP && {
-            templateId: campaign.templateId || (campaign.content as any)?.templateId || undefined,
-            templateName: (campaign.content as any)?.templateName || (campaign.content as any)?.template?.name || undefined,
-            variables: (campaign.content as any)?.variables || {},
-            mediaUrl: (campaign.content as any)?.mediaUrl || undefined,
-          }),
-        };
-
-        // Debug logging for WhatsApp campaigns
-        if (campaign.channel === Channel.WHATSAPP) {
-          const waJobData = {
-            templateId: job.templateId,
-            templateName: job.templateName,
-            hasVariables: !!job.variables && Object.keys(job.variables).length > 0,
-            contentKeys: campaign.content ? Object.keys(campaign.content as any) : [],
-          };
-          this.logger.log(`WhatsApp job for campaign ${campaign.id}: ${JSON.stringify(waJobData)}`);
-          
-          if (!job.templateId && !job.templateName) {
-            this.logger.error(`❌ WhatsApp campaign ${campaign.id} missing template! Content: ${JSON.stringify(campaign.content)}`);
-          }
-        }
-
-        // Queue the message
-        await this.queueMessage(job);
-        queuedCount++;
       }
 
       // Update campaign status

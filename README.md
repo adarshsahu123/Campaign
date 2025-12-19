@@ -55,11 +55,16 @@ cd viziqo
 # Install dependencies
 pnpm install
 
+# Setup environment variables (see ENV-SETUP-GUIDE.md)
+# Windows: .\setup-postgres.ps1
+# Linux/Mac: ./setup-postgres.sh
+
 # Start services (Docker)
 docker-compose up -d
 
 # Setup database
-pnpm db:migrate
+pnpm db:generate
+pnpm db:migrate:deploy
 
 # Start development
 pnpm dev

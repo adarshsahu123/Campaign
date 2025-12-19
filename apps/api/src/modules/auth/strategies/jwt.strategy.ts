@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -13,6 +13,8 @@ interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  private readonly logger = new Logger(JwtStrategy.name);
+
   constructor(
     private readonly config: ConfigService,
     private readonly db: DatabaseService,
@@ -20,25 +22,28 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const jwtSecret = config.get<string>('JWT_SECRET');
     
     if (!jwtSecret) {
+      // Use console.error here since we can't use this.logger before super()
       console.error('[JWT Strategy] ❌ JWT_SECRET is not configured!');
       throw new Error('JWT_SECRET is required');
     }
 
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[JWT Strategy] ✅ JWT_SECRET loaded:', jwtSecret.substring(0, 10) + '...');
-    }
-
+    // Call super() first before accessing this.logger
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: jwtSecret,
     });
+
+    // Now we can use this.logger after super() is called
+    if (process.env.NODE_ENV === 'development') {
+      this.logger.log(`✅ JWT_SECRET loaded: ${jwtSecret.substring(0, 10)}...`);
+    }
   }
 
   async validate(payload: JwtPayload) {
-    // Log for debugging (remove in production)
+    // Log for debugging (development only)
     if (process.env.NODE_ENV === 'development') {
-      console.log('[JWT Strategy] Validating payload:', {
+      this.logger.debug('Validating payload', {
         sub: payload.sub,
         email: payload.email,
         tenantId: payload.tenantId,
@@ -59,24 +64,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       });
 
       if (!user) {
-        if (process.env.NODE_ENV === 'development') {
-          console.error('[JWT Strategy] User not found:', payload.sub);
-        }
+        this.logger.warn(`User not found: ${payload.sub}`);
         throw new UnauthorizedException('User not found');
       }
 
       if (!user.isActive) {
-        if (process.env.NODE_ENV === 'development') {
-          console.error('[JWT Strategy] User is inactive:', payload.sub);
-        }
+        this.logger.warn(`User is inactive: ${payload.sub}`);
         throw new UnauthorizedException('User account is inactive');
       }
 
       // Security: Require email verification before allowing access
       if (!user.emailVerified) {
-        if (process.env.NODE_ENV === 'development') {
-          console.error('[JWT Strategy] Email not verified:', payload.sub);
-        }
+        this.logger.warn(`Email not verified: ${payload.sub}`);
         throw new UnauthorizedException('Please verify your email address before accessing the dashboard');
       }
 
@@ -91,7 +90,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         throw error;
       }
       // Database error
-      console.error('[JWT Strategy] Database error:', error);
+      this.logger.error('Database error during JWT validation', error);
       throw new UnauthorizedException('Authentication failed');
     }
   }

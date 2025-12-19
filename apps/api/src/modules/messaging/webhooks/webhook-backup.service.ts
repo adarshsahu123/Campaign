@@ -18,7 +18,7 @@ export class WebhookBackupService {
   /**
    * Store webhook payload for backup/forensics
    * Now called AFTER Redis queue (queue-first approach)
-   * If MongoDB is down, webhook is already in Redis queue
+   * If PostgreSQL is down, webhook is already in Redis queue
    */
   async backupWebhook(data: {
     provider: string;

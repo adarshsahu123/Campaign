@@ -6,6 +6,7 @@ import { MessageStatus, Message } from '@viziqo/database';
 import { MSG91Provider } from '../providers/sms/msg91.provider';
 import { SendMessageJob } from '../services/message-orchestrator.service';
 import { WebSocketService } from '@/common/websocket/websocket.service';
+import { ProviderFailoverService } from '../services/provider-failover.service';
 
 @Processor('sms', {
   concurrency: 20, // Process 20 SMS concurrently
@@ -17,6 +18,7 @@ export class SMSProcessor extends WorkerHost {
     private readonly db: DatabaseService,
     private readonly msg91Provider: MSG91Provider,
     private readonly wsService: WebSocketService,
+    private readonly providerFailover: ProviderFailoverService,
   ) {
     super();
   }
@@ -71,8 +73,8 @@ export class SMSProcessor extends WorkerHost {
         },
       });
 
-      // Send SMS via MSG91
-      const result = await this.msg91Provider.send({
+      // Send SMS with automatic failover
+      const result = await this.providerFailover.sendSMSWithFailover({
         to,
         content,
         dltTemplateId,
@@ -81,6 +83,8 @@ export class SMSProcessor extends WorkerHost {
         metadata,
       });
 
+      const providerName = result.metadata?.providerUsed || 'msg91';
+
       if (result.success && result.providerMessageId) {
         // Update message with success
         await this.db.message.update({
@@ -88,7 +92,7 @@ export class SMSProcessor extends WorkerHost {
           data: {
             status: MessageStatus.SENT,
             sentAt: new Date(),
-            provider: 'msg91',
+            provider: providerName,
             providerMsgId: result.providerMessageId,
             metadata: {
               ...metadata,

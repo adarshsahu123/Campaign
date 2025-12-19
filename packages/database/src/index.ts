@@ -1,5 +1,5 @@
 // ===========================================
-// Database Client Export - MongoDB (Prisma 6)
+// Database Client Export - PostgreSQL (Prisma 6)
 // ===========================================
 
 import type { PrismaClient as PrismaClientType } from '@prisma/client';
@@ -23,14 +23,15 @@ if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;
 }
 
-// Helper to convert string to ObjectId format for MongoDB
+// Helper to convert string to UUID format (PostgreSQL uses UUIDs)
 export function toObjectId(id: string): string {
   return id;
 }
 
-// Helper to check if string is valid ObjectId
+// Helper to check if string is valid UUID (PostgreSQL uses UUIDs, not ObjectIds)
 export function isValidObjectId(id: string): boolean {
-  return /^[a-fA-F0-9]{24}$/.test(id);
+  // UUID v4 format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 }
 
 export { prisma as db };

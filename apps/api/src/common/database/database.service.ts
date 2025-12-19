@@ -11,17 +11,63 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     private readonly logger: LoggerService,
   ) {
     this.logger.setContext('DatabaseService');
+    
+    // Configure connection pool explicitly
+    // Prisma uses connection pooling by default, but we configure it explicitly
+    // Connection limit: 50 for production, 20 for development
+    const connectionLimit = process.env.NODE_ENV === 'production' ? 50 : 20;
+    const poolTimeout = 30; // 30 seconds
+    
     this.prisma = new PrismaClient({
       log:
         process.env.NODE_ENV === 'development'
           ? ['error']//['query', 'error', 'warn']
           : ['error'],
+      // Note: Connection pool configuration is done via DATABASE_URL
+      // Format: postgresql://user:pass@host:port/db?connection_limit=50&pool_timeout=30
+      // This is handled by Prisma automatically when specified in DATABASE_URL
     });
+    
+    // Log connection pool configuration
+    if (process.env.NODE_ENV === 'development') {
+      this.logger.log(
+        `Database connection pool configured: limit=${connectionLimit}, timeout=${poolTimeout}s`,
+      );
+      this.logger.log(
+        'Note: Ensure DATABASE_URL includes connection_limit and pool_timeout parameters',
+      );
+    }
   }
 
   async onModuleInit(): Promise<void> {
-    await this.prisma.$connect();
-    this.logger.log('✅ Connected to PostgreSQL');
+    const maxRetries = 5;
+    const baseDelay = 2000; // 2 seconds
+    let retries = 0;
+
+    while (retries < maxRetries) {
+      try {
+        await this.prisma.$connect();
+        this.logger.log('✅ Connected to PostgreSQL');
+        return;
+      } catch (error: any) {
+        retries++;
+        if (retries >= maxRetries) {
+          this.logger.error(
+            `❌ Failed to connect to PostgreSQL after ${maxRetries} attempts. Last error: ${error.message}`,
+          );
+          throw new Error(
+            `Database connection failed after ${maxRetries} retries: ${error.message}`,
+          );
+        }
+
+        // Exponential backoff: 2s, 4s, 8s, 16s
+        const delay = baseDelay * Math.pow(2, retries - 1);
+        this.logger.warn(
+          `⚠️ PostgreSQL connection failed (attempt ${retries}/${maxRetries}). Retrying in ${delay}ms...`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

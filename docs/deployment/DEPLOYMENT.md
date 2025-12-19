@@ -169,7 +169,7 @@ pnpm build                       # Build all apps (Turborepo handles order)
 ### API (`apps/api/.env`)
 ```env
 # Database
-DATABASE_URL="mongodb+srv://..."
+DATABASE_URL="postgresql://user:password@host:5432/viziqo?schema=public"
 
 # JWT
 JWT_SECRET="your-production-secret-min-32-chars"

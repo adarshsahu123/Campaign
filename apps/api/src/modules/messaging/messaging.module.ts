@@ -9,11 +9,13 @@ import { AutomationModule } from '@/modules/automation/automation.module';
 import { SESProvider } from './providers/email/ses.provider';
 import { SendGridProvider } from './providers/email/sendgrid.provider';
 import { MSG91Provider } from './providers/sms/msg91.provider';
+import { TwoFactorProvider } from './providers/sms/twofactor.provider';
 import { MetaProvider } from './providers/whatsapp/meta.provider';
 import { ProviderCredentialsModule } from '@/common/provider-credentials/provider-credentials.module';
 
 // Services
 import { MessageOrchestratorService } from './services/message-orchestrator.service';
+import { ProviderFailoverService } from './services/provider-failover.service';
 
 // Processors
 import { EmailProcessor } from './processors/email.processor';
@@ -52,16 +54,19 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
   ],
   controllers: [
     WebhooksController, // Main webhook handler (supports both sync and async)
+    WebhooksControllerV2, // High-volume webhook handler (queue-first approach)
     WebhookRecoveryController, // Admin recovery endpoints at /webhooks/recovery/*
   ],
   providers: [
     // Providers
     SESProvider,
-    SendGridProvider, // NEW: Add SendGrid provider
+    SendGridProvider,
     MSG91Provider,
+    TwoFactorProvider, // 2Factor SMS provider for failover
     MetaProvider, // Meta WhatsApp Business API
     // Services
     MessageOrchestratorService,
+    ProviderFailoverService,
     // Processors
     EmailProcessor,
     SMSProcessor,
@@ -83,6 +88,7 @@ import { WebhookValidationService } from './webhooks/webhook-validation.service'
     SESProvider,
     SendGridProvider, // Export for ConversationsService
     MSG91Provider,
+    TwoFactorProvider,
     MetaProvider,
     WebhookQueueService,
     WebhookBackupService,

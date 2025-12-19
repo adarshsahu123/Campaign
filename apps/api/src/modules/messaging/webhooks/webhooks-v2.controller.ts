@@ -2,6 +2,7 @@ import { Controller, Post, Body, Headers, Logger, HttpCode, HttpStatus, BadReque
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { WebhookQueueService } from './webhook-queue.service';
+import { WebhookValidationService } from './webhook-validation.service';
 
 @ApiTags('webhooks')
 @Controller('webhooks')
@@ -10,6 +11,7 @@ export class WebhooksControllerV2 {
 
   constructor(
     private readonly webhookQueue: WebhookQueueService,
+    private readonly webhookValidation: WebhookValidationService,
   ) {}
 
   @Post('ses')
@@ -26,10 +28,12 @@ export class WebhooksControllerV2 {
     this.logger.log(`Received SES webhook (type: ${messageType})`);
     
     try {
-      // TODO: Validate SNS signature BEFORE processing
-      // if (!this.validateSNSSignature(payload, headers)) {
-      //   throw new BadRequestException('Invalid SNS signature');
-      // }
+      // Validate SNS signature BEFORE processing (security check)
+      const isValid = await this.webhookValidation.validateSNSSignature(payload, headers || {});
+      if (!isValid) {
+        this.logger.warn('SES webhook rejected: Invalid signature');
+        throw new BadRequestException('Invalid SNS signature');
+      }
 
       // Handle SNS subscription confirmation synchronously
       if (messageType === 'SubscriptionConfirmation') {
@@ -63,7 +67,7 @@ export class WebhooksControllerV2 {
       const eventId = message?.mail?.messageId || payload.MessageId || `${Date.now()}-${Math.random()}`;
 
       // QUEUE-FIRST: Enqueue to Redis immediately, respond fast
-      // This ensures we don't lose data even if MongoDB is down
+      // This ensures we don't lose data even if PostgreSQL is down
       await this.webhookQueue.queueWebhook({
         provider: 'ses',
         eventId,
@@ -97,11 +101,12 @@ export class WebhooksControllerV2 {
     this.logger.log('Received MSG91 webhook');
     
     try {
-      // TODO: Validate MSG91 signature/auth BEFORE processing
-      // const authKey = headers?.['authorization'];
-      // if (!this.validateMSG91Auth(authKey)) {
-      //   throw new BadRequestException('Invalid MSG91 auth');
-      // }
+      // Validate MSG91 signature/auth BEFORE processing (security check)
+      const isValid = this.webhookValidation.validateMSG91(payload, headers || {});
+      if (!isValid) {
+        this.logger.warn('MSG91 webhook rejected: Invalid auth');
+        throw new BadRequestException('Invalid MSG91 authentication');
+      }
 
       // Extract event ID for idempotency
       const eventId = payload?.request_id || payload?.requestId || `${Date.now()}-${Math.random()}`;
@@ -138,10 +143,15 @@ export class WebhooksControllerV2 {
     this.logger.log('Received Meta WhatsApp webhook');
     
     try {
+      // Validate Meta webhook structure BEFORE processing (security check)
+      const isValid = this.webhookValidation.validateMeta(payload, headers || {});
+      if (!isValid) {
+        this.logger.warn('Meta webhook rejected: Invalid payload structure');
+        throw new BadRequestException('Invalid Meta webhook payload');
+      }
+
       // Extract event ID for idempotency
-      const statusId = payload?.entry?.[0]?.changes?.[0]?.value?.statuses?.[0]?.id;
-      const messageId = payload?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.id;
-      const eventId = statusId || messageId || `${Date.now()}-${Math.random()}`;
+      const eventId = this.webhookValidation.extractEventId('meta', payload);
 
       // QUEUE-FIRST: Enqueue immediately
       await this.webhookQueue.queueWebhook({

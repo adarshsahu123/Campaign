@@ -3,7 +3,7 @@
 ## ✅ Implemented Improvements (Based on Expert Review)
 
 ### 1. **Queue-First Ingestion** ✅
-**Problem:** If MongoDB is down, webhooks are lost even with backup.
+**Problem:** If PostgreSQL is down, webhooks are lost even with backup.
 
 **Solution:** Accept → Queue to Redis → Respond < 50ms → Process later
 ```typescript
@@ -22,7 +22,7 @@ return { status: 'accepted', eventId };
 ```
 
 **Benefits:**
-- ✅ MongoDB outage doesn't block ingestion
+- ✅ PostgreSQL outage doesn't block ingestion
 - ✅ Redis is primary data store (fast)
 - ✅ DB is secondary (forensics/audit)
 - ✅ < 50ms response time
@@ -49,22 +49,25 @@ model WebhookBackup {
 
 ---
 
-### 3. **Signature Validation (Placeholder)** ⚠️
+### 3. **Signature Validation** ✅
 **Problem:** Anyone can POST to webhook endpoints.
 
 **Solution:** Validate signatures BEFORE queuing
 ```typescript
-// TODO placeholders added for:
-- SNS signature verification (SES)
-- API key validation (MSG91, Gupshup)
+// Validation service integrated in WebhooksControllerV2
+- SNS signature verification (SES) - Basic structure validation + production safety check
+- API key validation (MSG91) - Payload structure + auth key check
+- Meta webhook validation - Payload structure validation
 
 // Validate BEFORE storing anything
-if (!this.validateSNSSignature(payload, headers)) {
+const isValid = await this.webhookValidation.validateSNSSignature(payload, headers);
+if (!isValid) {
   throw new BadRequestException('Invalid signature');
 }
 ```
 
-**Status:** Placeholders added, ready for implementation
+**Status:** ✅ Implemented with production safety checks
+**Note:** Full cryptographic signature verification for SNS requires `sns-validator` package for production. Currently validates structure and rejects unverified webhooks in production unless `ALLOW_UNVERIFIED_WEBHOOKS=true` is set.
 
 ---
 

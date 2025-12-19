@@ -2,22 +2,24 @@ version: '3.8'
 
 services:
   # ===========================================
-  # MongoDB Database
+  # PostgreSQL Database
   # ===========================================
-  mongodb:
-    image: mongo:7
-    container_name: viziqo-mongodb
+  postgres:
+    image: postgres:16-alpine
+    container_name: viziqo-postgres
     restart: always
     ports:
-      - "27017:27017"
+      - "5432:5432"
     environment:
-      MONGO_INITDB_DATABASE: viziqo
+      POSTGRES_DB: viziqo
+      POSTGRES_USER: viziqo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-viziqo_prod_password}
     volumes:
-      - mongodb_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
     networks:
       - viziqo-network
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/viziqo --quiet
+      test: ['CMD-SHELL', 'pg_isready -U viziqo']
       interval: 30s
       timeout: 10s
       retries: 3
@@ -57,7 +59,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: mongodb://mongodb:27017/viziqo
+      DATABASE_URL: postgresql://viziqo:${POSTGRES_PASSWORD:-viziqo_prod_password}@postgres:5432/viziqo
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
@@ -68,7 +70,7 @@ services:
       MSG91_AUTH_KEY: ${MSG91_AUTH_KEY}
       GUPSHUP_API_KEY: ${GUPSHUP_API_KEY}
     depends_on:
-      mongodb:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -95,7 +97,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: mongodb://mongodb:27017/viziqo
+      DATABASE_URL: postgresql://viziqo:${POSTGRES_PASSWORD:-viziqo_prod_password}@postgres:5432/viziqo
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
@@ -106,7 +108,7 @@ services:
       MSG91_AUTH_KEY: ${MSG91_AUTH_KEY}
       GUPSHUP_API_KEY: ${GUPSHUP_API_KEY}
     depends_on:
-      mongodb:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -133,7 +135,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: mongodb://mongodb:27017/viziqo
+      DATABASE_URL: postgresql://viziqo:${POSTGRES_PASSWORD:-viziqo_prod_password}@postgres:5432/viziqo
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
@@ -144,7 +146,7 @@ services:
       MSG91_AUTH_KEY: ${MSG91_AUTH_KEY}
       GUPSHUP_API_KEY: ${GUPSHUP_API_KEY}
     depends_on:
-      mongodb:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -212,7 +214,7 @@ networks:
 # Volumes
 # ===========================================
 volumes:
-  mongodb_data:
+  postgres_data:
     driver: local
   redis_data:
     driver: local

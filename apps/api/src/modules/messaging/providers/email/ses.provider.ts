@@ -122,7 +122,13 @@ export class SESProvider implements IEmailProvider {
       }
 
       const command = new SendEmailCommand(emailCommand);
-      const response = await this.client.send(command);
+      // Add timeout wrapper for AWS SDK calls
+      const response = await Promise.race([
+        this.client.send(command),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('AWS SES API request timeout (10s)')), 10000),
+        ),
+      ]) as any;
       const messageId = response.MessageId;
 
       this.logger.log(`Email sent successfully to ${to}, MessageId: ${messageId}`);

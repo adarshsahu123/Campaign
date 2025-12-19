@@ -33,10 +33,22 @@ export class WebhookValidationService {
         return false;
       }
 
-      // TODO: Implement full signature verification
-      // This requires validating the SignatureVersion, Signature, and SigningCertURL
+      // ⚠️ SECURITY WARNING: Full signature verification not yet implemented
+      // TODO: Implement full signature verification before production deployment
+      // This requires:
+      // 1. Downloading certificate from SigningCertURL
+      // 2. Validating certificate chain
+      // 3. Verifying signature using the certificate
+      // 4. Checking SignatureVersion matches expected version
+      // Recommended: Use 'sns-validator' npm package for production
+      // 
+      // For now, basic structure validation only - NOT SECURE FOR PRODUCTION
+      if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_UNVERIFIED_WEBHOOKS) {
+        this.logger.error('SNS signature validation not implemented - rejecting in production');
+        return false;
+      }
       
-      return true; // For now, accept all (implement validation before production)
+      return true; // Accept in development only
     } catch (error: any) {
       this.logger.error('SNS signature validation failed:', error);
       return false;

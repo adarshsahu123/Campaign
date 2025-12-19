@@ -132,8 +132,14 @@ export class SendGridProvider implements IEmailProvider {
         };
       }
 
-      // Send email via SendGrid
-      const response = await sendgridMail.send(message);
+      // Send email via SendGrid with timeout
+      // Wrap in Promise.race to enforce timeout
+      const sendPromise = sendgridMail.send(message);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('SendGrid API request timeout (10s)')), 10000),
+      );
+      
+      const response = await Promise.race([sendPromise, timeoutPromise]) as any;
 
       // SendGrid returns array of responses (one per recipient)
       const [firstResponse] = response;

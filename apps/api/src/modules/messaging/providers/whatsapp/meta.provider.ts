@@ -71,6 +71,7 @@ export class MetaProvider implements IWhatsAppProvider {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${creds.accessToken}`,
         },
+        timeout: 10000, // 10 seconds timeout
       });
 
       if (!this.validatePhone(to)) {
@@ -261,6 +262,7 @@ export class MetaProvider implements IWhatsAppProvider {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${creds.accessToken}`,
       },
+      timeout: 10000, // 10 seconds timeout
     });
 
     return this.sendSessionMessageWithClient(client, creds.phoneNumberId, to, text, mediaUrl, mediaType);
@@ -361,6 +363,7 @@ export class MetaProvider implements IWhatsAppProvider {
         headers: {
           'Authorization': `Bearer ${this.accessToken}`,
         },
+        timeout: 10000, // 10 seconds timeout
       });
       return response.data;
     } catch (error: any) {

@@ -6,7 +6,7 @@ You now have a **world-class, enterprise-grade marketing automation platform** w
 
 ### 🏗️ Architecture
 - ✅ **3 API instances** behind Nginx load balancer
-- ✅ **MongoDB** database with health checks
+- ✅ **PostgreSQL** database with health checks
 - ✅ **Redis** for queues & caching
 - ✅ **BullMQ** queue system (200+ webhooks/sec)
 - ✅ **Automatic failover** & restart
@@ -175,7 +175,7 @@ Create `apps/api/.env`:
 
 ```env
 NODE_ENV=development
-DATABASE_URL=mongodb://localhost:27017/viziqo
+DATABASE_URL=postgresql://viziqo:password@localhost:5432/viziqo
 REDIS_HOST=localhost
 REDIS_PORT=6379
 JWT_SECRET=your-secret-key
@@ -284,7 +284,7 @@ kubectl scale deployment viziqo-api --replicas=10
 - ✅ Rate limiting (100 req/sec)
 - ✅ Webhook rate limiting (200/sec)
 - ✅ Redis password (production)
-- ✅ MongoDB authentication
+- ✅ PostgreSQL authentication
 - ✅ HTTPS/SSL ready
 - ✅ CORS configured
 - ✅ Input validation
@@ -306,7 +306,7 @@ kubectl scale deployment viziqo-api --replicas=10
 
 ### Infrastructure
 - [x] Redis installed & configured
-- [x] MongoDB with health checks
+- [x] PostgreSQL with health checks
 - [x] Load balancer (Nginx)
 - [x] 3+ API instances
 - [x] Health checks enabled

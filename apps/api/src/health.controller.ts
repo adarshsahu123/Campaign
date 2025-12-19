@@ -4,6 +4,7 @@ import {
   HealthCheck,
   HealthCheckService,
   MemoryHealthIndicator,
+  DiskHealthIndicator,
 } from '@nestjs/terminus';
 import { DatabaseService } from './common/database/database.service';
 import { InjectQueue } from '@nestjs/bullmq';
@@ -15,6 +16,7 @@ export class HealthController {
   constructor(
     private health: HealthCheckService,
     private memory: MemoryHealthIndicator,
+    private disk: DiskHealthIndicator,
     private db: DatabaseService,
     @InjectQueue('webhooks') private webhookQueue: Queue,
   ) {}
@@ -67,6 +69,50 @@ export class HealthController {
       // Check memory usage
       () => this.memory.checkHeap('memory_heap', 300 * 1024 * 1024), // 300MB
       () => this.memory.checkRSS('memory_rss', 500 * 1024 * 1024), // 500MB
+
+      // Check disk space (alert if less than 10% free)
+      () => this.disk.checkStorage('disk', { thresholdPercent: 0.9, path: '/' }),
+
+      // Check queue depth (alert if too many pending jobs)
+      async () => {
+        try {
+          const waiting = await this.webhookQueue.getWaitingCount();
+          const active = await this.webhookQueue.getActiveCount();
+          const failed = await this.webhookQueue.getFailedCount();
+          const totalPending = waiting + active;
+
+          // Alert if more than 1000 pending jobs
+          if (totalPending > 1000) {
+            return {
+              queue: {
+                status: 'degraded',
+                waiting: String(waiting),
+                active: String(active),
+                failed: String(failed),
+                totalPending: String(totalPending),
+                message: 'High queue backlog detected',
+              },
+            } as any;
+          }
+
+          return {
+            queue: {
+              status: 'up',
+              waiting: String(waiting),
+              active: String(active),
+              failed: String(failed),
+              totalPending: String(totalPending),
+            },
+          } as any;
+        } catch (error: any) {
+          return {
+            queue: {
+              status: 'down',
+              message: error.message,
+            },
+          } as any;
+        }
+      },
     ]);
   }
 

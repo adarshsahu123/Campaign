@@ -75,4 +75,8 @@ apps/api/logs/
 logs/
 *.log
 apps/api/logs/
+
+# Environment files (keep .env.example files)
 apps/api/.env
+apps/web/.env.local
+packages/database/.env

@@ -53,14 +53,22 @@ viziqo-redis         running  0.0.0.0:6379->6379/tcp
 
 ### Step 4: Configure Environment
 
+**Option A: Use Setup Script (Recommended)**
 ```bash
-# Create .env file in apps/api/ directory
-# The file should be named .env (or env on Windows)
+# Windows
+.\setup-postgres.ps1
 
-# Also create packages/database/.env with DATABASE_URL
+# Linux/Mac
+chmod +x setup-postgres.sh && ./setup-postgres.sh
 ```
 
-**Note:** `.env` files are gitignored. Create them manually or use the setup script.
+**Option B: Manual Setup**
+```bash
+# See ENV-SETUP-GUIDE.md for complete instructions
+# Or use the minimal configuration below
+```
+
+**Note:** `.env` files are gitignored. See [ENV-SETUP-GUIDE.md](./ENV-SETUP-GUIDE.md) for complete setup.
 
 **Minimal `.env` configuration:**
 ```env

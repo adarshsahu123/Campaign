@@ -99,5 +99,19 @@ async function bootstrap() {
   }
 }
 
-bootstrap();
+// Handle unhandled promise rejections and uncaught exceptions
+process.on('unhandledRejection', (reason: any, promise: Promise<any>) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+  // Don't exit the process - let Winston handle it
+});
+
+process.on('uncaughtException', (error: Error) => {
+  console.error('Uncaught Exception:', error);
+  // Don't exit the process - let Winston handle it
+});
+
+bootstrap().catch((error) => {
+  console.error('Failed to start application:', error);
+  process.exit(1);
+});
 

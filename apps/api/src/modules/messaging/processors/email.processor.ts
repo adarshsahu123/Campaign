@@ -8,6 +8,7 @@ import { SESProvider } from '../providers/email/ses.provider';
 import { SendGridProvider } from '../providers/email/sendgrid.provider';
 import { SendMessageJob } from '../services/message-orchestrator.service';
 import { WebSocketService } from '@/common/websocket/websocket.service';
+import { ProviderFailoverService } from '../services/provider-failover.service';
 
 @Processor('email', {
   concurrency: 10, // Process 10 emails concurrently
@@ -21,21 +22,9 @@ export class EmailProcessor extends WorkerHost {
     private readonly sendGridProvider: SendGridProvider,
     private readonly configService: ConfigService,
     private readonly wsService: WebSocketService,
+    private readonly providerFailover: ProviderFailoverService,
   ) {
     super();
-  }
-
-  /**
-   * Get the active email provider based on EMAIL_PROVIDER env var
-   */
-  private getEmailProvider() {
-    const provider = this.configService.get<string>('EMAIL_PROVIDER') || 'ses';
-    
-    if (provider === 'sendgrid') {
-      return { provider: this.sendGridProvider, name: 'sendgrid' };
-    }
-    
-    return { provider: this.sesProvider, name: 'ses' };
   }
 
   async process(job: Job<SendMessageJob>): Promise<void> {
@@ -89,15 +78,11 @@ export class EmailProcessor extends WorkerHost {
         },
       });
 
-      // Get the active provider
-      const { provider, name: providerName } = this.getEmailProvider();
-      this.logger.log(`Using email provider: ${providerName}`);
-
       // Note: Campaign images now use public URLs (never expire), so no need to refresh
       // Other S3 URLs in content will remain as-is (presigned URLs for private files)
 
-      // Send email via the selected provider
-      const result = await provider.send({
+      // Send email with automatic failover
+      const result = await this.providerFailover.sendEmailWithFailover({
         to,
         subject,
         content,
@@ -106,6 +91,8 @@ export class EmailProcessor extends WorkerHost {
           messageId, // ✅ ADD messageId to metadata for webhook tracking!
         },
       });
+
+      const providerName = result.metadata?.providerUsed || 'unknown';
 
       if (result.success && result.providerMessageId) {
         // Update message with success
