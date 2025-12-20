@@ -13,8 +13,8 @@ COPY packages/database/package.json ./packages/database/
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 
-# Install pnpm
-RUN npm install -g pnpm@8
+# Install pnpm (version 9.14.2 as specified in package.json packageManager)
+RUN npm install -g pnpm@9.14.2
 
 # Install dependencies
 RUN pnpm install --frozen-lockfile
