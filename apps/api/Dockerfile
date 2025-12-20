@@ -1,83 +1,137 @@
-# Multi-stage build for production
-FROM node:24-alpine AS base
+# ============================================
+# Multi-Stage Production Dockerfile
+# ============================================
+# Stage 1: Dependencies - Install all dependencies
+# Stage 2: Builder - Build the application
+# Stage 3: Production - Minimal runtime image
+# ============================================
 
-# Enable Corepack (recommended way to manage pnpm)
-# Corepack reads packageManager from package.json automatically
-RUN corepack enable
+# ============================================
+# Stage 1: Dependencies
+# ============================================
+FROM node:24-alpine AS dependencies
 
-# Install dependencies only when needed
-FROM base AS deps
+# Install system dependencies
 RUN apk add --no-cache libc6-compat
+
+# Enable pnpm
+RUN corepack enable
+RUN corepack prepare pnpm@9.14.2 --activate
+
 WORKDIR /app
 
-# Copy package files
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Copy package files for dependency installation
+# Copying only package files first enables Docker layer caching
+# Dependencies will only reinstall if these files change
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY apps/api/package.json ./apps/api/
+COPY packages/database/package.json ./packages/database/
+COPY packages/database/prisma ./packages/database/prisma
+COPY packages/config/package.json ./packages/config/
+COPY packages/shared/package.json ./packages/shared/
+
+# Install ALL dependencies (including devDependencies needed for build)
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+
+# Generate Prisma Client directly (without turbo)
+WORKDIR /app/packages/database
+RUN pnpm prisma generate
+WORKDIR /app
+
+# ============================================
+# Stage 2: Builder
+# ============================================
+FROM node:24-alpine AS builder
+
+# Install system dependencies
+RUN apk add --no-cache libc6-compat
+
+# Enable pnpm
+RUN corepack enable
+RUN corepack prepare pnpm@9.14.2 --activate
+
+WORKDIR /app
+
+# Copy installed dependencies and generated Prisma client from previous stage
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/package.json ./package.json
+COPY --from=dependencies /app/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=dependencies /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=dependencies /app/.npmrc ./.npmrc
+
+# Copy ALL workspace packages source code from build context
+COPY packages ./packages
+
+# Copy API source code
+COPY apps/api ./apps/api
+COPY turbo.json* ./
+
+# Reinstall to recreate workspace symlinks (fast, uses cache)
+# This fixes the workspace:* links after copying packages
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
+
+# Build the application (workspace symlinks are now fixed)
+RUN pnpm --filter @viziqo/api build
+
+# ============================================
+# Stage 3: Production Runtime
+# ============================================
+FROM node:24-alpine AS production
+
+# Install system dependencies (wget for healthcheck)
+RUN apk add --no-cache wget libc6-compat
+
+# Enable pnpm (needed for workspace resolution)
+RUN corepack enable
+RUN corepack prepare pnpm@9.14.2 --activate
+
+WORKDIR /app
+
+# Set production environment
+ENV NODE_ENV=production
+
+# Copy workspace configuration
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+
+# Copy package.json files for workspace structure
 COPY apps/api/package.json ./apps/api/
 COPY packages/database/package.json ./packages/database/
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 
-# Prepare pnpm version from package.json (packageManager field)
-# This ensures the exact version specified in package.json is used
-RUN corepack prepare pnpm@9.14.2 --activate
+# Copy built application from builder stage
+COPY --from=builder /app/apps/api/dist ./apps/api/dist
 
-# Install dependencies with BuildKit cache mount for faster rebuilds
-# pnpm store location: ~/.local/share/pnpm/store (default)
+# Copy workspace packages source (TypeScript files)
+COPY --from=builder /app/packages/config ./packages/config
+COPY --from=builder /app/packages/shared ./packages/shared
+COPY --from=builder /app/packages/database/src ./packages/database/src
+COPY --from=builder /app/packages/database/package.json ./packages/database/
+COPY --from=builder /app/packages/database/prisma ./packages/database/prisma
+
+# Install ONLY production dependencies (excludes devDependencies like prisma CLI)
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+    pnpm install --prod --frozen-lockfile
 
-# Build stage
-FROM base AS builder
-WORKDIR /app
+# Copy generated Prisma client from builder (in node_modules)
+# This avoids needing prisma CLI in production
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
-# Prepare pnpm (Corepack is already enabled in base)
-RUN corepack prepare pnpm@9.14.2 --activate
-
-# Copy dependencies from deps stage (cached layer - only rebuilds if package.json changes)
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/package.json ./package.json
-COPY --from=deps /app/pnpm-lock.yaml ./pnpm-lock.yaml
-COPY --from=deps /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-
-# Copy source code (exclude node_modules via .dockerignore or selective copy)
-# pnpm hoists all dependencies to root node_modules, so packages don't need their own node_modules
-COPY apps ./apps
-COPY packages ./packages
-
-# Generate Prisma client using pnpm
-# Ensure node_modules/.bin is in PATH for pnpm scripts
-ENV PATH="/app/node_modules/.bin:$PATH"
-RUN pnpm --filter @viziqo/database db:generate
-
-# Build the application using pnpm
-RUN pnpm --filter @viziqo/api build
-
-# Production stage
-FROM base AS runner
-WORKDIR /app
-
-# Install wget for healthcheck (smaller than curl)
-RUN apk add --no-cache wget
-
-ENV NODE_ENV=production
-
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nestjs
-
-# Copy built application
-COPY --from=builder --chown=nestjs:nodejs /app/apps/api/dist ./dist
-COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nestjs:nodejs /app/packages ./packages
-COPY --from=builder --chown=nestjs:nodejs /app/package.json ./
+# Create non-root user for security
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nestjs && \
+    chown -R nestjs:nodejs /app
 
 USER nestjs
 
 EXPOSE 4000
 
-# Health check using wget (no curl dependency needed)
+# Health check endpoint
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:4000/health/live || exit 1
 
-CMD ["node", "dist/main.js"]
-
+# Start the application
+CMD ["node", "apps/api/dist/main.js"]

@@ -1,0 +1,102 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  deploy:
+    name: Deploy to AWS EC2
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.EC2_SSH_KEY }}
+          SSH_HOST: ${{ secrets.EC2_HOST }}
+          SSH_USER: ${{ secrets.EC2_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H $SSH_HOST >> ~/.ssh/known_hosts
+
+      - name: Deploy to EC2
+        env:
+          SSH_HOST: ${{ secrets.EC2_HOST }}
+          SSH_USER: ${{ secrets.EC2_USER }}
+          PROJECT_PATH: ${{ secrets.PROJECT_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key $SSH_USER@$SSH_HOST << 'ENDSSH'
+            set -e
+            
+            echo "🚀 Starting deployment..."
+            
+            # Navigate to project directory
+            cd ${{ secrets.PROJECT_PATH }}
+            
+            # Pull latest code
+            echo "📥 Pulling latest code from GitHub..."
+            git pull origin main
+            
+            # Stop existing containers
+            echo "⏹️  Stopping containers..."
+            docker-compose -f docker-compose.free-prod.yml down
+            
+            # Clean up to free memory
+            echo "🧹 Cleaning up Docker resources..."
+            docker system prune -f
+            
+            # Build new images
+            echo "🏗️  Building Docker images..."
+            docker-compose -f docker-compose.free-prod.yml build --no-cache api
+            
+            # Start services
+            echo "▶️  Starting services..."
+            docker-compose -f docker-compose.free-prod.yml up -d
+            
+            # Wait for services to be healthy
+            echo "⏳ Waiting for services to start..."
+            sleep 10
+            
+            # Check health
+            echo "🏥 Checking health..."
+            docker-compose -f docker-compose.free-prod.yml ps
+            
+            # Show logs
+            echo "📊 Recent logs:"
+            docker-compose -f docker-compose.free-prod.yml logs --tail=50 api
+            
+            echo "✅ Deployment complete!"
+          ENDSSH
+
+      - name: Verify Deployment
+        env:
+          SSH_HOST: ${{ secrets.EC2_HOST }}
+          SSH_USER: ${{ secrets.EC2_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key $SSH_USER@$SSH_HOST << 'ENDSSH'
+            # Check if API is responding
+            if curl -f http://localhost:4000/health/live > /dev/null 2>&1; then
+              echo "✅ API is healthy"
+              exit 0
+            else
+              echo "❌ API health check failed"
+              docker-compose -f ${{ secrets.PROJECT_PATH }}/docker-compose.free-prod.yml logs --tail=100 api
+              exit 1
+            fi
+          ENDSSH
+
+      - name: Cleanup SSH
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key
+

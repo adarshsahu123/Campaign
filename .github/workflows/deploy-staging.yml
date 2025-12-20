@@ -1,0 +1,50 @@
+name: Deploy to Staging
+
+on:
+  push:
+    branches:
+      - develop
+      - staging
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to Staging Server
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_HOST }}
+          SSH_USER: ${{ secrets.STAGING_USER }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H $SSH_HOST >> ~/.ssh/known_hosts
+
+      - name: Deploy to Staging
+        env:
+          SSH_HOST: ${{ secrets.STAGING_HOST }}
+          SSH_USER: ${{ secrets.STAGING_USER }}
+          PROJECT_PATH: ${{ secrets.STAGING_PROJECT_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key $SSH_USER@$SSH_HOST << 'ENDSSH'
+            set -e
+            cd ${{ secrets.STAGING_PROJECT_PATH }}
+            git pull origin staging
+            docker-compose -f docker-compose.free-prod.yml down
+            docker-compose -f docker-compose.free-prod.yml build --no-cache api
+            docker-compose -f docker-compose.free-prod.yml up -d
+            sleep 10
+            docker-compose -f docker-compose.free-prod.yml ps
+          ENDSSH
+
+      - name: Cleanup
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key
+
