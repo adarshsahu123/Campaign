@@ -34,8 +34,10 @@ COPY packages/shared/package.json ./packages/shared/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
-# Generate Prisma Client in dependencies stage (so it's available in builder)
-RUN pnpm db:generate
+# Generate Prisma Client directly (without turbo)
+WORKDIR /app/packages/database
+RUN pnpm prisma generate
+WORKDIR /app
 
 # ============================================
 # Stage 2: Builder
