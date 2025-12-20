@@ -11,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: viziqo
       POSTGRES_USER: viziqo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # POSTGRES_PASSWORD is loaded from .env.production via env_file above
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
