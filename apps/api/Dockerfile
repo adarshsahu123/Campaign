@@ -53,25 +53,21 @@ RUN corepack prepare pnpm@9.14.2 --activate
 
 WORKDIR /app
 
-# Copy installed dependencies from previous stage
+# Copy installed dependencies and generated Prisma client from previous stage
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/package.json ./package.json
 COPY --from=dependencies /app/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY --from=dependencies /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=dependencies /app/.npmrc ./.npmrc
 
-# Copy generated Prisma client from dependencies stage  
-COPY --from=dependencies /app/packages/database ./packages/database
-
-# Copy other workspace packages source code (needed for TypeScript build)
-COPY packages/config ./packages/config
-COPY packages/shared ./packages/shared
+# Copy ALL workspace packages source code from build context
+COPY packages ./packages
 
 # Copy API source code
 COPY apps/api ./apps/api
 COPY turbo.json* ./
 
-# Build the application (all workspace dependencies are now available)
+# Build the application (Prisma client is in node_modules, workspace packages have source)
 RUN pnpm --filter @viziqo/api build
 
 # ============================================
