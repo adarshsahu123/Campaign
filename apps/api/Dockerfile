@@ -10,12 +10,15 @@ FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# Copy package files
+# Copy package files (including package structure for workspace)
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/database/package.json ./packages/database/
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
+
+# Copy schema so prisma can be found during install
+COPY packages/database/prisma ./packages/database/prisma
 
 # Prepare pnpm version from package.json (packageManager field)
 # This ensures the exact version specified in package.json is used
@@ -23,6 +26,7 @@ RUN corepack prepare pnpm@9.14.2 --activate
 
 # Install dependencies with BuildKit cache mount for faster rebuilds
 # pnpm store location: ~/.local/share/pnpm/store (default)
+# Include dev dependencies for prisma CLI
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
@@ -45,9 +49,8 @@ COPY apps ./apps
 COPY packages ./packages
 
 # Generate Prisma client
-# Note: Using direct path because pnpm exec/filter may not resolve binaries correctly in Docker
-# pnpm hoists prisma to /app/node_modules/.bin/prisma during install
-RUN cd /app/packages/database && /app/node_modules/.bin/prisma generate
+# Run from root with pnpm to ensure workspace context
+RUN pnpm --filter @viziqo/database run db:generate
 
 # Build the application using pnpm
 RUN pnpm --filter @viziqo/api build
