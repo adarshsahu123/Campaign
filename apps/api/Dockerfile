@@ -23,6 +23,9 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 
+# Install pnpm in builder stage
+RUN npm install -g pnpm@9.14.2
+
 # Copy dependencies
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
@@ -30,11 +33,11 @@ COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 # Copy source code
 COPY . .
 
-# Generate Prisma client
-RUN cd packages/database && npx prisma generate
+# Generate Prisma client using pnpm (respects workspace)
+RUN pnpm --filter @viziqo/database db:generate
 
-# Build the application
-RUN cd apps/api && npm run build
+# Build the application using pnpm
+RUN pnpm --filter @viziqo/api build
 
 # Production stage
 FROM base AS runner
