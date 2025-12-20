@@ -1,0 +1,47 @@
+# Dependencies (installed in Docker, don't copy from host)
+node_modules
+**/node_modules
+
+# Build outputs (built in Docker)
+dist
+.next
+.turbo
+*.log
+
+# Environment files (set via env_file in docker-compose)
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Git
+.git
+.gitignore
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation (not needed in container)
+docs
+*.md
+!README.md
+
+# Tests (not needed in production)
+**/*.test.ts
+**/*.spec.ts
+test
+tests
+__tests__
+e2e
+
+# Misc
+coverage
+.nyc_output
+
