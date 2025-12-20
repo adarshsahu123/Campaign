@@ -44,6 +44,32 @@ This guide shows you how to deploy VIZIQO using AWS Free Tier services (EC2 + Do
 
 ---
 
+## ⚡ Quick Setup Summary
+
+**On EC2 instance, you need to create 2 files:**
+
+1. **`.env.production`** - All environment variables (complete file)
+2. **`.env`** - Only `REDIS_PASSWORD` (extract from .env.production)
+
+**Commands:**
+```bash
+# 1. Create .env.production (complete file with all variables)
+nano .env.production  # Paste all your environment variables
+
+# 2. Create .env (only REDIS_PASSWORD)
+grep '^REDIS_PASSWORD=' .env.production > .env
+
+# 3. Deploy
+docker-compose -f docker-compose.free-prod.yml down
+docker-compose -f docker-compose.free-prod.yml up -d --build
+```
+
+**Why two files?**
+- `.env.production` → Loaded into containers (all variables)
+- `.env` → Used by Docker Compose for `${REDIS_PASSWORD}` substitution in YAML
+
+---
+
 ## 🚀 Step-by-Step Setup
 
 ### **Step 1: Create EC2 Instance (10 min)**
@@ -125,9 +151,18 @@ exit
 # SSH back in
 ssh -i your-key.pem ec2-user@YOUR_EC2_PUBLIC_IP
 
+# Install Docker Buildx (required for building images)
+mkdir -p ~/.docker/cli-plugins
+# Get the latest buildx version
+BUILDX_VERSION=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep 'tag_name' | cut -d'"' -f4 | sed 's/v//')
+curl -SL "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-amd64" -o ~/.docker/cli-plugins/docker-buildx
+chmod +x ~/.docker/cli-plugins/docker-buildx
+docker buildx version
+
 # Verify installations
 docker --version
 docker-compose --version
+docker buildx version
 ```
 
 #### 3.3 Install Git
@@ -153,11 +188,15 @@ git --version
 mkdir -p ~/viziqo
 cd ~/viziqo
 
-# Clone your repository
-git clone https://github.com/your-username/viziqo.git .
+# Clone your repository (replace with your actual repo URL)
+git clone https://github.com/your-username/Campaign.git Campaign
+cd Campaign
+
+# Verify you're in the right directory (should see docker-compose.free-prod.yml)
+ls -la docker-compose.free-prod.yml
 
 # Or upload files using SCP from your local machine:
-# scp -i your-key.pem -r /path/to/viziqo ec2-user@YOUR_EC2_PUBLIC_IP:~/viziqo
+# scp -i your-key.pem -r /path/to/Campaign ec2-user@YOUR_EC2_PUBLIC_IP:~/viziqo/
 ```
 
 #### 4.2 Use Docker Compose File
@@ -171,86 +210,120 @@ The project already includes `docker-compose.free-prod.yml` which sets up:
 
 No need to create a new file - just use the existing one!
 
-#### 4.3 Create Environment File
+#### 4.3 Create Environment Files
 
-**Location**: Create `.env.production` at the **root** of your project (same directory as `docker-compose.free-prod.yml`)
+**Location**: Create both files at the **root** of your project (same directory as `docker-compose.free-prod.yml`)
 
 ```
 Campaign/
-├── .env.production          ← Create here (root level)
+├── .env.production          ← All environment variables (for containers)
+├── .env                     ← Only REDIS_PASSWORD (for Docker Compose)
 ├── docker-compose.free-prod.yml
 ├── apps/
 └── packages/
 ```
 
-Create `.env.production` (single source of truth - no duplication):
+**Step 1: Create `.env.production` file** (complete environment variables)
 
 ```bash
+cat > .env.production << 'EOF'
 # Database (Docker PostgreSQL - runs on same EC2)
-POSTGRES_PASSWORD=your-strong-postgres-password-here  # Used by docker-compose for PostgreSQL container
-DATABASE_URL="postgresql://viziqo:your-strong-postgres-password-here@postgres:5432/viziqo?schema=viziqo"  # Use same password as POSTGRES_PASSWORD above
+POSTGRES_PASSWORD=your-strong-postgres-password-here
+DATABASE_URL="postgresql://viziqo:your-strong-postgres-password-here@postgres:5432/viziqo?schema=viziqo"
 
-# Redis (REDIS_HOST and REDIS_PORT are set in docker-compose, but include for completeness)
+# Redis
 REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_PASSWORD=your-strong-redis-password-here
 
-# JWT Secrets (generate strong random strings)
+# JWT Secrets (generate strong random strings - minimum 32 characters)
 JWT_SECRET=your-super-secret-jwt-key-min-32-chars-change-in-production
 JWT_REFRESH_SECRET=your-refresh-secret-min-32-chars-change-in-production
+JWT_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
 
 # Email Provider
+EMAIL_PROVIDER=sendgrid
 SENDGRID_API_KEY=your-sendgrid-api-key
 SENDGRID_FROM_EMAIL=noreply@yourdomain.com
+SENDGRID_FROM_NAME=VIZIQO
 
 # WhatsApp (optional)
 META_ACCESS_TOKEN=your-meta-token
+META_PHONE_NUMBER_ID=your-meta-phone-number-id
+META_BUSINESS_ACCOUNT_ID=your-meta-business-account-id
 
 # App URLs
 # IMPORTANT: Update FRONTEND_URL after deploying frontend!
-# Step 1: Deploy API first with placeholder frontend URL
-# Step 2: Deploy frontend and get actual URL
-# Step 3: Update FRONTEND_URL and restart API
+FRONTEND_URL=http://localhost:3000  # Placeholder - update after frontend deployment
+API_URL=http://YOUR_EC2_PUBLIC_IP:4000  # Replace with your actual EC2 IP
 
-# Single source of truth for frontend URL (used for CORS, OAuth redirects, email links, WebSocket)
-FRONTEND_URL=https://your-frontend-url.vercel.app  # Update after frontend deployment
-
-# API URL (used for OAuth callback URLs - auto-constructed if not set)
-API_URL=http://YOUR_EC2_PUBLIC_IP:4000  # Your EC2 API URL
-
-# OAuth Callback Paths (auto-constructed with API_URL, or set full GOOGLE_CALLBACK_URL if needed)
+# OAuth (optional - auto-constructed from API_URL)
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_CALLBACK_PATH=/api/v1/auth/google/callback
+
+LINKEDIN_CLIENT_ID=your-linkedin-client-id
+LINKEDIN_CLIENT_SECRET=your-linkedin-client-secret
 LINKEDIN_CALLBACK_PATH=/api/v1/auth/linkedin/callback
-# Callback URLs are auto-constructed: ${API_URL}${GOOGLE_CALLBACK_PATH}
+
+# Other (optional)
+NODE_ENV=production
+PORT=4000
+THROTTLE_TTL=60
+THROTTLE_LIMIT=100
+EOF
 ```
 
-**Note**: Docker Compose loads all variables from this file via `env_file`. No need to duplicate them in the `environment` section.
-
-**Deployment Order:**
-1. **Deploy API first** with placeholder `FRONTEND_URL` (or use `http://localhost:3000` as fallback)
-2. **Deploy frontend** to Vercel and get the actual URL
-3. **Update `.env.production`** - set `FRONTEND_URL` to actual frontend URL
-4. **Restart API**: `docker-compose -f docker-compose.free-prod.yml restart api`
-
-**Note**: OAuth callback URLs (`GOOGLE_CALLBACK_URL`, `LINKEDIN_CALLBACK_URL`) are **auto-constructed** from `API_URL`, so you don't need to set them manually!
-
-#### 5.4 Build and Deploy
+**Step 2: Create `.env` file** (only for Docker Compose variable substitution)
 
 ```bash
-# Load environment variables
-export $(cat .env.production | xargs)
+# Extract only REDIS_PASSWORD (needed for Redis command line in docker-compose.yml)
+grep '^REDIS_PASSWORD=' .env.production > .env
+
+# Verify it was created correctly
+cat .env
+# Should show: REDIS_PASSWORD=your-strong-redis-password-here
+```
+
+**Why two files?**
+- **`.env.production`** → Contains ALL environment variables, loaded into containers via `env_file:` directive
+- **`.env`** → Only contains `REDIS_PASSWORD` for Docker Compose to substitute `${REDIS_PASSWORD}` in the YAML file
+
+**Important Notes:**
+- Replace `YOUR_EC2_PUBLIC_IP` with your actual EC2 public IP address
+- Use strong, unique passwords (generate with: `openssl rand -base64 32`)
+- Both files are gitignored - never commit them to git
+- Update `FRONTEND_URL` after deploying your frontend (see Step 3 below)
+
+#### 4.4 Build and Deploy
+
+```bash
+# Stop any existing containers (if any)
+docker-compose -f docker-compose.free-prod.yml down
 
 # Build and start services
+# Docker Compose automatically reads .env file for variable substitution
 docker-compose -f docker-compose.free-prod.yml up -d --build
 
-# Check logs
+# Check logs (press Ctrl+C to exit)
 docker-compose -f docker-compose.free-prod.yml logs -f
 
-# Check running containers
+# Check running containers (in another terminal)
 docker ps
 ```
 
-#### 5.5 Run Database Migrations
+**Expected output from `docker ps`:**
+```
+CONTAINER ID   IMAGE                    STATUS         PORTS                    NAMES
+xxxxxxxxxxxxx  campaign-api             Up 2 minutes  0.0.0.0:4000->4000/tcp   viziqo-api
+xxxxxxxxxxxxx  postgres:16-alpine       Up 2 minutes  0.0.0.0:5432->5432/tcp   viziqo-postgres
+xxxxxxxxxxxxx  redis:7-alpine           Up 2 minutes  0.0.0.0:6379->6379/tcp     viziqo-redis
+```
+
+**Note**: The `down` command stops and removes containers. Use `up -d` to start them in detached mode (runs in background).
+
+#### 4.5 Run Database Migrations
 
 ```bash
 # Enter API container
@@ -267,9 +340,9 @@ exit
 
 ---
 
-### **Step 6: Configure Nginx (Optional but Recommended) (10 min)**
+### **Step 5: Configure Nginx (Optional but Recommended) (10 min)**
 
-#### 6.1 Install Nginx
+#### 5.1 Install Nginx
 
 ```bash
 sudo yum install -y nginx
@@ -277,7 +350,7 @@ sudo systemctl start nginx
 sudo systemctl enable nginx
 ```
 
-#### 6.2 Configure Nginx
+#### 5.2 Configure Nginx
 
 Create `/etc/nginx/conf.d/viziqo.conf`:
 
@@ -300,7 +373,7 @@ server {
 }
 ```
 
-#### 6.3 Test and Reload
+#### 5.3 Test and Reload
 
 ```bash
 # Test configuration
@@ -312,7 +385,7 @@ sudo systemctl reload nginx
 
 ---
 
-### **Step 7: Setup Auto-Start on Reboot (5 min)**
+### **Step 6: Setup Auto-Start on Reboot (5 min)**
 
 Create systemd service for Docker Compose:
 
@@ -332,7 +405,7 @@ After=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/home/ec2-user/viziqo
+WorkingDirectory=/home/ec2-user/viziqo/Campaign
 ExecStart=/usr/local/bin/docker-compose -f docker-compose.free-prod.yml up -d
 ExecStop=/usr/local/bin/docker-compose -f docker-compose.free-prod.yml down
 User=ec2-user
@@ -351,7 +424,7 @@ sudo systemctl start viziqo
 
 ---
 
-### **Step 8: Test Deployment (5 min)**
+### **Step 7: Test Deployment (5 min)**
 
 ```bash
 # Test API health endpoint
@@ -421,10 +494,13 @@ curl http://YOUR_EC2_PUBLIC_IP:4000/docs
 ssh -i your-key.pem ec2-user@YOUR_EC2_PUBLIC_IP
 
 # Navigate to app directory
-cd ~/viziqo
+cd ~/viziqo/Campaign
 
 # Pull latest changes
 git pull
+
+# Stop existing containers
+docker-compose -f docker-compose.free-prod.yml down
 
 # Rebuild and restart
 docker-compose -f docker-compose.free-prod.yml up -d --build
@@ -461,6 +537,69 @@ docker exec -it viziqo-postgres psql -U viziqo -d viziqo
 docker ps | grep postgres
 ```
 
+### Docker Build Error - pnpm install fails
+
+If you see:
+```
+failed to solve: process "/bin/sh -c pnpm install --frozen-lockfile" did not complete successfully: exit code: 1
+```
+
+**Solution:**
+```bash
+# Check if all package.json files are present in the repository
+# The Dockerfile needs all workspace package.json files
+
+# Verify the build context includes all necessary files
+ls -la packages/*/package.json
+
+# Try building with more verbose output
+docker-compose -f docker-compose.free-prod.yml build --progress=plain --no-cache api
+```
+
+### Docker Buildx Error
+
+If you see:
+```
+compose build requires buildx 0.17 or later
+```
+
+**Solution:**
+```bash
+# Install Docker Buildx
+mkdir -p ~/.docker/cli-plugins
+# Get the latest buildx version
+BUILDX_VERSION=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep 'tag_name' | cut -d'"' -f4 | sed 's/v//')
+curl -SL "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-amd64" -o ~/.docker/cli-plugins/docker-buildx
+chmod +x ~/.docker/cli-plugins/docker-buildx
+
+# Verify installation
+docker buildx version
+
+# Try building again
+docker-compose -f docker-compose.free-prod.yml up -d --build
+```
+
+### Docker Compose Variable Warnings
+
+If you see warnings like:
+```
+WARN[0000] The "REDIS_PASSWORD" variable is not set. Defaulting to a blank string.
+```
+
+**Solution:**
+```bash
+# Make sure .env file exists and contains REDIS_PASSWORD
+cat .env
+# Should show: REDIS_PASSWORD=your-password
+
+# If missing, create it:
+grep '^REDIS_PASSWORD=' .env.production > .env
+
+# Verify location (must be in same directory as docker-compose.free-prod.yml)
+pwd
+ls -la .env docker-compose.free-prod.yml
+```
+
 ### High Costs Warning
 
 1. Check **AWS Cost Explorer**
@@ -475,11 +614,11 @@ docker ps | grep postgres
 ### The Circular Dependency Problem
 
 **Backend needs frontend URL for:**
-- CORS configuration (`APP_URL`)
-- OAuth redirects (`WEB_URL`, `APP_URL`)
-- Email links (`WEB_URL`, `FRONTEND_URL`)
-- WebSocket origins (`APP_URL`)
-- Unsubscribe links (`WEB_URL`)
+- CORS configuration (`FRONTEND_URL`)
+- OAuth redirects (`FRONTEND_URL`)
+- Email links (`FRONTEND_URL`)
+- WebSocket origins (`FRONTEND_URL`)
+- Unsubscribe links (`FRONTEND_URL`)
 
 **Frontend needs API URL for:**
 - All API requests (`NEXT_PUBLIC_API_URL`)
@@ -491,10 +630,8 @@ docker ps | grep postgres
 1. **Deploy API on EC2** with placeholder frontend URL:
    ```bash
    # In .env.production, use placeholder:
-   WEB_URL=https://placeholder.vercel.app
-   APP_URL=https://placeholder.vercel.app
-   FRONTEND_URL=https://placeholder.vercel.app
-   CORS_ORIGIN=https://placeholder.vercel.app
+   FRONTEND_URL=http://localhost:3000  # Placeholder - will update later
+   API_URL=http://YOUR_EC2_PUBLIC_IP:4000  # Your actual EC2 IP
    ```
 
 2. **API will work** (backend has fallback to `http://localhost:3000` if not set)
@@ -519,15 +656,20 @@ docker ps | grep postgres
 
 2. **Update `.env.production`**:
    ```bash
-   cd ~/viziqo
+   cd ~/viziqo/Campaign
    nano .env.production
-   # Update this single line (no duplication!):
+   # Update this single line:
    FRONTEND_URL=https://your-app.vercel.app
    ```
 
 3. **Restart API**:
    ```bash
+   # Restart just the API service (recommended)
    docker-compose -f docker-compose.free-prod.yml restart api
+   
+   # Or stop and start all services (if you changed shared config)
+   docker-compose -f docker-compose.free-prod.yml down
+   docker-compose -f docker-compose.free-prod.yml up -d
    ```
 
 4. **Verify CORS works**:

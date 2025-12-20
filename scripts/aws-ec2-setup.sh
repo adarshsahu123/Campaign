@@ -25,6 +25,13 @@ DOCKER_COMPOSE_VERSION=$(curl -s https://api.github.com/repos/docker/compose/rel
 sudo curl -L "https://github.com/docker/compose/releases/download/${DOCKER_COMPOSE_VERSION}/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
 sudo chmod +x /usr/local/bin/docker-compose
 
+# Install Docker Buildx (required for building images)
+echo "🔨 Installing Docker Buildx..."
+mkdir -p ~/.docker/cli-plugins
+BUILDX_VERSION=$(curl -s https://api.github.com/repos/docker/buildx/releases/latest | grep 'tag_name' | cut -d'"' -f4 | sed 's/v//')
+curl -SL "https://github.com/docker/buildx/releases/download/v${BUILDX_VERSION}/buildx-v${BUILDX_VERSION}.linux-amd64" -o ~/.docker/cli-plugins/docker-buildx
+chmod +x ~/.docker/cli-plugins/docker-buildx
+
 # Install Git
 echo "📥 Installing Git..."
 sudo yum install -y git
@@ -47,6 +54,9 @@ docker --version || echo "⚠️ Docker not available yet (log out and back in)"
 echo ""
 echo "Docker Compose version:"
 docker-compose --version || echo "⚠️ Docker Compose not available yet (log out and back in)"
+echo ""
+echo "Docker Buildx version:"
+docker buildx version || echo "⚠️ Docker Buildx not available yet"
 echo ""
 echo "Git version:"
 git --version

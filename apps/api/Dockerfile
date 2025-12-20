@@ -11,6 +11,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/database/package.json ./packages/database/
 COPY packages/config/package.json ./packages/config/
+COPY packages/shared/package.json ./packages/shared/
 
 # Install pnpm
 RUN npm install -g pnpm@8
