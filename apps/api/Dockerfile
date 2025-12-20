@@ -26,12 +26,16 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/database/package.json ./packages/database/
+COPY packages/database/prisma ./packages/database/prisma
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 
 # Install ALL dependencies (including devDependencies needed for build)
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
+
+# Generate Prisma Client in dependencies stage (so it's available in builder)
+RUN pnpm db:generate
 
 # ============================================
 # Stage 2: Builder
@@ -54,15 +58,18 @@ COPY --from=dependencies /app/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY --from=dependencies /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=dependencies /app/.npmrc ./.npmrc
 
-# Copy source code
+# Copy generated Prisma client from dependencies stage  
+COPY --from=dependencies /app/packages/database ./packages/database
+
+# Copy other workspace packages source code (needed for TypeScript build)
+COPY packages/config ./packages/config
+COPY packages/shared ./packages/shared
+
+# Copy API source code
 COPY apps/api ./apps/api
-COPY packages ./packages
 COPY turbo.json* ./
 
-# Generate Prisma Client (must be done before build)
-RUN pnpm db:generate
-
-# Build the application
+# Build the application (all workspace dependencies are now available)
 RUN pnpm --filter @viziqo/api build
 
 # ============================================
