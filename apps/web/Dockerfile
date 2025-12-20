@@ -9,7 +9,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json ./apps/web/
 
-RUN npm install -g pnpm@8
+# Install pnpm (version 9.14.2 as specified in package.json packageManager)
+RUN npm install -g pnpm@9.14.2
 RUN pnpm install --frozen-lockfile
 
 # Builder
