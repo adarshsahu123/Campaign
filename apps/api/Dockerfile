@@ -104,18 +104,21 @@ COPY packages/shared/package.json ./packages/shared/
 # Copy built application from builder stage
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 
-# Copy workspace packages (includes generated Prisma client)
-COPY --from=builder /app/packages ./packages
+# Copy workspace packages source (TypeScript files)
+COPY --from=builder /app/packages/config ./packages/config
+COPY --from=builder /app/packages/shared ./packages/shared
+COPY --from=builder /app/packages/database/src ./packages/database/src
+COPY --from=builder /app/packages/database/package.json ./packages/database/
+COPY --from=builder /app/packages/database/prisma ./packages/database/prisma
 
-# Install ONLY production dependencies (excludes devDependencies)
-# This significantly reduces image size (~60% smaller)
+# Install ONLY production dependencies (excludes devDependencies like prisma CLI)
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --prod --frozen-lockfile
 
-# Generate Prisma Client in production (required after prod install)
-WORKDIR /app/packages/database
-RUN pnpm prisma generate
-WORKDIR /app
+# Copy generated Prisma client from builder (in node_modules)
+# This avoids needing prisma CLI in production
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs && \
