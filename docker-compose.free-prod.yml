@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # PostgreSQL Database (Docker - $0/month, uses EC2 resources)
   postgres:
