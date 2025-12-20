@@ -112,6 +112,11 @@ COPY --from=builder /app/packages ./packages
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --prod --frozen-lockfile
 
+# Generate Prisma Client in production (required after prod install)
+WORKDIR /app/packages/database
+RUN pnpm prisma generate
+WORKDIR /app
+
 # Create non-root user for security
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nestjs && \
