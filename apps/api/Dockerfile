@@ -44,9 +44,10 @@ COPY --from=deps /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY apps ./apps
 COPY packages ./packages
 
-# Generate Prisma client using pnpm
-# pnpm exec ensures binaries are resolved from workspace node_modules
-RUN pnpm --filter @viziqo/database exec prisma generate
+# Generate Prisma client
+# Note: Using direct path because pnpm exec/filter may not resolve binaries correctly in Docker
+# pnpm hoists prisma to /app/node_modules/.bin/prisma during install
+RUN cd /app/packages/database && /app/node_modules/.bin/prisma generate
 
 # Build the application using pnpm
 RUN pnpm --filter @viziqo/api build
