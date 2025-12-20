@@ -17,12 +17,15 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 
+# Install pnpm in builder stage
+RUN npm install -g pnpm@9.14.2
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY . .
 
-# Build Next.js app
-RUN cd apps/web && npm run build
+# Build Next.js app using pnpm
+RUN pnpm --filter @viziqo/web build
 
 # Production image
 FROM base AS runner
