@@ -81,13 +81,10 @@ COPY --from=builder --chown=nestjs:nodejs /app/apps/api/dist ./dist
 # Copy workspace packages (source files needed for workspace:* resolution)
 COPY --from=builder --chown=nestjs:nodejs /app/packages ./packages
 
-# Copy node_modules - pnpm creates symlinks that need the full structure
-COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
-
-# Copy .pnpm directory if it exists (pnpm's content-addressable store)
-# pnpm stores actual packages in .pnpm and creates symlinks in node_modules
-RUN --mount=type=bind,from=builder,source=/app/.pnpm,target=/tmp/.pnpm \
-    if [ -d /tmp/.pnpm ]; then cp -r /tmp/.pnpm ./.pnpm; fi || true
+# Install only production dependencies
+# This creates a proper node_modules structure without broken symlinks
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --prod
 
 USER nestjs
 
