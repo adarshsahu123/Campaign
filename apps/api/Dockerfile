@@ -67,11 +67,12 @@ COPY packages ./packages
 COPY apps/api ./apps/api
 COPY turbo.json* ./
 
-# Reinstall to recreate workspace symlinks (fast, packages already in node_modules)
-# This fixes the workspace:* links after copying
-RUN pnpm install --frozen-lockfile --offline
+# Reinstall to recreate workspace symlinks (fast, uses cache)
+# This fixes the workspace:* links after copying packages
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
-# Build the application (Prisma client is in node_modules, workspace symlinks are fixed)
+# Build the application (workspace symlinks are now fixed)
 RUN pnpm --filter @viziqo/api build
 
 # ============================================
