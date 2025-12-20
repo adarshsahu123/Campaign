@@ -10,7 +10,7 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Copy entire monorepo structure for workspace resolution
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/api/package.json ./apps/api/
 COPY packages/database/package.json ./packages/database/
 COPY packages/database/prisma ./packages/database/prisma
@@ -68,6 +68,7 @@ RUN adduser --system --uid 1001 nestjs
 COPY --from=builder --chown=nestjs:nodejs /app/package.json ./
 COPY --from=builder --chown=nestjs:nodejs /app/pnpm-workspace.yaml ./
 COPY --from=builder --chown=nestjs:nodejs /app/pnpm-lock.yaml ./
+COPY --from=builder --chown=nestjs:nodejs /app/.npmrc ./
 
 # Copy workspace package.json files
 COPY --from=builder --chown=nestjs:nodejs /app/apps/api/package.json ./apps/api/
@@ -76,17 +77,14 @@ COPY --from=builder --chown=nestjs:nodejs /app/packages/config/package.json ./pa
 COPY --from=builder --chown=nestjs:nodejs /app/packages/shared/package.json ./packages/shared/
 
 # Copy workspace packages (source files and generated Prisma client needed for workspace:* resolution)
-# This must be done BEFORE installing dependencies so pnpm can resolve workspace packages
 COPY --from=builder --chown=nestjs:nodejs /app/packages ./packages
 
-# Install only production dependencies
-# This creates a proper node_modules structure without broken symlinks
-# The packages directory is already copied above, so workspace:* dependencies will resolve
-RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile --prod
-
-# Copy built application (after dependencies are installed)
+# Copy built application
 COPY --from=builder --chown=nestjs:nodejs /app/apps/api/dist ./dist
+
+# Copy node_modules from builder (includes all dependencies already installed and built)
+# We need the entire structure including workspace links
+COPY --from=builder --chown=nestjs:nodejs /app/node_modules ./node_modules
 
 USER nestjs
 
