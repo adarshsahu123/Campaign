@@ -75,16 +75,18 @@ COPY --from=builder --chown=nestjs:nodejs /app/packages/database/package.json ./
 COPY --from=builder --chown=nestjs:nodejs /app/packages/config/package.json ./packages/config/
 COPY --from=builder --chown=nestjs:nodejs /app/packages/shared/package.json ./packages/shared/
 
-# Copy built application
-COPY --from=builder --chown=nestjs:nodejs /app/apps/api/dist ./dist
-
-# Copy workspace packages (source files needed for workspace:* resolution)
+# Copy workspace packages (source files and generated Prisma client needed for workspace:* resolution)
+# This must be done BEFORE installing dependencies so pnpm can resolve workspace packages
 COPY --from=builder --chown=nestjs:nodejs /app/packages ./packages
 
 # Install only production dependencies
 # This creates a proper node_modules structure without broken symlinks
+# The packages directory is already copied above, so workspace:* dependencies will resolve
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --prod
+
+# Copy built application (after dependencies are installed)
+COPY --from=builder --chown=nestjs:nodejs /app/apps/api/dist ./dist
 
 USER nestjs
 
