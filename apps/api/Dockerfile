@@ -45,9 +45,8 @@ COPY apps ./apps
 COPY packages ./packages
 
 # Generate Prisma client using pnpm
-# Ensure node_modules/.bin is in PATH for pnpm scripts
-ENV PATH="/app/node_modules/.bin:$PATH"
-RUN pnpm --filter @viziqo/database db:generate
+# pnpm exec ensures binaries are resolved from workspace node_modules
+RUN pnpm --filter @viziqo/database exec prisma generate
 
 # Build the application using pnpm
 RUN pnpm --filter @viziqo/api build
