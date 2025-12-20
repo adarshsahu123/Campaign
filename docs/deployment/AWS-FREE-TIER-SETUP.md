@@ -80,6 +80,8 @@ docker-compose -f docker-compose.free-prod.yml up -d --build
 2. **Name**: `viziqo-api-beta`
 3. **AMI**: Amazon Linux 2023 (free tier eligible)
 4. **Instance Type**: `t3.micro` (⚠️ Must be t3.micro for free tier)
+   - ⚠️ **Warning**: t3.micro has only 1GB RAM - Docker builds may cause OOM (Out of Memory)
+   - **Solution**: Add swap space (see Step 3.4) or use `t3.small` (2GB RAM, ~$7.50/month)
 5. **Key Pair**: Create new or use existing (download .pem file)
 6. **Network Settings**:
    - Create new security group
@@ -176,6 +178,32 @@ git --version
 ```
 
 **Note**: Node.js is **NOT needed on the EC2 host** - it's already included in the Dockerfile (`node:24-alpine` base image). All building and running happens inside Docker containers.
+
+#### 3.4 Add Swap Space (IMPORTANT for t3.micro)
+
+**⚠️ CRITICAL**: t3.micro has only 1GB RAM. Docker builds can cause Out of Memory (OOM) errors and hang the system. Add swap space:
+
+```bash
+# Create 2GB swap file
+sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+
+# Make swap permanent (survives reboot)
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# Verify swap is active
+free -h
+# Should show swap with ~2GB
+```
+
+**Why this is needed:**
+- Docker builds are memory-intensive
+- t3.micro (1GB RAM) can run out of memory during builds
+- Swap provides extra virtual memory to prevent system hangs
+
+**Alternative**: Use `t3.small` (2GB RAM) instead - costs ~$7.50/month but more reliable for builds.
 
 ---
 
@@ -599,6 +627,40 @@ grep '^REDIS_PASSWORD=' .env.production > .env
 pwd
 ls -la .env docker-compose.free-prod.yml
 ```
+
+### System Hangs / Out of Memory (OOM)
+
+If your EC2 instance hangs or becomes unresponsive during Docker build:
+
+**Symptoms:**
+- SSH connection drops
+- System becomes completely unresponsive
+- `docker ps` shows nothing or hangs
+
+**Immediate Recovery:**
+1. Go to **EC2 Console** → **Instances**
+2. Select your instance
+3. **Instance State** → **Reboot Instance** (or **Stop** then **Start**)
+4. Wait 2-3 minutes for instance to come back online
+5. SSH back in: `ssh -i your-key.pem ec2-user@YOUR_EC2_PUBLIC_IP`
+
+**Prevention:**
+```bash
+# Add swap space (see Step 3.4 in setup guide)
+sudo dd if=/dev/zero of=/swapfile bs=1M count=2048
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# Verify swap
+free -h
+```
+
+**Alternative Solutions:**
+1. **Upgrade to t3.small** (2GB RAM) - more reliable, ~$7.50/month
+2. **Build locally** and push image to Docker Hub, then pull on EC2
+3. **Use GitHub Actions** to build and push Docker image, then pull on EC2
 
 ### High Costs Warning
 

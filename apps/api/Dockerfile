@@ -1,6 +1,10 @@
 # Multi-stage build for production
 FROM node:24-alpine AS base
 
+# Enable Corepack (recommended way to manage pnpm)
+# Corepack reads packageManager from package.json automatically
+RUN corepack enable
+
 # Install dependencies only when needed
 FROM base AS deps
 RUN apk add --no-cache libc6-compat
@@ -13,27 +17,36 @@ COPY packages/database/package.json ./packages/database/
 COPY packages/config/package.json ./packages/config/
 COPY packages/shared/package.json ./packages/shared/
 
-# Install pnpm (version 9.14.2 as specified in package.json packageManager)
-RUN npm install -g pnpm@9.14.2
+# Prepare pnpm version from package.json (packageManager field)
+# This ensures the exact version specified in package.json is used
+RUN corepack prepare pnpm@9.14.2 --activate
 
-# Install dependencies
-RUN pnpm install --frozen-lockfile
+# Install dependencies with BuildKit cache mount for faster rebuilds
+# pnpm store location: ~/.local/share/pnpm/store (default)
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 # Build stage
 FROM base AS builder
 WORKDIR /app
 
-# Install pnpm in builder stage
-RUN npm install -g pnpm@9.14.2
+# Prepare pnpm (Corepack is already enabled in base)
+RUN corepack prepare pnpm@9.14.2 --activate
 
-# Copy dependencies
+# Copy dependencies from deps stage (cached layer - only rebuilds if package.json changes)
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=deps /app/package.json ./package.json
+COPY --from=deps /app/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=deps /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
 
-# Copy source code
-COPY . .
+# Copy source code (exclude node_modules via .dockerignore or selective copy)
+# pnpm hoists all dependencies to root node_modules, so packages don't need their own node_modules
+COPY apps ./apps
+COPY packages ./packages
 
-# Generate Prisma client using pnpm (respects workspace)
+# Generate Prisma client using pnpm
+# Ensure node_modules/.bin is in PATH for pnpm scripts
+ENV PATH="/app/node_modules/.bin:$PATH"
 RUN pnpm --filter @viziqo/database db:generate
 
 # Build the application using pnpm

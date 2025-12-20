@@ -1,6 +1,9 @@
 # Multi-stage build for Next.js
 FROM node:24-alpine AS base
 
+# Enable Corepack (recommended way to manage pnpm)
+RUN corepack enable
+
 # Dependencies
 FROM base AS deps
 RUN apk add --no-cache libc6-compat
@@ -9,16 +12,19 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json ./apps/web/
 
-# Install pnpm (version 9.14.2 as specified in package.json packageManager)
-RUN npm install -g pnpm@9.14.2
-RUN pnpm install --frozen-lockfile
+# Prepare pnpm version from package.json (packageManager field)
+RUN corepack prepare pnpm@9.14.2 --activate
+
+# Install dependencies with BuildKit cache mount for faster rebuilds
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 # Builder
 FROM base AS builder
 WORKDIR /app
 
-# Install pnpm in builder stage
-RUN npm install -g pnpm@9.14.2
+# Prepare pnpm (Corepack is already enabled in base)
+RUN corepack prepare pnpm@9.14.2 --activate
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
